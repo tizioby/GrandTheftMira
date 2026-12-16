@@ -12,7 +12,7 @@ Rispondi sempre in italiano.
 - `npm run dev` → server di sviluppo (http://localhost:5173, anche in rete locale per l'iPhone)
 - `npm run map` → rigenera la mappa di tutta Mira da `data/mira.osm.gz` in `public/map/` e le immagini di minimappa e mappa intera (`tools/build-minimap.ts`, tasselli webp in `public/map/tiles/`)
 - `node tools/textures.ts <cartella>` → ridimensiona le texture ambientCG scaricate (colore 1024, normal/roughness 512)
-- `node tools/build-character.ts` → Santiago da Universal Base Characters (pacchetto estratto in `.downloads/ubc/x/`, non versionato): animazioni da `data/ual-animazioni.glb` trasferite sulle ossa nuove, pelle intonata alla foto `data/santiago-volto.jpg` (copiata in `public/assets/tex/`), capigliature in `hair.glb`
+- `node tools/build-character.ts` → Santiago da Universal Base Characters (pacchetto estratto in `.downloads/ubc/x/`, non versionato): animazioni da `data/ual-animazioni.glb` trasferite sulle ossa nuove, viso del modello reso liscio (naso, labbra e orbite spianati per la foto), pelle intonata alla foto `data/santiago-volto.jpg` (copiata in `public/assets/tex/`), capigliature in `hair.glb`
 - `npx gltf-transform meshopt in.glb public/assets/models/out.glb` → comprime un modello
 - `node tools/icons.ts` → icone della PWA
 - `npm run build` → controllo tipi + build in `dist/` (con service worker per l'offline)

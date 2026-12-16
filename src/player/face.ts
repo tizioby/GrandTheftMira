@@ -42,9 +42,9 @@ export function photoFace(model: THREE.Object3D, url: string) {
   for (let i = 0, n = body.geometry.getAttribute('position').count; i < n; i++) {
     let wh = 0;
     for (let k = 0; k < 4; k++) if (bsi.getComponent(i, k) === bHead) wh += bsw.getComponent(i, k);
-    if (wh < 0.8) continue; // solo la testa, non il collo
+    if (wh < 0.6) continue; // la testa (sul mento il peso scende verso 0,7), non il collo
     const p = rest(body, i);
-    if (p.clone().sub(headCenter).dot(fwd) < 0.04 || p.y < headPos.y - 0.25) continue;
+    if (p.clone().sub(headCenter).dot(fwd) < 0.075 || p.y < headPos.y - 0.25) continue;
     const q = scr(p);
     if (Math.abs(q.x - midX) < 0.012 && p.y < headPos.y + 0.05) chinY = Math.max(chinY, q.y);
   }

@@ -46,6 +46,18 @@ for (const uri of JSON.parse(readFileSync(BODY, 'utf8')).images.map((i: { uri: s
   if (src) copyFileSync(src, dst);
 }
 
+// sistema lineare (eliminazione di Gauss con pivot)
+function solveLinear(M: number[][], b: number[]) {
+  const n = b.length, a = M.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(a[r][c]) > Math.abs(a[p][c])) p = r;
+    [a[c], a[p]] = [a[p], a[c]];
+    for (let r = 0; r < n; r++) if (r !== c) { const f = a[r][c] / a[c][c]; for (let k = c; k <= n; k++) a[r][k] -= f * a[c][k]; }
+  }
+  return a.map((r, i) => r[n] / r[i]);
+}
+
 // ---------- matrici di riposo ----------
 type Rest = Map<string, { world: THREE.Matrix4; parentWorld: THREE.Matrix4 }>;
 function restOf(doc: Document): Rest {
@@ -67,6 +79,86 @@ const root = doc.getRoot();
 const buffer = root.listBuffers()[0];
 // via le sopracciglia 3D
 for (const n of root.listNodes()) if (n.getName() === 'Eyebrows') { n.getMesh()?.dispose(); n.dispose(); }
+
+// ---------- viso liscio ----------
+// Naso, labbra e orbite del modello litigano con la foto proiettata: nella zona del viso la superficie diventa
+// una cupola liscia (una quadrica adattata a guance, fronte e mento), e gli occhi vengono spianati su di essa.
+{
+  const restB = restOf(doc);
+  const headIdxOf = (skinJoints: Node[]) => skinJoints.findIndex((j) => j.getName() === 'Head');
+  const headZ = new THREE.Vector3().setFromMatrixPosition(restB.get('Head')!.world).z;
+  const bodyNode = root.listNodes().find((n) => n.getName() === 'SuperHero_Male')!;
+  const eyesNode = root.listNodes().find((n) => n.getName() === 'Eyes')!;
+  const bodyPrim = bodyNode.getMesh()!.listPrimitives()[0], eyesPrim = eyesNode.getMesh()!.listPrimitives()[0];
+  const hIdx = headIdxOf(bodyNode.getSkin()!.listJoints());
+  const pos = bodyPrim.getAttribute('POSITION')!, joints = bodyPrim.getAttribute('JOINTS_0')!, weights = bodyPrim.getAttribute('WEIGHTS_0')!;
+  const n = pos.getCount(), P: number[][] = [], wHead: number[] = [];
+  const j4: number[] = [], w4: number[] = [];
+  for (let i = 0; i < n; i++) {
+    P.push(pos.getElement(i, []));
+    joints.getElement(i, j4); weights.getElement(i, w4);
+    let w = 0;
+    for (let k = 0; k < 4; k++) if (j4[k] === hIdx) w += w4[k];
+    wHead.push(w);
+  }
+  // occhi e mento
+  const eyesPos = eyesPrim.getAttribute('POSITION')!;
+  let eyeY = 0;
+  for (let i = 0; i < eyesPos.getCount(); i++) eyeY += eyesPos.getElement(i, [])[1] / eyesPos.getCount();
+  let chinY = Infinity;
+  // mento: il punto più basso sul davanti, al centro (lì il peso della testa è già sceso verso 0,7)
+  for (let i = 0; i < n; i++) if (wHead[i] > 0.6 && P[i][2] > headZ + 0.075 && Math.abs(P[i][0]) < 0.012) chinY = Math.min(chinY, P[i][1]);
+  const cy = (eyeY + chinY) / 2 + 0.01, rx = 0.07, ry = (eyeY - chinY) / 2 + 0.055;
+  const front = (p: number[]) => p[2] > headZ + 0.015;
+  const dist = (p: number[]) => Math.hypot(p[0] / rx, (p[1] - cy) / ry);
+  // quadrica z = a + b x + c y + d x² + e x y + f y² sui punti attorno ai lineamenti
+  const terms = (x: number, y: number) => [1, x, y, x * x, x * y, y * y];
+  const AtA = Array.from({ length: 6 }, () => new Array(6).fill(0)), Atb = new Array(6).fill(0);
+  for (let i = 0; i < n; i++) {
+    const p = P[i], d = dist(p);
+    if (wHead[i] < 0.6 || !front(p) || d < 0.9 || d > 1.35) continue;
+    const t = terms(p[0], p[1] - cy);
+    for (let a = 0; a < 6; a++) { Atb[a] += t[a] * p[2]; for (let b = 0; b < 6; b++) AtA[a][b] += t[a] * t[b]; }
+  }
+  const coef = solveLinear(AtA, Atb);
+  const dome = (x: number, y: number) => terms(x, y - cy).reduce((s, t, k) => s + t * coef[k], 0);
+  let moved = 0;
+  for (let i = 0; i < n; i++) {
+    const p = P[i];
+    if (wHead[i] < 0.4 || !front(p)) continue;
+    const w = (1 - THREE.MathUtils.smoothstep(dist(p), 0.72, 1.08)) * Math.min(1, (wHead[i] - 0.4) * 4);
+    if (w <= 0) continue;
+    p[2] = p[2] * (1 - w) + dome(p[0], p[1]) * w;
+    pos.setElement(i, p);
+    moved++;
+  }
+  // occhi: la parte davanti spianata a filo della cupola
+  for (let i = 0; i < eyesPos.getCount(); i++) {
+    const p = eyesPos.getElement(i, []);
+    const z = dome(p[0], p[1]);
+    if (p[2] > z - 0.02) { p[2] = z - 0.0006; eyesPos.setElement(i, p); }
+  }
+  // normali di nuovo calcolate (saldate sulle cuciture) dove la forma è cambiata
+  for (const prim of [bodyPrim, eyesPrim]) {
+    const pa = prim.getAttribute('POSITION')!, na = prim.getAttribute('NORMAL')!, idx = prim.getIndices()!.getArray()!;
+    const m = pa.getCount(), key = (p: number[]) => p.map((v) => Math.round(v * 5000)).join(',');
+    const acc = new Map<string, THREE.Vector3>(), pts: number[][] = [];
+    for (let i = 0; i < m; i++) pts.push(pa.getElement(i, []));
+    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+    for (let t = 0; t < idx.length; t += 3) {
+      A.fromArray(pts[idx[t]]); B.fromArray(pts[idx[t + 1]]); C.fromArray(pts[idx[t + 2]]);
+      const fn = B.sub(A).cross(C.sub(A));
+      for (let k = 0; k < 3; k++) { const kk = key(pts[idx[t + k]]); (acc.get(kk) ?? acc.set(kk, new THREE.Vector3()).get(kk)!).add(fn); }
+    }
+    for (let i = 0; i < m; i++) {
+      const p = pts[i];
+      if (prim === bodyPrim && (wHead[i] < 0.4 || !front(p) || dist(p) > 1.12)) continue;
+      if (prim === eyesPrim && p[2] < dome(p[0], p[1]) - 0.001) continue;
+      na.setElement(i, acc.get(key(p))!.clone().normalize().toArray());
+    }
+  }
+  console.log('viso liscio: vertici spostati', moved, 'mento', chinY.toFixed(3), 'occhi', eyeY.toFixed(3));
+}
 
 // ---------- animazioni ----------
 const src = await io.read('data/ual-animazioni.glb');
