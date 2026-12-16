@@ -1,4 +1,4 @@
-# Brenta Nera — trama (bozza 2, da approvare)
+# Brenta Nera — trama (bozza 3, da approvare)
 
 Titolo provvisorio. Durata circa 2 ore: 10 missioni da 10–12 minuti, 2 finali.
 Personaggi, gang e fatti sono inventati. I luoghi di Mira sono reali e fanno solo da scenario.
@@ -12,10 +12,10 @@ Nessun locale o attività reale presa da OpenStreetMap ha un ruolo nella storia.
 Era finito dentro durante un carico di droga dei **Fusinati**, la gang che controlla il porto di Fusina e lo spaccio lungo la Riviera del Brenta.
 Non ha fatto nomi. Pensava di aver pagato.
 
-Il **Doge**, capo dei Fusinati, la vede diversamente. Quel carico è andato perso, e per lui Santiago gli deve 80.000 euro.
+Il **Guapo**, capo dei Fusinati, la vede diversamente. Quel carico è andato perso, e per lui Santiago gli deve 80.000 euro.
 
-La sua vecchia crew, i **Ragazzi del Ponte**, non esiste più: chi è in galera, chi lavora per il Doge, chi ha smesso.
-Santiago ha due scelte: pagare il Doge facendo il galoppino per anni, oppure prendersi la Riviera.
+La sua vecchia crew, i **Ragazzi del Ponte**, non esiste più: chi è in galera, chi lavora per il Guapo, chi ha smesso.
+Santiago ha due scelte: pagare il Guapo facendo il galoppino per anni, oppure prendersi la Riviera.
 
 ---
 
@@ -24,13 +24,13 @@ Santiago ha due scelte: pagare il Doge facendo il galoppino per anni, oppure pre
 | Nome | Chi è | Ruolo |
 |---|---|---|
 | **Santiago Donini** | protagonista, appena uscito, freddo e testardo | giocatore |
-| **Marta Bortolato** | meccanica a Oriago, ex della crew, sistema auto e nasconde armi in officina | alleata, auto e armi |
+| **Nicolò Cozzi** | meccanico a Oriago, ex della crew, sistema auto e nasconde armi in officina | alleato, auto e armi |
 | **Tommaso "Ciodo" Vianello** | barcaiolo sul Naviglio, porta la roba sull'acqua | alleato, barche |
 | **Elia Carraro** | il migliore amico di Santiago, ora spaccia per i Fusinati | amico, poi traditore |
-| **Renzo Molin, "il Doge"** | capo dei Fusinati, elegante, vive in una villa sulla Riviera | antagonista |
-| **Furio** | braccio destro del Doge, fa il lavoro sporco | nemico ricorrente |
+| **Alvise Passarella, detto "il Guapo"** | capo dei Fusinati, elegante, vive in una villa sulla Riviera | antagonista |
+| **Furio** | braccio destro del Guapo, fa il lavoro sporco | nemico ricorrente |
 | **Ottavio Scarpa** | capo dei **Padovani**, gang rivale di Dolo e Stra, vuole il porto | alleato possibile (scelta) |
-| **Ispettrice Sara Rizzo** | antidroga di Venezia, insegue il Doge da anni | alleata possibile (scelta) |
+| **Ispettrice Sara Rizzo** | antidroga di Venezia, insegue il Guapo da anni | alleata possibile (scelta) |
 
 **Gang:**
 - **Fusinati:** porto di Fusina, Malcontenta, centro di Mira; giubbotti neri, SUV scuri.
@@ -45,21 +45,21 @@ Per ogni missione ci sono luoghi, obiettivi, meccaniche nuove e un esempio di di
 I dialoghi saranno brevi a schermo (una o due righe per battuta). Dopo ogni missione il gioco salva in automatico.
 
 ### 1. Ritorno *(tutorial)*
-- **Luoghi:** stazione (Mira Buse), vie del centro, Piazza Nove Martiri, officina di Marta a Oriago.
-- **Storia:** Santiago scende dal treno senza soldi né telefono. Marta gli ha lasciato un messaggio: *"Ti ho tenuto da parte una cosa."* La "cosa" è un'auto e una pistola.
+- **Luoghi:** stazione (Mira Buse), vie del centro, Piazza Nove Martiri, officina di Nicolò a Oriago.
+- **Storia:** Santiago scende dal treno senza soldi né telefono. Nicolò gli ha lasciato un messaggio: *"Ti ho tenuto da parte una cosa."* La "cosa" è un'auto e una pistola.
 - **Obiettivi:**
   1. esci dalla stazione e raggiungi la piazza a piedi (camminare, correre, telecamera);
   2. ruba un'auto parcheggiata (salire, guidare);
-  3. raggiungi l'officina di Marta a Oriago;
+  3. raggiungi l'officina di Nicolò a Oriago;
   4. prendi la pistola e prova a sparare ai bersagli nel retro (mira e sparo).
-- **Fine:** arriva Furio con due uomini. *"Il Doge ti dà il benvenuto. Ottantamila, Donini. Hai un mese."*
+- **Fine:** arriva Furio con due uomini. *"Il Guapo ti dà il benvenuto. Ottantamila, Donini. Hai un mese."*
 - **Dialogo:**
-  - MARTA: *"Quattro anni e torni senza un euro. Tieni, almeno questa spara."*
+  - NICOLÒ: *"Quattro anni e torni senza un euro. Tieni, almeno questa spara."*
   - SANTIAGO: *"È tutto quello che mi serve."*
 
 ### 2. Il debito
 - **Luoghi:** Oriago, zona artigianale, strade della Riviera.
-- **Storia:** per fare il primo pagamento, Santiago deve lavorare per il Doge. Il lavoro: recuperare un furgone di roba che un piccolo spacciatore ha rubato ai Fusinati e nascosto in un capannone a Oriago.
+- **Storia:** per fare il primo pagamento, Santiago deve lavorare per il Guapo. Il lavoro: recuperare un furgone di roba che un piccolo spacciatore ha rubato ai Fusinati e nascosto in un capannone a Oriago.
 - **Obiettivi:**
   1. raggiungi il capannone;
   2. elimina gli uomini che lo sorvegliano;
@@ -71,7 +71,7 @@ I dialoghi saranno brevi a schermo (una o due righe per battuta). Dopo ogni miss
 
 ### 3. Vecchi amici
 - **Luoghi:** barca di Ciodo sul Naviglio, bar della stazione, Riviera del Brenta di notte.
-- **Storia:** Santiago capisce che lavorando per il Doge non finirà mai di pagare. Rimette insieme i Ragazzi del Ponte: Marta, Ciodo ed Elia. Elia spaccia ancora per i Fusinati e conosce i loro giri.
+- **Storia:** Santiago capisce che lavorando per il Guapo non finirà mai di pagare. Rimette insieme i Ragazzi del Ponte: Nicolò, Ciodo ed Elia. Elia spaccia ancora per i Fusinati e conosce i loro giri.
 - **Obiettivi:**
   1. trova Ciodo alla sua barca;
   2. trova Elia e convincilo (dialogo);
@@ -79,7 +79,7 @@ I dialoghi saranno brevi a schermo (una o due righe per battuta). Dopo ogni miss
   4. portala nel nascondiglio sotto il ponte: è la base dei Ragazzi del Ponte.
 - **Meccaniche nuove:** notte, passeggeri in auto, la base della crew (dove si salva e si cambiano le armi).
 - **Dialogo:**
-  - ELIA: *"Se il Doge scopre che sono con te, siamo morti tutti e due."*
+  - ELIA: *"Se il Guapo scopre che sono con te, siamo morti tutti e due."*
   - SANTIAGO: *"Allora non deve scoprirlo."*
 
 ### 4. Il mercato
@@ -93,12 +93,12 @@ I dialoghi saranno brevi a schermo (una o due righe per battuta). Dopo ogni miss
   5. difenditi quando arrivano.
 - **Meccaniche nuove:** passanti, pedinamento con indicatore di sospetto, spaccio (andare dai clienti e incassare), **territori delle gang** sulla mappa.
 - **Dialogo:**
-  - CLIENTE: *"Sei nuovo? Quelli del Doge non ti lasceranno lavorare."*
+  - CLIENTE: *"Sei nuovo? Quelli del Guapo non ti lasceranno lavorare."*
   - SANTIAGO: *"Infatti. Da oggi la piazza è mia."*
 
 ### 5. Le ville
-- **Luoghi:** la villa del Doge sulla Riviera (ispirata alle ville venete come Villa Widmann Foscari), giardino, saloni.
-- **Storia:** il Doge dà una festa in villa. Nella cassaforte del suo studio ci sono i soldi della settimana e il registro dei carichi in arrivo a Fusina. Marta procura un abito elegante, Elia la lista degli invitati.
+- **Luoghi:** la villa del Guapo sulla Riviera (ispirata alle ville venete come Villa Widmann Foscari), giardino, saloni.
+- **Storia:** il Guapo dà una festa in villa. Nella cassaforte del suo studio ci sono i soldi della settimana e il registro dei carichi in arrivo a Fusina. Nicolò procura un abito elegante, Elia la lista degli invitati.
 - **Obiettivi:**
   1. entra alla festa con l'abito elegante e senza armi in vista;
   2. evita Furio, che ti riconoscerebbe;
@@ -106,7 +106,7 @@ I dialoghi saranno brevi a schermo (una o due righe per battuta). Dopo ogni miss
   4. fuggi: sparatoria in giardino, poi in barca dal Naviglio con Ciodo.
 - **Meccaniche nuove:** interno di villa grande, zone vietate, cambio d'abito, armi nascoste.
 - **Dialogo:**
-  - IL DOGE: *"Donini. Non ricordo di averti invitato."*
+  - IL GUAPO: *"Donini. Non ricordo di averti invitato."*
   - SANTIAGO: *"Non ricordo di averti chiesto il permesso."*
 
 ### 6. Tradimento
@@ -115,15 +115,15 @@ I dialoghi saranno brevi a schermo (una o due righe per battuta). Dopo ogni miss
 - **Obiettivi:**
   1. sopravvivi all'imboscata;
   2. scappa dalla polizia (livello di ricerca, posti di blocco sui ponti);
-  3. raggiungi la base sotto il ponte: è bruciata, Marta è ferita;
-  4. portala in salvo.
+  3. raggiungi la base sotto il ponte: è bruciata, Nicolò è ferito;
+  4. portalo in salvo.
 - **Meccaniche nuove:** polizia e livello di ricerca (stelle).
 - **Dialogo:**
-  - ELIA (al telefono): *"Mi dispiace, Santi. Il Doge mi ha offerto la piazza. Tu mi hai offerto solo guai."*
+  - ELIA (al telefono): *"Mi dispiace, Santi. Il Guapo mi ha offerto la piazza. Tu mi hai offerto solo guai."*
 
 ### 7. Sul fiume
 - **Luoghi:** Naviglio del Brenta, chiuse (Mira, Dolo), ponti girevoli, verso la laguna.
-- **Storia:** strade bloccate dappertutto, la polizia cerca Santiago. Ciodo prende la barca per portarlo fuori dalla zona dei Fusinati, insieme alla merce e ai soldi rimasti. Elia li insegue con i barchini del Doge.
+- **Storia:** strade bloccate dappertutto, la polizia cerca Santiago. Ciodo prende la barca per portarlo fuori dalla zona dei Fusinati, insieme alla merce e ai soldi rimasti. Elia li insegue con i barchini del Guapo.
 - **Obiettivi:**
   1. raggiungi la barca di Ciodo;
   2. guida la barca lungo il Naviglio mentre Ciodo spara (o viceversa);
@@ -135,9 +135,9 @@ I dialoghi saranno brevi a schermo (una o due righe per battuta). Dopo ogni miss
 
 ### 8. Alleanze *(la scelta)*
 - **Luoghi:** territorio dei Padovani a Dolo, stazione di Oriago (incontro con Rizzo).
-- **Storia:** da solo Santiago non può battere il Doge. Due offerte:
+- **Storia:** da solo Santiago non può battere il Guapo. Due offerte:
   - **Ottavio Scarpa (Padovani):** *"Insieme prendiamo il porto. Metà a me, metà a te."*
-  - **Ispettrice Rizzo:** *"Dammi il Doge e il registro dei carichi. Ti cancello i precedenti e sparisci."*
+  - **Ispettrice Rizzo:** *"Dammi il Guapo e il registro dei carichi. Ti cancello i precedenti e sparisci."*
 - **Obiettivi:**
   1. dimostra a Ottavio di valere: difendi un suo punto di spaccio da un attacco dei Fusinati;
   2. incontra Rizzo senza farti seguire;
@@ -146,27 +146,27 @@ I dialoghi saranno brevi a schermo (una o due righe per battuta). Dopo ogni miss
 
 ### 9. Fusina
 - **Luoghi:** porto di Fusina, gru, container, banchine sulla laguna.
-- **Storia:** assalto al porto la notte del carico più grande del Doge.
+- **Storia:** assalto al porto la notte del carico più grande del Guapo.
   - **Con Ottavio:** assalto frontale con i Padovani; obiettivo prendere il carico.
   - **Con Rizzo:** Santiago entra per primo e apre il cancello alla polizia; obiettivo mettere al sicuro il registro e la merce come prova.
 - **Obiettivi (comuni):**
   1. entra nel porto;
   2. spegni le luci del molo;
-  3. trova il container del Doge;
+  3. trova il container del Guapo;
   4. uccidi Furio.
 - **Meccaniche nuove:** area grande di notte, molti nemici, armi più pesanti (fucile, mitra).
 
 ### 10. Finale *(resa dei conti)*
-- **Luoghi:** dal porto di Fusina lungo la Riviera fino alla villa del Doge.
-- **Storia:** il Doge scappa verso la sua villa. Inseguimento lungo la Riviera, poi assalto finale alla villa.
+- **Luoghi:** dal porto di Fusina lungo la Riviera fino alla villa del Guapo.
+- **Storia:** il Guapo scappa verso la sua villa. Inseguimento lungo la Riviera, poi assalto finale alla villa.
 - **Finale A — "Re della Riviera"** *(scelta Ottavio):*
-  dopo la morte del Doge, Ottavio prova a eliminare Santiago per tenersi tutto. Sparatoria a tre nella villa.
-  Santiago vince e diventa il nuovo padrone del porto e della Riviera. Ultima scena: Santiago sulla terrazza della villa, la sua crew sotto; Marta lo guarda e se ne va.
-  *MARTA: "Hai preso il posto del Doge. Spero ti piaccia."*
+  dopo la morte del Guapo, Ottavio prova a eliminare Santiago per tenersi tutto. Sparatoria a tre nella villa.
+  Santiago vince e diventa il nuovo padrone del porto e della Riviera. Ultima scena: Santiago sulla terrazza della villa, la sua crew sotto; Nicolò lo guarda e se ne va.
+  *NICOLÒ: "Hai preso il posto del Guapo. Spero ti piaccia."*
 - **Finale B — "Fuori"** *(scelta Rizzo):*
-  Santiago porta il Doge vivo alla polizia. I Fusinati crollano, i Padovani si prendono comunque il mercato.
-  Santiago ha la fedina pulita e niente soldi. Ultima scena: alla stazione di Mira, prende un treno con Marta.
-  *SANTIAGO: "Dove andiamo?" MARTA: "Dove non c'è un fiume."*
+  Santiago porta il Guapo vivo alla polizia. I Fusinati crollano, i Padovani si prendono comunque il mercato.
+  Santiago ha la fedina pulita e niente soldi. Ultima scena: alla stazione di Mira, prende un treno con Nicolò.
+  *SANTIAGO: "Dove andiamo?" NICOLÒ: "Dove non c'è un fiume."*
 
 ---
 
