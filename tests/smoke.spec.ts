@@ -171,9 +171,9 @@ test('guardaroba di prova: cambia capelli e vestiti', async ({ page }) => {
   await page.locator('.pause-btn').click();
   await page.getByRole('button', { name: /Guardaroba/ }).click();
   await expect(page.locator('.p-panel[data-pane="wardrobe"]')).toBeVisible();
-  await page.getByRole('button', { name: 'Maglietta' }).click();
-  await page.getByRole('button', { name: 'Tuta' }).click();
-  await page.getByRole('button', { name: 'Lunghi' }).click();
+  await page.getByRole('button', { name: 'Maglietta', exact: true }).click();
+  await page.getByRole('button', { name: 'Tuta', exact: true }).click();
+  await page.getByRole('button', { name: 'Lunghi', exact: true }).click();
   const look = await page.evaluate(() => (window as any).__gtm.three.santiago.wardrobe.look);
   expect([look.top, look.legs, look.hair]).toEqual(['tshirt', 'track', 'Hair_Long']);
   // in guardaroba il gioco continua a disegnare Santiago
