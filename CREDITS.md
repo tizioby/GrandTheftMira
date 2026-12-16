@@ -19,5 +19,6 @@
 | Atlante facciate, normal map dell'acqua, cielo, insegne, interni e pavimento alla veneziana | generati dal codice (`src/world/facade.ts`, `terrain.ts`, `sky.ts`, `chunks.ts`, `interior.ts`) | progetto | — |
 | Alberi, cespugli, foglie, lampioni, panchine, cestini, barche, nuvole | generati dal codice (`src/world/props.ts`, `sky.ts`); le auto parcheggiate riusano `sedan.glb` (Kenney, CC0) | progetto | — |
 | `public/map/tiles/*`, `public/map/pois.json` | disegnati da `tools/build-minimap.ts` a partire da `data/mira.osm.gz` | © OpenStreetMap contributors | ODbL 1.0 |
+| `public/assets/tex/santiago_face.webp` | foto fornita dall'autore del gioco (`data/santiago-volto.jpg`), ritagliata da `tools/face.ts` | autore del gioco | uso nel gioco |
 | `public/assets/models/santiago.glb` (provvisorio) | Quaternius – Universal Animation Library, versione Standard (https://quaternius.itch.io/universal-animation-library), copia glTF da https://github.com/J-Ponzo/gltf-universal-animation-library | Quaternius | CC0 1.0 |
 | `public/assets/models/sedan.glb` (provvisorio) | Kenney – Car Kit 3.1, `sedan.glb` (https://kenney.nl/assets/car-kit), copia da https://github.com/Arslan12216775/kenney_car-kit | Kenney | CC0 1.0 |

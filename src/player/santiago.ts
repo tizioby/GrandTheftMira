@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Input } from '../input';
 import type { Collider } from '../world/collide';
 import { resolveCircle } from '../world/collide';
+import { dressSantiago } from './look';
 
 const WALK = 1.7, JOG = 3.6, SPRINT = 6.0, SWIM = 1.6, SWIM_FAST = 2.6;
 const RADIUS = 0.35;
@@ -38,12 +39,10 @@ export class Santiago {
       if (o instanceof THREE.Mesh) {
         o.castShadow = true;
         o.frustumCulled = false;
-        const m = o.material as THREE.MeshStandardMaterial;
-        // colori provvisori: giacca scura, giunture grafite
-        if (m.name === 'M_Main') { m.color.set(0x3b4658); m.roughness = 0.7; }
-        else if (m.name === 'M_Joints') { m.color.set(0x24262a); m.roughness = 0.5; }
       }
     });
+    // vestiti, pelle, capelli e volto dalla foto
+    dressSantiago(model, import.meta.env.BASE_URL + 'assets/tex/santiago_face.webp');
     this.root.add(model);
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));

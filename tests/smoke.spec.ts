@@ -42,9 +42,8 @@ test('sale in auto, guida e scende', async ({ page, isMobile }) => {
   await page.waitForFunction(() => Math.abs((window as any).__gtm.three.car.speed) < 2);
   await page.keyboard.up('KeyS');
   await page.keyboard.press('KeyE');
-  await page.waitForTimeout(300);
-  const out = await page.evaluate(() => (window as any).__gtm.three.santiago.root.parent?.type);
-  expect(out).toBe('Scene');
+  // con SwiftShader i frame sono lenti: aspetta che sia davvero sceso
+  await page.waitForFunction(() => (window as any).__gtm.three.santiago.root.parent?.type === 'Scene', null, { timeout: 5000 });
 });
 
 test('entra in un negozio ed esce', async ({ page, isMobile }) => {
