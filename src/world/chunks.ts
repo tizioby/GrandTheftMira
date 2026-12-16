@@ -201,6 +201,8 @@ export class ChunkManager {
   isWater(x: number, z: number) {
     const c = this.chunkAt(x, z);
     if (!c) return false;
+    // una strada sopra l'acqua è un ponte: si cammina
+    for (const r of c.data.roads) if (distToLine(x, z, r.p) < r.w / 2 + 0.3) return false;
     for (const w of c.data.water) {
       if ('o' in w) {
         if (pointInPoly(x, z, w.o) && !w.h.some((h) => pointInPoly(x, z, h))) return true;

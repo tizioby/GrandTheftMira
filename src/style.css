@@ -11,3 +11,25 @@ html, body {
   position: fixed; right: calc(6px + env(safe-area-inset-right)); bottom: calc(4px + env(safe-area-inset-bottom));
   font-size: 10px; opacity: .6; pointer-events: none;
 }
+
+/* comandi touch */
+.joy-base {
+  position: fixed; width: 140px; height: 140px; border-radius: 50%;
+  left: calc(30px + env(safe-area-inset-left)); bottom: calc(30px + env(safe-area-inset-bottom)); top: auto;
+  background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.25); opacity: .45;
+  transition: opacity .15s;
+}
+.joy-base.on { opacity: 1; bottom: auto; }
+.joy-knob {
+  position: absolute; left: 45px; top: 45px; width: 50px; height: 50px; border-radius: 50%;
+  background: rgba(255,255,255,.55);
+}
+.tbtn {
+  position: fixed; pointer-events: auto; width: 78px; height: 78px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.35); background: rgba(20,25,32,.45); color: #fff;
+  font: 600 14px -apple-system, system-ui, sans-serif; touch-action: none;
+}
+.tbtn.on { background: rgba(255,255,255,.35); }
+.b-run { right: calc(24px + env(safe-area-inset-right)); bottom: calc(30px + env(safe-area-inset-bottom)); }
+.b-act { right: calc(112px + env(safe-area-inset-right)); bottom: calc(60px + env(safe-area-inset-bottom)); }
+.b-brake { right: calc(24px + env(safe-area-inset-right)); bottom: calc(118px + env(safe-area-inset-bottom)); }

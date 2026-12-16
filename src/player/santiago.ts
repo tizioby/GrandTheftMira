@@ -1,0 +1,123 @@
+// Santiago: personaggio in terza persona (modello provvisorio: manichino Quaternius, CC0).
+// Cammina, corre, scatta, nuota; collide con gli edifici e resta dentro la mappa.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import type { Input } from '../input';
+import type { ChunkManager } from '../world/chunks';
+import { resolveCircle } from '../world/collide';
+
+const WALK = 1.7, JOG = 3.6, SPRINT = 6.0, SWIM = 1.6, SWIM_FAST = 2.6;
+const RADIUS = 0.35;
+const SWIM_DEPTH = 0.95; // quanto il corpo sta sotto il pelo dell'acqua
+
+type Anim = 'Idle_Loop' | 'Walk_Loop' | 'Jog_Fwd_Loop' | 'Sprint_Loop' | 'Swim_Fwd_Loop' | 'Swim_Idle_Loop' | 'Driving_Loop';
+
+export class Santiago {
+  readonly root = new THREE.Group();
+  readonly pos = new THREE.Vector3();
+  heading = 0;
+  speed = 0;
+  swimming = false;
+  private mixer!: THREE.AnimationMixer;
+  private actions = new Map<string, THREE.AnimationAction>();
+  private current?: THREE.AnimationAction;
+  private near: number[][] = [];
+
+  async load() {
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const gltf = await loader.loadAsync(import.meta.env.BASE_URL + 'assets/models/santiago.glb');
+    const model = gltf.scene;
+    model.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.castShadow = true;
+        o.frustumCulled = false;
+        const m = o.material as THREE.MeshStandardMaterial;
+        // colori provvisori: giacca scura, giunture grafite
+        if (m.name === 'M_Main') { m.color.set(0x3b4658); m.roughness = 0.7; }
+        else if (m.name === 'M_Joints') { m.color.set(0x24262a); m.roughness = 0.5; }
+      }
+    });
+    this.root.add(model);
+    this.mixer = new THREE.AnimationMixer(model);
+    for (const clip of gltf.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));
+    this.play('Idle_Loop');
+  }
+
+  play(name: Anim, fade = 0.2, timeScale = 1) {
+    const a = this.actions.get(name);
+    if (!a) return;
+    a.timeScale = timeScale;
+    if (a === this.current) return;
+    a.reset().fadeIn(fade).play();
+    this.current?.fadeOut(fade);
+    this.current = a;
+  }
+
+  place(x: number, z: number, heading = 0) {
+    this.pos.set(x, 0, z);
+    this.heading = heading;
+    this.sync();
+  }
+
+  /** movimento a piedi o a nuoto, relativo alla direzione della telecamera */
+  update(dt: number, input: Input, camYaw: number, world: ChunkManager) {
+    const mx = input.move.x, my = input.move.y;
+    const mag = Math.min(1, Math.hypot(mx, my));
+    const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
+    const rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
+    let wx = rx * mx + fx * my, wz = rz * mx + fz * my;
+    const wl = Math.hypot(wx, wz);
+    if (wl > 1e-3) { wx /= wl; wz /= wl; }
+
+    let target = 0;
+    if (mag > 0.08) {
+      if (this.swimming) target = input.run ? SWIM_FAST : SWIM;
+      else if (input.run) target = SPRINT;
+      else target = input.touch ? (mag > 0.75 ? JOG : WALK) : WALK;
+    }
+    this.speed += (target - this.speed) * Math.min(1, dt * 8);
+    if (wl > 1e-3 && mag > 0.08) {
+      const want = Math.atan2(wx, wz);
+      let d = want - this.heading;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.heading += d * Math.min(1, dt * 10);
+    }
+    let nx = this.pos.x + Math.sin(this.heading) * this.speed * dt;
+    let nz = this.pos.z + Math.cos(this.heading) * this.speed * dt;
+
+    // edifici
+    const r = resolveCircle(nx, nz, RADIUS, world.buildingsNear(nx, nz, 2, this.near));
+    nx = r.x; nz = r.z;
+    // bordo della mappa (muro invisibile)
+    const h = world.half - 0.5;
+    nx = THREE.MathUtils.clamp(nx, -h, h); nz = THREE.MathUtils.clamp(nz, -h, h);
+    this.pos.x = nx; this.pos.z = nz;
+
+    // acqua: nuoto
+    const water = world.isWater(nx, nz);
+    this.swimming = water;
+    const groundY = water ? world.waterLevel - SWIM_DEPTH : 0;
+    // si cade in acqua con la gravità, si risale sull'argine subito
+    if (groundY < this.pos.y) this.pos.y = Math.max(groundY, this.pos.y - dt * 6);
+    else this.pos.y = groundY;
+    if (water) this.pos.y = groundY + Math.sin(performance.now() / 600) * 0.04;
+
+    // animazioni
+    if (this.swimming) this.play(this.speed > 0.3 ? 'Swim_Fwd_Loop' : 'Swim_Idle_Loop', 0.3, this.speed > 0.3 ? this.speed / SWIM : 1);
+    else if (this.speed < 0.25) this.play('Idle_Loop');
+    else if (this.speed < 2.6) this.play('Walk_Loop', 0.2, this.speed / WALK * 0.9);
+    else if (this.speed < 4.8) this.play('Jog_Fwd_Loop', 0.2, this.speed / JOG);
+    else this.play('Sprint_Loop', 0.2, this.speed / SPRINT);
+    this.mixer.update(dt);
+    this.sync();
+  }
+
+  /** solo animazione (es. seduto in auto) */
+  animate(dt: number) { this.mixer.update(dt); }
+
+  sync() {
+    this.root.position.copy(this.pos);
+    this.root.rotation.y = this.heading;
+  }
+}

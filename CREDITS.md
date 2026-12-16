@@ -14,3 +14,4 @@
 | `public/assets/tex/paving_*` | ambientCG – PavingStones070 (https://ambientcg.com/a/PavingStones070) | ambientCG | CC0 1.0 |
 | `public/assets/tex/grass_*` | ambientCG – Grass004 (https://ambientcg.com/a/Grass004) | ambientCG | CC0 1.0 |
 | Atlante facciate, normal map dell'acqua, cielo | generati dal codice (`src/world/facade.ts`, `terrain.ts`, `sky.ts`) | progetto | — |
+| `public/assets/models/santiago.glb` (provvisorio) | Quaternius – Universal Animation Library, versione Standard (https://quaternius.itch.io/universal-animation-library), copia glTF da https://github.com/J-Ponzo/gltf-universal-animation-library | Quaternius | CC0 1.0 |

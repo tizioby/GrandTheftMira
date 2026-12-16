@@ -1,0 +1,61 @@
+// Telecamera in terza persona: orbita attorno a Santiago o all'auto, si riallinea dietro
+// quando ci si muove e si accorcia se un edificio si mette in mezzo.
+import * as THREE from 'three';
+import type { ChunkManager } from './world/chunks';
+import { segmentHitsPoly } from './world/collide';
+
+export class FollowCamera {
+  yaw = 0;
+  pitch = 0.32;
+  dist = 4.6;
+  height = 1.55;
+  private curDist = 4.6;
+  private target = new THREE.Vector3();
+  private idle = 0;
+  private near: number[][] = [];
+
+  constructor(public camera: THREE.PerspectiveCamera) {}
+
+  /** cambia inquadratura (a piedi / in auto) */
+  setMode(driving: boolean) {
+    this.dist = driving ? 7.5 : 4.6;
+    this.height = driving ? 1.7 : 1.55;
+  }
+
+  /**
+   * @param focus punto seguito
+   * @param heading direzione del soggetto (per il riallineamento automatico)
+   * @param moving velocità del soggetto
+   */
+  update(dt: number, focus: THREE.Vector3, heading: number, moving: number, look: { x: number; y: number }, world: ChunkManager) {
+    if (look.x || look.y) {
+      this.yaw -= look.x * 0.004;
+      this.pitch = THREE.MathUtils.clamp(this.pitch + look.y * 0.003, -0.15, 1.1);
+      this.idle = 0;
+    } else this.idle += dt;
+    // dopo un attimo senza toccare la visuale, si rimette dietro al soggetto in movimento
+    if (this.idle > 1.2 && moving > 0.5) {
+      const behind = heading + Math.PI;
+      let d = behind - this.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.yaw += d * Math.min(1, dt * Math.min(3, moving * 0.35));
+    }
+    this.target.lerp(focus, 1 - Math.exp(-dt * 12));
+    if (this.target.distanceToSquared(focus) > 100) this.target.copy(focus);
+    const tx = this.target.x, ty = this.target.y + this.height, tz = this.target.z;
+    const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    const dx = Math.sin(this.yaw) * cp, dz = Math.cos(this.yaw) * cp;
+
+    // accorcia se un edificio sta tra il soggetto e la telecamera
+    let want = this.dist;
+    const ex = tx + dx * this.dist, ez = tz + dz * this.dist;
+    for (const p of world.buildingsNear((tx + ex) / 2, (tz + ez) / 2, this.dist, this.near)) {
+      const t = segmentHitsPoly(tx, tz, ex, ez, p);
+      if (t < 1) want = Math.min(want, Math.max(0.8, t * this.dist - 0.3));
+    }
+    this.curDist = want < this.curDist ? want : this.curDist + (want - this.curDist) * Math.min(1, dt * 3);
+    const y = Math.max(ty + sp * this.curDist, 0.4);
+    this.camera.position.set(tx + dx * this.curDist, y, tz + dz * this.curDist);
+    this.camera.lookAt(tx, ty, tz);
+  }
+}

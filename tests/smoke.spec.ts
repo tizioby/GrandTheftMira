@@ -16,3 +16,15 @@ test('il gioco si apre senza errori', async ({ page }) => {
 
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('Santiago cammina con la tastiera', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'solo PC');
+  await page.goto('./');
+  await page.waitForFunction(() => (window as any).__gtm?.frames > 10);
+  const start = await page.evaluate(() => (window as any).__gtm.three.santiago.pos.clone());
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(1500);
+  await page.keyboard.up('KeyW');
+  const end = await page.evaluate(() => (window as any).__gtm.three.santiago.pos.clone());
+  expect(Math.hypot(end.x - start.x, end.z - start.z)).toBeGreaterThan(1);
+});

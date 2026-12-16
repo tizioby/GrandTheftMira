@@ -1,0 +1,45 @@
+// Collisioni 2D (pianta): cerchio contro poligoni degli edifici. Mira è piatta, basta il piano.
+import { pointInPoly } from './geo';
+
+/** spinge il cerchio (x, z, r) fuori dai poligoni; restituisce la posizione corretta e la normale d'urto */
+export function resolveCircle(x: number, z: number, r: number, polys: number[][]) {
+  let hit = false, nx = 0, nz = 0;
+  for (let pass = 0; pass < 2; pass++) {
+    for (const p of polys) {
+      const inside = pointInPoly(x, z, p);
+      let best = Infinity, bx = 0, bz = 0;
+      for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+        const ax = p[j], az = p[j + 1], ex = p[i] - ax, ez = p[i + 1] - az;
+        const l2 = ex * ex + ez * ez || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2));
+        const cx = ax + t * ex, cz = az + t * ez;
+        const d = Math.hypot(x - cx, z - cz);
+        if (d < best) { best = d; bx = cx; bz = cz; }
+      }
+      if (!inside && best >= r) continue;
+      let dx = x - bx, dz = z - bz;
+      const l = Math.hypot(dx, dz) || 1;
+      dx /= l; dz /= l;
+      if (inside) { dx = -dx; dz = -dz; }
+      const push = inside ? best + r : r - best;
+      x += dx * push; z += dz * push;
+      nx = dx; nz = dz; hit = true;
+    }
+  }
+  return { x, z, hit, nx, nz };
+}
+
+/** vero se il segmento a→b attraversa un poligono (per accorciare la telecamera) */
+export function segmentHitsPoly(ax: number, az: number, bx: number, bz: number, p: number[]) {
+  let tMin = Infinity;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+    const cx = p[j], cz = p[j + 1], dx = p[i] - cx, dz = p[i + 1] - cz;
+    const ex = bx - ax, ez = bz - az;
+    const den = ex * dz - ez * dx;
+    if (Math.abs(den) < 1e-9) continue;
+    const t = ((cx - ax) * dz - (cz - az) * dx) / den;
+    const u = ((cx - ax) * ez - (cz - az) * ex) / den;
+    if (t >= 0 && t <= 1 && u >= 0 && u <= 1) tMin = Math.min(tMin, t);
+  }
+  return tMin;
+}
