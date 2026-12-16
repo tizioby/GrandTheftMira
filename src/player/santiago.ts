@@ -7,6 +7,7 @@ import type { Input } from '../input';
 import type { Collider } from '../world/collide';
 import { resolveCircle } from '../world/collide';
 import { Wardrobe } from './outfit';
+import { photoFace } from './face';
 
 const WALK = 1.7, JOG = 3.6, SPRINT = 6.0, SWIM = 1.6, SWIM_FAST = 2.6;
 const RADIUS = 0.35;
@@ -42,7 +43,8 @@ export class Santiago {
         o.frustumCulled = false;
       }
     });
-    // capelli e vestiti (il volto dalla foto è già nella texture del corpo)
+    // volto: la foto proiettata da davanti; poi capelli e vestiti
+    photoFace(model, import.meta.env.BASE_URL + 'assets/tex/santiago_volto.jpg');
     await this.wardrobe.init(model, import.meta.env.BASE_URL + 'assets/models/hair.glb');
     this.root.add(model);
     this.mixer = new THREE.AnimationMixer(model);

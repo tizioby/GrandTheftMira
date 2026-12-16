@@ -19,7 +19,7 @@
 | Atlante facciate, normal map dell'acqua, cielo, insegne, interni e pavimento alla veneziana | generati dal codice (`src/world/facade.ts`, `terrain.ts`, `sky.ts`, `chunks.ts`, `interior.ts`) | progetto | — |
 | `public/assets/models/santiago.glb`, `hair.glb` | Quaternius – Universal Base Characters, versione Standard (https://quaternius.itch.io/universal-base-characters): corpo Superhero Male, capigliature, barba | Quaternius | CC0 1.0 |
 | Animazioni di Santiago (`data/ual-animazioni.glb`) | Quaternius – Universal Animation Library, versione Standard (https://quaternius.itch.io/universal-animation-library), copia glTF da https://github.com/J-Ponzo/gltf-universal-animation-library | Quaternius | CC0 1.0 |
-| Volto di Santiago | foto fornita dall'autore del gioco (`data/santiago-volto.jpg`), stampata sulla texture da `tools/build-character.ts` | autore del gioco | uso nel gioco |
+| Volto di Santiago (`public/assets/tex/santiago_volto.jpg`) | foto fornita dall'autore del gioco (`data/santiago-volto.jpg`), proiettata sulla testa da `src/player/face.ts` | autore del gioco | uso nel gioco |
 | Stoffe dei vestiti (jersey, felpa, nylon, jeans, tela, rete, pelle) | generate dal codice (`src/player/outfit.ts`) | progetto | — |
 | Alberi, cespugli, foglie, lampioni, panchine, cestini, barche, nuvole | generati dal codice (`src/world/props.ts`, `sky.ts`); le auto parcheggiate riusano `sedan.glb` (Kenney, CC0) | progetto | — |
 | `public/map/tiles/*`, `public/map/pois.json` | disegnati da `tools/build-minimap.ts` a partire da `data/mira.osm.gz` | © OpenStreetMap contributors | ODbL 1.0 |

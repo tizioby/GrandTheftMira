@@ -12,7 +12,7 @@ Rispondi sempre in italiano.
 - `npm run dev` → server di sviluppo (http://localhost:5173, anche in rete locale per l'iPhone)
 - `npm run map` → rigenera la mappa di tutta Mira da `data/mira.osm.gz` in `public/map/` e le immagini di minimappa e mappa intera (`tools/build-minimap.ts`, tasselli webp in `public/map/tiles/`)
 - `node tools/textures.ts <cartella>` → ridimensiona le texture ambientCG scaricate (colore 1024, normal/roughness 512)
-- `node tools/build-character.ts` → Santiago da Universal Base Characters (pacchetto estratto in `.downloads/ubc/x/`, non versionato): animazioni da `data/ual-animazioni.glb` trasferite sulle ossa nuove, volto da `data/santiago-volto.jpg` stampato sulla texture, capigliature in `hair.glb`
+- `node tools/build-character.ts` → Santiago da Universal Base Characters (pacchetto estratto in `.downloads/ubc/x/`, non versionato): animazioni da `data/ual-animazioni.glb` trasferite sulle ossa nuove, pelle intonata alla foto `data/santiago-volto.jpg` (copiata in `public/assets/tex/`), capigliature in `hair.glb`
 - `npx gltf-transform meshopt in.glb public/assets/models/out.glb` → comprime un modello
 - `node tools/icons.ts` → icone della PWA
 - `npm run build` → controllo tipi + build in `dist/` (con service worker per l'offline)
@@ -30,7 +30,7 @@ Rispondi sempre in italiano.
 - `public/assets/` modelli GLB e texture (solo CC0, elencati in CREDITS.md)
 - `src/` codice del gioco
   - `world/` caricamento blocchi, edifici, strade, acqua, cielo; suolo misto (prato, lastricato, cemento, terra) da una mappa per blocco, che decide anche dove si nuota
-  - `player/` Santiago, controlli, nuoto; `outfit.ts` guardaroba: capelli appesi all'osso Head e vestiti come gusci del corpo (nel menu pausa c'è il Guardaroba di prova)
+  - `player/` Santiago, controlli, nuoto; `face.ts` la foto del volto proiettata da davanti sulla testa (intera, non mescolata col viso del modello); `outfit.ts` guardaroba: capelli appesi all'osso Head e vestiti come gusci del corpo (nel menu pausa c'è il Guardaroba di prova)
   - `vehicle/` auto e fisica arcade
   - `ui/` minimappa con vita e stamina, mappa intera (`map.ts`), menu di pausa con impostazioni (`pause.ts`), FPS
   - `input.ts` tastiera/mouse; touch: joystick e Scatto a piedi, volante e pedali in auto; `camera.ts` telecamera in terza persona
