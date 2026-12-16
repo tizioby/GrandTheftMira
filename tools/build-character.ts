@@ -29,10 +29,19 @@ for (const [s, t] of [['L', 'l'], ['R', 'r']]) {
   for (const k of [1, 2, 3]) BONES[`DEF-thumb.0${k}.${s}`] = `thumb_0${k}_${t}`;
 }
 
-// punti del volto: occhi e punta del naso, nella foto (pixel dell'originale) e nella texture del corpo (2048 px)
-const PHOTO_PTS = [[76, 94], [162, 100], [113, 158]];
-const TEX_PTS = [[282, 365], [480, 365], [380, 478]];
-const FACE_ELLIPSE = { cx: 381, cy: 440, rx: 215, ry: 290 }; // zona della texture coperta dalla foto
+// punti del volto: [foto (pixel dell'originale 249×297), texture del corpo (2048 px)]
+// la foto viene deformata in modo morbido (thin-plate spline) perché ogni punto cada sul suo posto nel modello
+const LANDMARKS: [number[], number[]][] = [
+  [[76.6, 93.8], [285, 367]], [[56, 94], [237, 375]], [[94, 98], [312, 377]], // occhio sinistro: centro, esterno, interno
+  [[162.5, 98.4], [485, 367]], [[142, 100], [455, 380]], [[180, 97], [527, 375]], // occhio destro
+  [[77, 69], [285, 318]], [[166, 72], [485, 318]], // sopracciglia
+  [[111, 150], [382, 465]], [[97, 156], [335, 475]], [[131, 159], [427, 475]], [[114, 164], [382, 492]], // naso: punta, narici, base
+  [[77, 219], [312, 550]], [[137, 216], [450, 550]], [[108, 196], [382, 527]], [[105, 241], [382, 565]], [[106, 216], [382, 547]], // bocca
+  [[103, 269], [382, 650]], // mento
+  [[34, 103], [170, 390]], [[216, 112], [595, 390]], [[47, 206], [210, 580]], [[194, 200], [555, 580]], // guance e mascella
+  [[119, 38], [382, 200]], // fronte
+];
+const FACE_ELLIPSE = { cx: 382, cy: 445, rx: 225, ry: 270 }; // zona della texture coperta dalla foto
 
 await MeshoptEncoder.ready;
 await MeshoptDecoder.ready;
@@ -146,14 +155,34 @@ for (let i = 0; i < px.length; i += 3) {
   if (Math.max(r, g, b) - Math.min(r, g, b) < 14) continue;
   for (let c = 0; c < 3; c++) px[i + c] = Math.min(255, px[i + c] * gain[c]);
 }
-// trasformazione affine texture → foto dai tre punti
-function affine(from: number[][], to: number[][]) {
-  const [[x1, y1], [x2, y2], [x3, y3]] = from;
-  const m = new THREE.Matrix3().set(x1, y1, 1, x2, y2, 1, x3, y3, 1).invert();
-  const solve = (vals: number[]) => new THREE.Vector3(...vals).applyMatrix3(m);
-  return { a: solve(to.map((p) => p[0])), b: solve(to.map((p) => p[1])) };
+// thin-plate spline texture → foto: passa esattamente per i punti e si piega il meno possibile tra uno e l'altro
+function solveLinear(M: number[][], b: number[]) {
+  const n = b.length, a = M.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(a[r][c]) > Math.abs(a[p][c])) p = r;
+    [a[c], a[p]] = [a[p], a[c]];
+    for (let r = 0; r < n; r++) if (r !== c) { const f = a[r][c] / a[c][c]; for (let k = c; k <= n; k++) a[r][k] -= f * a[c][k]; }
+  }
+  return a.map((r, i) => r[n] / r[i]);
 }
-const A = affine(TEX_PTS, PHOTO_PTS);
+function thinPlate(from: number[][], to: number[][]) {
+  const n = from.length, U = (r2: number) => (r2 > 1e-9 ? r2 * Math.log(r2) * 0.5 : 0);
+  const M: number[][] = [];
+  for (let i = 0; i < n; i++) {
+    const row: number[] = [];
+    for (let j = 0; j < n; j++) row.push(U((from[i][0] - from[j][0]) ** 2 + (from[i][1] - from[j][1]) ** 2));
+    M.push([...row, 1, from[i][0], from[i][1]]);
+  }
+  for (let k = 0; k < 3; k++) M.push([...from.map((p) => (k === 0 ? 1 : p[k - 1])), 0, 0, 0]);
+  const wx = solveLinear(M, [...to.map((p) => p[0]), 0, 0, 0]), wy = solveLinear(M, [...to.map((p) => p[1]), 0, 0, 0]);
+  return (x: number, y: number) => {
+    let sx = wx[n] + wx[n + 1] * x + wx[n + 2] * y, sy = wy[n] + wy[n + 1] * x + wy[n + 2] * y;
+    for (let i = 0; i < n; i++) { const u = U((x - from[i][0]) ** 2 + (y - from[i][1]) ** 2); sx += wx[i] * u; sy += wy[i] * u; }
+    return [sx, sy];
+  };
+}
+const warp = thinPlate(LANDMARKS.map((l) => l[1]), LANDMARKS.map((l) => l[0]));
 const sample = (x: number, y: number, out: number[]) => {
   x = Math.max(0, Math.min(photo.w - 1.001, x)); y = Math.max(0, Math.min(photo.h - 1.001, y));
   const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
@@ -167,8 +196,9 @@ const { cx, cy, rx, ry } = FACE_ELLIPSE;
 for (let y = cy - ry; y <= cy + ry; y++) for (let x = cx - rx; x <= cx + rx; x++) {
   const d = Math.hypot((x - cx) / rx, (y - cy) / ry);
   if (d >= 1) continue;
-  const w = 1 - THREE.MathUtils.smoothstep(d, 0.72, 1);
-  const sx = A.a.x * x + A.a.y * y + A.a.z, sy = A.b.x * x + A.b.y * y + A.b.z;
+  // sotto il mento la foto mostra il collo in ombra: lì si torna alla pelle del modello
+  const w = (1 - THREE.MathUtils.smoothstep(d, 0.72, 1)) * (1 - THREE.MathUtils.smoothstep(y, 630, 680));
+  const [sx, sy] = warp(x, y);
   sample(sx, sy, col);
   const i = (y * skinTex.w + x) * 3;
   for (let c = 0; c < 3; c++) px[i + c] = px[i + c] * (1 - w) + col[c] * w;
