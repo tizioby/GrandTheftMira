@@ -17,6 +17,35 @@ test('il gioco si apre senza errori', async ({ page }) => {
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
+test('sale in auto, guida e scende', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'solo PC');
+  await page.goto('./');
+  await page.waitForFunction(() => (window as any).__gtm?.three?.car?.pos.lengthSq() > 0);
+  // porta Santiago accanto alla portiera
+  await page.evaluate(() => {
+    const t = (window as any).__gtm.three, c = t.car;
+    t.santiago.place(c.pos.x + Math.cos(c.heading) * 2, c.pos.z - Math.sin(c.heading) * 2, c.heading);
+  });
+  await page.waitForTimeout(300);
+  await page.keyboard.press('KeyE');
+  await page.waitForTimeout(300);
+  const start = await page.evaluate(() => (window as any).__gtm.three.car.pos.clone());
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(2000);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/guida.png` });
+  await page.keyboard.up('KeyW');
+  const end = await page.evaluate(() => (window as any).__gtm.three.car.pos.clone());
+  expect(Math.hypot(end.x - start.x, end.z - start.z)).toBeGreaterThan(3);
+  // frena fino a fermarsi e scende
+  await page.keyboard.down('KeyS');
+  await page.waitForFunction(() => Math.abs((window as any).__gtm.three.car.speed) < 2);
+  await page.keyboard.up('KeyS');
+  await page.keyboard.press('KeyE');
+  await page.waitForTimeout(300);
+  const out = await page.evaluate(() => (window as any).__gtm.three.santiago.root.parent?.type);
+  expect(out).toBe('Scene');
+});
+
 test('Santiago cammina con la tastiera', async ({ page, isMobile }) => {
   test.skip(isMobile, 'solo PC');
   await page.goto('./');

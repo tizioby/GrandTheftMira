@@ -211,6 +211,26 @@ export class ChunkManager {
     return false;
   }
   get waterLevel() { return WATER_Y; }
+
+  /** punto su una strada carrabile vicino a (x, z), con la direzione della strada (per posare un'auto) */
+  findRoadSpot(x: number, z: number, minDist = 6) {
+    let best: { x: number; z: number; heading: number; d: number } | null = null;
+    for (const c of this.loaded.values()) for (const r of c.data.roads) {
+      if (r.w < 5) continue;
+      const p = r.p;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const mx = (p[i] + p[i + 2]) / 2, mz = (p[i + 1] + p[i + 3]) / 2;
+        const d = Math.hypot(mx - x, mz - z);
+        if (d < minDist || (best && d >= best.d) || this.isWaterRaw(mx, mz)) continue;
+        best = { x: mx, z: mz, heading: Math.atan2(p[i + 2] - p[i], p[i + 3] - p[i + 1]), d };
+      }
+    }
+    return best;
+  }
+  private isWaterRaw(x: number, z: number) {
+    const c = this.chunkAt(x, z);
+    return !!c?.data.water.some((w) => ('o' in w ? pointInPoly(x, z, w.o) : distToLine(x, z, w.p) < w.w / 2 + 2));
+  }
 }
 
 function chunkDist(px: number, pz: number, i: number, j: number, S: number) {

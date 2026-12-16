@@ -15,3 +15,4 @@
 | `public/assets/tex/grass_*` | ambientCG – Grass004 (https://ambientcg.com/a/Grass004) | ambientCG | CC0 1.0 |
 | Atlante facciate, normal map dell'acqua, cielo | generati dal codice (`src/world/facade.ts`, `terrain.ts`, `sky.ts`) | progetto | — |
 | `public/assets/models/santiago.glb` (provvisorio) | Quaternius – Universal Animation Library, versione Standard (https://quaternius.itch.io/universal-animation-library), copia glTF da https://github.com/J-Ponzo/gltf-universal-animation-library | Quaternius | CC0 1.0 |
+| `public/assets/models/sedan.glb` (provvisorio) | Kenney – Car Kit 3.1, `sedan.glb` (https://kenney.nl/assets/car-kit), copia da https://github.com/Arslan12216775/kenney_car-kit | Kenney | CC0 1.0 |
