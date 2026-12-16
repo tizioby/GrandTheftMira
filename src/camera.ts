@@ -1,7 +1,7 @@
 // Telecamera in terza persona: orbita attorno a Santiago o all'auto, si riallinea dietro
 // quando ci si muove e si accorcia se un edificio si mette in mezzo.
 import * as THREE from 'three';
-import type { ChunkManager } from './world/chunks';
+import type { Collider } from './world/collide';
 import { segmentHitsPoly } from './world/collide';
 
 export class FollowCamera {
@@ -14,7 +14,11 @@ export class FollowCamera {
   private idle = 0;
   private near: number[][] = [];
 
+  private snapNext = false;
   constructor(public camera: THREE.PerspectiveCamera) {}
+
+  /** al prossimo aggiornamento salta subito sul soggetto (dopo un cambio di scena) */
+  snap() { this.snapNext = true; this.curDist = 1.5; this.idle = 0; }
 
   /** cambia inquadratura (a piedi / in auto) */
   setMode(driving: boolean) {
@@ -27,7 +31,7 @@ export class FollowCamera {
    * @param heading direzione del soggetto (per il riallineamento automatico)
    * @param moving velocità del soggetto
    */
-  update(dt: number, focus: THREE.Vector3, heading: number, moving: number, look: { x: number; y: number }, world: ChunkManager) {
+  update(dt: number, focus: THREE.Vector3, heading: number, moving: number, look: { x: number; y: number }, world: Collider) {
     if (look.x || look.y) {
       this.yaw -= look.x * 0.004;
       this.pitch = THREE.MathUtils.clamp(this.pitch + look.y * 0.003, -0.15, 1.1);
@@ -41,7 +45,7 @@ export class FollowCamera {
       this.yaw += d * Math.min(1, dt * Math.min(3, moving * 0.35));
     }
     this.target.lerp(focus, 1 - Math.exp(-dt * 12));
-    if (this.target.distanceToSquared(focus) > 100) this.target.copy(focus);
+    if (this.snapNext || this.target.distanceToSquared(focus) > 100) { this.target.copy(focus); this.snapNext = false; }
     const tx = this.target.x, ty = this.target.y + this.height, tz = this.target.z;
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     const dx = Math.sin(this.yaw) * cp, dz = Math.cos(this.yaw) * cp;
@@ -54,7 +58,7 @@ export class FollowCamera {
       if (t < 1) want = Math.min(want, Math.max(0.8, t * this.dist - 0.3));
     }
     this.curDist = want < this.curDist ? want : this.curDist + (want - this.curDist) * Math.min(1, dt * 3);
-    const y = Math.max(ty + sp * this.curDist, 0.4);
+    const y = Math.min(Math.max(ty + sp * this.curDist, 0.4), world.ceiling ?? Infinity);
     this.camera.position.set(tx + dx * this.curDist, y, tz + dz * this.curDist);
     this.camera.lookAt(tx, ty, tz);
   }

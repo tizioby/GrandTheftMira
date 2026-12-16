@@ -43,3 +43,13 @@ export function segmentHitsPoly(ax: number, az: number, bx: number, bz: number, 
   }
   return tMin;
 }
+
+/** ciò che serve al personaggio e alla telecamera per muoversi: la città o l'interno di un negozio */
+export interface Collider {
+  buildingsNear(x: number, z: number, r: number, out?: number[][]): number[][];
+  isWater(x: number, z: number): boolean;
+  readonly half: number;
+  readonly waterLevel: number;
+  /** altezza massima della telecamera (soffitto), se c'è */
+  readonly ceiling?: number;
+}

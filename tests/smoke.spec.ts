@@ -46,6 +46,30 @@ test('sale in auto, guida e scende', async ({ page, isMobile }) => {
   expect(out).toBe('Scene');
 });
 
+test('entra in un negozio ed esce', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'solo PC');
+  await page.goto('./');
+  await page.waitForFunction(() => (window as any).__gtm?.chunks >= 9 && (window as any).__gtm.frames > 30);
+  // Eros Bar, in Piazza
+  const ok = await page.evaluate(() => {
+    const t = (window as any).__gtm.three;
+    const s = t.world.nearestShop(-11, -41.5, 15);
+    if (!s) return false;
+    t.santiago.place(s.x + s.nx * 1.2, s.z + s.nz * 1.2, Math.atan2(-s.nx, -s.nz));
+    return true;
+  });
+  expect(ok).toBe(true);
+  if (process.env.SHOTS) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SHOTS}/vetrina.png` }); }
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => (window as any).__gtm.inside === true);
+  await page.waitForTimeout(600);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/interno.png` });
+  // torna alla porta ed esce
+  await page.evaluate(() => { const t = (window as any).__gtm.three; t.santiago.place(t.interior.door.x, t.interior.door.z, 0); });
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => (window as any).__gtm.inside === false);
+});
+
 test('Santiago cammina con la tastiera', async ({ page, isMobile }) => {
   test.skip(isMobile, 'solo PC');
   await page.goto('./');

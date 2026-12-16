@@ -33,3 +33,13 @@ html, body {
 .b-run { right: calc(24px + env(safe-area-inset-right)); bottom: calc(30px + env(safe-area-inset-bottom)); }
 .b-act { right: calc(112px + env(safe-area-inset-right)); bottom: calc(60px + env(safe-area-inset-bottom)); }
 .b-brake { right: calc(24px + env(safe-area-inset-right)); bottom: calc(118px + env(safe-area-inset-bottom)); }
+
+/* dissolvenza e nome del luogo */
+.fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .28s; }
+.fade.on { opacity: 1; }
+.toast {
+  position: fixed; left: 50%; top: calc(18px + env(safe-area-inset-top)); transform: translateX(-50%);
+  padding: 8px 18px; border-radius: 8px; background: rgba(15,18,22,.65); font: 600 18px Georgia, serif;
+  opacity: 0; transition: opacity .4s; white-space: nowrap;
+}
+.toast.on { opacity: 1; }

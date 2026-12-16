@@ -16,7 +16,7 @@ Rispondi sempre in italiano.
   (progetti `desktop` e `iphone`, Chromium con SwiftShader; WebKit non gira su questo Windows)
 
 ## Cartelle
-- `data/` dati sorgente (mira.osm.gz, ODbL: citare "© OpenStreetMap contributors")
+- `data/` dati sorgente: mira.osm.gz e mira-poi.json (negozi da Overpass); ODbL, citare "© OpenStreetMap contributors"
 - `tools/` script offline (OSM → blocchi)
 - `public/map/` blocchi generati (JSON per blocco da 100 m)
 - `public/assets/` modelli GLB e texture (solo CC0, elencati in CREDITS.md)

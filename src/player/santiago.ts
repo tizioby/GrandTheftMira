@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Input } from '../input';
-import type { ChunkManager } from '../world/chunks';
+import type { Collider } from '../world/collide';
 import { resolveCircle } from '../world/collide';
 
 const WALK = 1.7, JOG = 3.6, SPRINT = 6.0, SWIM = 1.6, SWIM_FAST = 2.6;
@@ -61,7 +61,7 @@ export class Santiago {
   }
 
   /** movimento a piedi o a nuoto, relativo alla direzione della telecamera */
-  update(dt: number, input: Input, camYaw: number, world: ChunkManager) {
+  update(dt: number, input: Input, camYaw: number, world: Collider) {
     const mx = input.move.x, my = input.move.y;
     const mag = Math.min(1, Math.hypot(mx, my));
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);

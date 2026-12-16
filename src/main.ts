@@ -8,6 +8,8 @@ import { Input } from './input';
 import { Santiago } from './player/santiago';
 import { FollowCamera } from './camera';
 import { Car } from './vehicle/car';
+import { Interior } from './world/interior';
+import type { ShopDoor } from './world/chunks';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const hud = document.getElementById('hud') as HTMLElement;
@@ -40,9 +42,9 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-const debug = { frames: 0, chunks: 0, calls: 0, tris: 0 };
+const debug = { frames: 0, chunks: 0, calls: 0, tris: 0, inside: false, driving: false };
 (window as any).__gtm = debug;
-Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santiago, world, input, get car() { return car; } }, enumerable: false });
+Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santiago, world, input, get car() { return car; }, get interior() { return interior; } }, enumerable: false });
 
 const car = new Car();
 scene.add(car.root);
@@ -56,16 +58,54 @@ let driving = false;
 const ENTER_DIST = 3.2;
 const focus = new THREE.Vector3();
 
+// negozi: interno in una scena separata
+const interior = new Interior(mats, scene.environment);
+let inside = false;
+let insideCar = false;
+const fade = document.createElement('div'); fade.className = 'fade'; document.body.appendChild(fade);
+const toast = document.createElement('div'); toast.className = 'toast'; hud.appendChild(toast);
+let busy = false;
+function showToast(text: string) {
+  toast.textContent = text; toast.classList.add('on');
+  setTimeout(() => toast.classList.remove('on'), 2500);
+}
+async function transition(change: () => void) {
+  busy = true;
+  fade.classList.add('on');
+  await new Promise((r) => setTimeout(r, 280));
+  change();
+  fade.classList.remove('on');
+  busy = false;
+}
+const SHOP_NAME: Record<string, string> = { bar: 'Bar', ristorante: 'Ristorante', alimentari: 'Alimentari', farmacia: 'Farmacia', tabacchi: 'Tabacchi', negozio: 'Negozio' };
+function enterShop(shop: ShopDoor) {
+  transition(() => {
+    interior.build(shop);
+    inside = true;
+    interior.scene.add(santiago.root);
+    santiago.place(interior.door.x, interior.door.z - 0.6, Math.PI);
+    follow.yaw = 0; follow.snap();
+    showToast(shop.shop.n || SHOP_NAME[shop.shop.t] || 'Negozio');
+  });
+}
+function exitShop() {
+  const s = interior.shop!;
+  transition(() => {
+    inside = false;
+    scene.add(santiago.root);
+    santiago.place(s.x + s.nx * 1.4, s.z + s.nz * 1.4, Math.atan2(s.nx, s.nz));
+    follow.yaw = santiago.heading + Math.PI; follow.snap();
+  });
+}
+
 function toggleCar() {
   if (!driving) {
-    if (!carPlaced || santiago.pos.distanceTo(car.pos) > ENTER_DIST || santiago.swimming) return;
     driving = true;
     car.root.add(santiago.root);
     santiago.root.position.copy(car.seat);
     santiago.root.rotation.set(0, 0, 0);
     santiago.play('Driving_Loop', 0.15);
   } else {
-    if (Math.abs(car.speed) > 3) return; // si scende solo quasi fermi
     driving = false;
     const p = car.exitPoint();
     scene.add(santiago.root);
@@ -80,30 +120,52 @@ renderer.setAnimationLoop(() => {
   timer.update();
   const dt = Math.min(timer.getDelta(), 0.1);
   input.update();
-  const here = driving ? car.pos : santiago.pos;
-  world.update(here.x, here.z, settings.viewDistance);
-  if (!carPlaced) {
-    const spot = world.findRoadSpot(santiago.pos.x, santiago.pos.z);
-    if (spot) { car.place(spot.x, spot.z, spot.heading); carPlaced = true; }
-  }
-  if (input.consumeAction()) toggleCar();
-  if (driving) {
-    car.update(dt, { throttle: input.move.y, steer: input.move.x, handbrake: input.brake }, world);
-    santiago.animate(dt);
-    focus.copy(car.pos);
-    follow.update(dt, focus, car.heading, Math.abs(car.speed), input.consumeLook(), world);
-  } else {
-    car.update(dt, null, world);
-    santiago.update(dt, input, follow.yaw, world);
+  const action = input.consumeAction() && !busy;
+
+  if (inside) {
+    santiago.update(dt, input, follow.yaw, interior);
     focus.copy(santiago.pos);
-    if (santiago.swimming) focus.y = world.waterLevel - 1;
-    follow.update(dt, focus, santiago.heading, santiago.speed, input.consumeLook(), world);
+    follow.update(dt, focus, santiago.heading, santiago.speed, input.consumeLook(), interior);
+    const atDoor = interior.nearDoor(santiago.pos.x, santiago.pos.z);
+    input.setContext(false, atDoor, 'Esci');
+    if (action && atDoor) exitShop();
+    renderer.render(interior.scene, camera);
+  } else {
+    const here = driving ? car.pos : santiago.pos;
+    world.update(here.x, here.z, settings.viewDistance);
+    if (!carPlaced) {
+      const spot = world.findRoadSpot(santiago.pos.x, santiago.pos.z);
+      if (spot) { car.place(spot.x, spot.z, spot.heading); carPlaced = true; }
+    }
+    // cosa si può fare qui: salire/scendere dall'auto o entrare in un negozio
+    const carDist = carPlaced ? santiago.pos.distanceTo(car.pos) : Infinity;
+    const shop = !driving && !santiago.swimming ? world.nearestShop(santiago.pos.x, santiago.pos.z, 2.2) : null;
+    const nearCar = !driving && !santiago.swimming && carDist < ENTER_DIST;
+    const shopFirst = shop && (!nearCar || Math.hypot(santiago.pos.x - shop.x, santiago.pos.z - shop.z) < carDist - 1);
+    if (driving) input.setContext(true, Math.abs(car.speed) <= 3, 'Esci');
+    else input.setContext(false, nearCar || !!shop, 'Entra');
+    if (action) {
+      if (driving) { if (Math.abs(car.speed) <= 3) toggleCar(); }
+      else if (shopFirst && shop) enterShop(shop);
+      else if (nearCar) toggleCar();
+    }
+    insideCar = driving;
+    if (driving) {
+      car.update(dt, { throttle: input.move.y, steer: input.move.x, handbrake: input.brake }, world);
+      santiago.animate(dt);
+      focus.copy(car.pos);
+      follow.update(dt, focus, car.heading, Math.abs(car.speed), input.consumeLook(), world);
+    } else {
+      car.update(dt, null, world);
+      santiago.update(dt, input, follow.yaw, world);
+      focus.copy(santiago.pos);
+      if (santiago.swimming) focus.y = world.waterLevel - 1;
+      follow.update(dt, focus, santiago.heading, santiago.speed, input.consumeLook(), world);
+    }
+    env.follow(focus);
+    waterNormals.offset.x += dt * 0.02; waterNormals.offset.y += dt * 0.013;
+    renderer.render(scene, camera);
   }
-  const near = carPlaced && !santiago.swimming && santiago.pos.distanceTo(car.pos) < ENTER_DIST;
-  input.setContext(driving, driving ? Math.abs(car.speed) <= 3 : near, driving ? 'Esci' : 'Entra');
-  env.follow(focus);
-  waterNormals.offset.x += dt * 0.02; waterNormals.offset.y += dt * 0.013;
-  renderer.render(scene, camera);
-  debug.frames++; debug.chunks = world.chunkCount;
+  debug.frames++; debug.chunks = world.chunkCount; debug.inside = inside; debug.driving = insideCar;
   debug.calls = renderer.info.render.calls; debug.tris = renderer.info.render.triangles;
 });

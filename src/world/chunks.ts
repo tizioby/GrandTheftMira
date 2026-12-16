@@ -2,7 +2,7 @@
 // sceglie il LOD in base alla distanza e scarica quelli lontani.
 import * as THREE from 'three';
 import { GeoBuilder, pointInPoly } from './geo';
-import { buildBuildings, type BuildingData } from './buildings';
+import { buildBuildings, shopDoor, type BuildingData } from './buildings';
 import { ribbon, waterPoly, waterMask, WATER_Y, ROAD_Y, type LineData, type PolyData } from './terrain';
 import type { Materials } from './materials';
 
@@ -10,12 +10,38 @@ interface ChunkData { buildings: BuildingData[]; roads: LineData[]; water: (Poly
 interface MapIndex { chunk: number; size: number; chunks: string[] }
 
 const LOD0_DIST = 140;
+export type ShopDoor = NonNullable<ReturnType<typeof shopDoor>>;
+const SHOP_LABEL: Record<string, string> = { bar: 'BAR', ristorante: 'RISTORANTE', alimentari: 'ALIMENTARI', farmacia: 'FARMACIA', tabacchi: 'TABACCHI', negozio: 'NEGOZIO' };
+const SHOP_COLOR: Record<string, string> = { bar: '#5b1f1f', ristorante: '#2f3b22', alimentari: '#1f3b5b', farmacia: '#1d6b3a', tabacchi: '#22262b', negozio: '#3b2a4a' };
+
+/** insegna del negozio disegnata su canvas */
+function signMesh(d: ShopDoor) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 96;
+  const g = c.getContext('2d')!;
+  g.fillStyle = SHOP_COLOR[d.shop.t] ?? '#333'; g.fillRect(0, 0, 512, 96);
+  g.strokeStyle = '#d9c48a'; g.lineWidth = 4; g.strokeRect(4, 4, 504, 88);
+  g.fillStyle = '#f3ead2'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const text = (d.shop.n || SHOP_LABEL[d.shop.t] || 'NEGOZIO').toUpperCase();
+  let size = 54; g.font = `600 ${size}px Georgia, serif`;
+  while (g.measureText(text).width > 480 && size > 18) { size -= 2; g.font = `600 ${size}px Georgia, serif`; }
+  g.fillText(text, 256, 50);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const w = Math.min(d.width - 0.3, 3.2);
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 96 / 512), mat);
+  m.position.set(d.x + d.nx * 0.06, Math.min(d.floorH, 3.2) - 0.05 - (w * 96 / 512) / 2 + 0.02, d.z + d.nz * 0.06);
+  m.rotation.y = Math.atan2(d.nx, d.nz);
+  return { m, tex, mat };
+}
 
 class Chunk {
   group = new THREE.Group();
   lods: (THREE.Group | null)[] = [null, null];
   lod = -1;
   disposables: { dispose(): void }[] = [];
+  shops: ShopDoor[] = [];
   readonly x0: number; readonly z0: number;
   constructor(public key: string, public i: number, public j: number, public size: number, public data: ChunkData) {
     this.x0 = i * size - size / 2; this.z0 = j * size - size / 2;
@@ -155,6 +181,16 @@ export class ChunkManager {
     this.mesh(paving.build(), M.paving, c.group);
     this.mesh(rails.build(), M.rail, c.group);
 
+    // negozi: insegne e ingressi
+    for (const b of d.buildings) {
+      const sd = shopDoor(b);
+      if (!sd) continue;
+      c.shops.push(sd);
+      const sg = signMesh(sd);
+      c.group.add(sg.m);
+      c.disposables.push(sg.tex, sg.mat);
+    }
+
     // acqua
     const surf = new GeoBuilder(), banks = new GeoBuilder();
     const box: [number, number, number, number] = [c.x0, c.z0, c.x0 + S, c.z0 + S];
@@ -211,6 +247,17 @@ export class ChunkManager {
     return false;
   }
   get waterLevel() { return WATER_Y; }
+
+  /** ingresso di negozio più vicino entro r metri, solo se si sta davanti alla vetrina */
+  nearestShop(x: number, z: number, r: number) {
+    let best: ShopDoor | null = null, bd = r;
+    for (const c of this.loaded.values()) for (const s of c.shops) {
+      const d = Math.hypot(x - s.x, z - s.z);
+      const front = (x - s.x) * s.nx + (z - s.z) * s.nz;
+      if (d < bd && front > -0.2) { bd = d; best = s; }
+    }
+    return best;
+  }
 
   /** punto su una strada carrabile vicino a (x, z), con la direzione della strada (per posare un'auto) */
   findRoadSpot(x: number, z: number, minDist = 6) {

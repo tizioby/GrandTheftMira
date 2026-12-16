@@ -1,0 +1,5025 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-07-28T02:16:18Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 556425031,
+  "lat": 45.4530525,
+  "lon": 12.1739214,
+  "tags": {
+    "name": "Begheldo Frutta",
+    "shop": "greengrocer"
+  }
+},
+{
+  "type": "node",
+  "id": 568083628,
+  "lat": 45.4639809,
+  "lon": 12.1748364,
+  "tags": {
+    "amenity": "pub",
+    "name": "Boombastic"
+  }
+},
+{
+  "type": "node",
+  "id": 659019599,
+  "lat": 45.4557707,
+  "lon": 12.1553295,
+  "tags": {
+    "addr:housenumber": "1",
+    "addr:street": "Via Firenze",
+    "amenity": "pharmacy",
+    "dispensing": "yes",
+    "healthcare": "pharmacy",
+    "name": "Farmacia Dott. Zambon Paolo",
+    "operator": "Farmacia Zambon S.A.S.",
+    "ref:msal": "4928",
+    "ref:vatin": "IT04265610271"
+  }
+},
+{
+  "type": "node",
+  "id": 1120722370,
+  "lat": 45.4512562,
+  "lon": 12.1715745,
+  "tags": {
+    "addr:city": "Oriago",
+    "addr:postcode": "30034",
+    "addr:street": "Riviera San Pietro",
+    "shop": "convenience"
+  }
+},
+{
+  "type": "node",
+  "id": 1120722396,
+  "lat": 45.4462559,
+  "lon": 12.1619593,
+  "tags": {
+    "shop": "convenience"
+  }
+},
+{
+  "type": "node",
+  "id": 1120722404,
+  "lat": 45.4512209,
+  "lon": 12.1700818,
+  "tags": {
+    "addr:housenumber": "119",
+    "addr:street": "Via Venezia",
+    "amenity": "pharmacy",
+    "dispensing": "yes",
+    "healthcare": "pharmacy",
+    "name": "Farmacia Favero",
+    "operator": "Favero Renza Cristina"
+  }
+},
+{
+  "type": "node",
+  "id": 1550963277,
+  "lat": 45.4364440,
+  "lon": 12.2045263,
+  "tags": {
+    "addr:city": "Malcontenta",
+    "addr:housenumber": "54",
+    "addr:postcode": "30176",
+    "addr:street": "Via Malcontenta",
+    "amenity": "bar",
+    "brewery": "yes",
+    "indoor_seating": "yes",
+    "name": "La Cantinella",
+    "outdoor_seating": "yes",
+    "phone": "+39 041698485"
+  }
+},
+{
+  "type": "node",
+  "id": 1550968911,
+  "lat": 45.4486726,
+  "lon": 12.1930879,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:housenumber": "198",
+    "addr:postcode": "30176",
+    "addr:street": "Via Padana",
+    "amenity": "restaurant",
+    "cuisine": "seafood",
+    "name": "Ristorante alla Fornace",
+    "opening_hours": "Mo-Su 12:00-14:30; Mo-Su 19:00-23:00",
+    "phone": "+39 041 932127"
+  }
+},
+{
+  "type": "node",
+  "id": 1551817796,
+  "lat": 45.4372629,
+  "lon": 12.1460430,
+  "tags": {
+    "addr:housenumber": "16",
+    "addr:street": "Via Giuseppe Di Vittorio",
+    "amenity": "restaurant",
+    "name": "Pizzeria al Giardinetto"
+  }
+},
+{
+  "type": "node",
+  "id": 1553045752,
+  "lat": 45.4187675,
+  "lon": 12.1668468,
+  "tags": {
+    "amenity": "restaurant",
+    "name": "Hotel ristorante \"Poppi\""
+  }
+},
+{
+  "type": "node",
+  "id": 1670879827,
+  "lat": 45.4368035,
+  "lon": 12.1394635,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "regional",
+    "name": "Ristorante Pizzeria Bar Macedonia",
+    "phone": "+39 041 423446"
+  }
+},
+{
+  "type": "node",
+  "id": 1813866977,
+  "lat": 45.4632156,
+  "lon": 12.1217181,
+  "tags": {
+    "amenity": "restaurant",
+    "name": "Osteria da Conte"
+  }
+},
+{
+  "type": "node",
+  "id": 1813877298,
+  "lat": 45.4645092,
+  "lon": 12.1179008,
+  "tags": {
+    "shop": "convenience"
+  }
+},
+{
+  "type": "node",
+  "id": 1813877301,
+  "lat": 45.4650998,
+  "lon": 12.1173885,
+  "tags": {
+    "shop": "bakery"
+  }
+},
+{
+  "type": "node",
+  "id": 1813877303,
+  "lat": 45.4649531,
+  "lon": 12.1177507,
+  "tags": {
+    "shop": "butcher"
+  }
+},
+{
+  "type": "node",
+  "id": 1813879227,
+  "lat": 45.4649625,
+  "lon": 12.1177184,
+  "tags": {
+    "shop": "greengrocer"
+  }
+},
+{
+  "type": "node",
+  "id": 1813879228,
+  "lat": 45.4652108,
+  "lon": 12.1162780,
+  "tags": {
+    "shop": "supermarket"
+  }
+},
+{
+  "type": "node",
+  "id": 1949917366,
+  "lat": 45.3848075,
+  "lon": 12.0924059,
+  "tags": {
+    "amenity": "restaurant",
+    "name": "Ristorante Pizzeria Vecchio Corsaro"
+  }
+},
+{
+  "type": "node",
+  "id": 2005729925,
+  "lat": 45.4401305,
+  "lon": 12.1409025,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:country": "IT",
+    "addr:housenumber": "308",
+    "addr:postcode": "30034",
+    "addr:street": "Via Nazionale",
+    "amenity": "bar",
+    "contact:phone": "+39 328 0923152",
+    "name": "Agrodolce",
+    "shop": "pastry"
+  }
+},
+{
+  "type": "node",
+  "id": 2045396837,
+  "lat": 45.4276696,
+  "lon": 12.1821151,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "41",
+    "addr:postcode": "30034",
+    "addr:street": "Via Romea",
+    "amenity": "restaurant",
+    "bar": "yes",
+    "contact:instagram": "https://www.instagram.com/caromeagriglieriapizzeria/",
+    "cuisine": "pizza;grill;italian",
+    "name": "Pizzeria Griglieria Ca' Romea",
+    "phone": "+39 041 5470026",
+    "reservation": "recommended",
+    "start_date": "2003-03-26",
+    "website": "https://www.caromea.com/"
+  }
+},
+{
+  "type": "node",
+  "id": 2093219089,
+  "lat": 45.4246748,
+  "lon": 12.0940616,
+  "tags": {
+    "name": "Spaccio del Contadino",
+    "shop": "greengrocer"
+  }
+},
+{
+  "type": "node",
+  "id": 2134329780,
+  "lat": 45.4467843,
+  "lon": 12.2108996,
+  "tags": {
+    "addr:housenumber": "22b",
+    "addr:street": "Via Malcontenta",
+    "name": "M Carrozzeria",
+    "shop": "car_repair"
+  }
+},
+{
+  "type": "node",
+  "id": 2134330564,
+  "lat": 45.4479967,
+  "lon": 12.2118045,
+  "tags": {
+    "name": "Werren Srl",
+    "rental": "machines",
+    "shop": "rental"
+  }
+},
+{
+  "type": "node",
+  "id": 2379870701,
+  "lat": 45.4383370,
+  "lon": 12.1385726,
+  "tags": {
+    "amenity": "bar",
+    "name": "Enoteca Vecchie Chiuse"
+  }
+},
+{
+  "type": "node",
+  "id": 2379870702,
+  "lat": 45.4387029,
+  "lon": 12.1387015,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:country": "IT",
+    "addr:housenumber": "60",
+    "addr:street": "Via Don Giovanni Minzoni",
+    "amenity": "bar",
+    "name": "Osteria ae Porte",
+    "phone": "+39 041 420571"
+  }
+},
+{
+  "type": "node",
+  "id": 2430551367,
+  "lat": 45.3984356,
+  "lon": 12.0823991,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "fish;italian;pizza",
+    "name": "Al Fogher",
+    "operator": "Bettini"
+  }
+},
+{
+  "type": "node",
+  "id": 2644448483,
+  "lat": 45.4330263,
+  "lon": 12.1326811,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "13",
+    "addr:postcode": "30034",
+    "addr:street": "Piazza San Nicolò",
+    "amenity": "bar",
+    "name": "Gossip Ristomusicafè",
+    "phone": "+39 041 421350"
+  }
+},
+{
+  "type": "node",
+  "id": 2804332692,
+  "lat": 45.4581381,
+  "lon": 12.2129574,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "MediaWorld",
+    "brand:wikidata": "Q2381223",
+    "check_date": "2025-08-21",
+    "level": "0",
+    "name": "MediaWorld",
+    "opening_hours": "Mo-Fr 09:00-22:00; Sa 09:00-23:00; Su 10:00-22:00",
+    "operator": "MediaMarket S.p.A.",
+    "ref": "2420",
+    "shop": "electronics",
+    "website": "https://www.mediaworld.it/it/store/marghera-2420"
+  }
+},
+{
+  "type": "node",
+  "id": 2832290293,
+  "lat": 45.4607965,
+  "lon": 12.1489613,
+  "tags": {
+    "addr:city": "Borbiago",
+    "addr:housenumber": "39",
+    "addr:street": "Via Botte",
+    "amenity": "restaurant",
+    "name": "La Botte",
+    "phone": "+39 041 421541"
+  }
+},
+{
+  "type": "node",
+  "id": 2835316109,
+  "lat": 45.4162597,
+  "lon": 12.1250024,
+  "tags": {
+    "addr:city": "Dolo",
+    "addr:housenumber": "118",
+    "addr:postcode": "30031",
+    "addr:street": "Via Stradona",
+    "amenity": "restaurant",
+    "cuisine": "fish",
+    "name": "Trattoria Dalla Clara",
+    "phone": "+39 041 410928",
+    "website": "https://www.dallaclara.it/"
+  }
+},
+{
+  "type": "node",
+  "id": 2903300001,
+  "lat": 45.4246229,
+  "lon": 12.1518946,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "100",
+    "addr:street": "Via Chiesa Gambarare",
+    "amenity": "restaurant",
+    "name": "Osteria Berati",
+    "phone": "+39 041 421512",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 2915649958,
+  "lat": 45.4661931,
+  "lon": 12.0997974,
+  "tags": {
+    "amenity": "restaurant",
+    "name": "Trattoria Il Sogno",
+    "website": "https://www.trattoriailsogno.com/"
+  }
+},
+{
+  "type": "node",
+  "id": 3120433486,
+  "lat": 45.3848538,
+  "lon": 12.0973794,
+  "tags": {
+    "addr:housenumber": "101",
+    "addr:street": "Via Cavour",
+    "name": "Tabaccheria Il Giglio",
+    "opening_hours": "Mo-Sa 07:30-12:30, 15:15-19:30; Su 08:00-12:30",
+    "phone": "+39 041 5150902",
+    "shop": "tobacco"
+  }
+},
+{
+  "type": "node",
+  "id": 3143632792,
+  "lat": 45.4187337,
+  "lon": 12.1504763,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "7",
+    "addr:postcode": "30030",
+    "addr:street": "Via Venticinque Aprile",
+    "amenity": "pharmacy",
+    "dispensing": "yes",
+    "healthcare": "pharmacy",
+    "name": "Farmacia Alla Madonna",
+    "operator": "Alla Madonna della Dott.ssa Vianello Ada",
+    "ref:msal": "4917",
+    "ref:vatin": "IT03067410278"
+  }
+},
+{
+  "type": "node",
+  "id": 3401481086,
+  "lat": 45.4271087,
+  "lon": 12.0945185,
+  "tags": {
+    "addr:city": "Dolo",
+    "addr:country": "IT",
+    "addr:housenumber": "37a",
+    "addr:street": "Via Ca' Tron",
+    "amenity": "restaurant",
+    "cuisine": "italian",
+    "name": "Ristorante La Pergola"
+  }
+},
+{
+  "type": "node",
+  "id": 3731593914,
+  "lat": 45.4380755,
+  "lon": 12.1372547,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "31",
+    "addr:street": "Via Don Giovanni Minzoni",
+    "amenity": "restaurant",
+    "cuisine": "seafood",
+    "name": "Trattoria alla Vida"
+  }
+},
+{
+  "type": "node",
+  "id": 4070251389,
+  "lat": 45.4515001,
+  "lon": 12.1720962,
+  "tags": {
+    "addr:city": "Oriago",
+    "addr:housenumber": "129",
+    "addr:postcode": "30034",
+    "addr:street": "Riviera San Pietro",
+    "name": "Riviera del Brenta Bike (Noleggio e riparazione bici)",
+    "shop": "storage_rental",
+    "website": "http://www.rivieradelbrentabike.it"
+  }
+},
+{
+  "type": "node",
+  "id": 4226859189,
+  "lat": 45.4349522,
+  "lon": 12.2039989,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:country": "IT",
+    "addr:housenumber": "3",
+    "addr:place": "Malcontenta",
+    "addr:postcode": "30034",
+    "addr:street": "Via Pallada",
+    "amenity": "post_office",
+    "name": "Malcontenta",
+    "operator": "Poste Italiane",
+    "operator:wikidata": "Q495026",
+    "phone": "+39 041 698081",
+    "ref": "67102"
+  }
+},
+{
+  "type": "node",
+  "id": 4371708214,
+  "lat": 45.4399696,
+  "lon": 12.1398327,
+  "tags": {
+    "addr:city": "Mira Porte",
+    "addr:housenumber": "38",
+    "addr:postcode": "30034",
+    "addr:street": "Via Nazionale",
+    "amenity": "restaurant",
+    "name": "Al Posto Fisso"
+  }
+},
+{
+  "type": "node",
+  "id": 4430864925,
+  "lat": 45.4612209,
+  "lon": 12.1749905,
+  "tags": {
+    "brand": "Lidl",
+    "brand:wikidata": "Q151954",
+    "name": "Lidl",
+    "operator": "Lidl",
+    "payment:cash": "yes",
+    "payment:debit_cards": "yes",
+    "shop": "supermarket"
+  }
+},
+{
+  "type": "node",
+  "id": 4430878799,
+  "lat": 45.4539150,
+  "lon": 12.1756792,
+  "tags": {
+    "cuisine": "seafood",
+    "shop": "seafood"
+  }
+},
+{
+  "type": "node",
+  "id": 4430880542,
+  "lat": 45.4538731,
+  "lon": 12.1756718,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "seafood"
+  }
+},
+{
+  "type": "node",
+  "id": 4590540396,
+  "lat": 45.4584613,
+  "lon": 12.2136368,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "name": "Rosso Garibaldi",
+    "opening_hours": "Mo-Fr 09:00-21:00; Sa 09:00-22:00; Su 10:00-21:00",
+    "phone": "+39 041936700",
+    "shop": "mobile_phone",
+    "website": "http://www.rossogaribaldi.it/punti-vendita/cc-nave-de-vero",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4772671747,
+  "lat": 45.4366849,
+  "lon": 12.2047344,
+  "tags": {
+    "addr:city": "Malcontenta",
+    "addr:housenumber": "50,50A",
+    "addr:province": "VE",
+    "addr:street": "Via Malcontenta",
+    "amenity": "cafe",
+    "indoor_seating": "yes",
+    "name": "Pasticceria-Cafetteria-Gelateria Serenella",
+    "outdoor_seating": "yes",
+    "phone": "+39041698331",
+    "smoking": "no",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 4809883782,
+  "lat": 45.4358812,
+  "lon": 12.1304560,
+  "tags": {
+    "name": "La Panetteria di Albanese",
+    "shop": "bakery"
+  }
+},
+{
+  "type": "node",
+  "id": 4809886195,
+  "lat": 45.4342155,
+  "lon": 12.1304794,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "8",
+    "addr:postcode": "30034",
+    "addr:street": "Riviera Silvio Trentin",
+    "amenity": "restaurant",
+    "name": "Trattoria Dall'Antonia",
+    "phone": "+39 041 5675618",
+    "website": "https://trattoriadallantonia.it/"
+  }
+},
+{
+  "type": "node",
+  "id": 4809888557,
+  "lat": 45.4341437,
+  "lon": 12.1270374,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "205",
+    "addr:postcode": "30034",
+    "addr:street": "Via Nazionale",
+    "amenity": "restaurant",
+    "name": "Ristorante Castagnara"
+  }
+},
+{
+  "type": "node",
+  "id": 4809889010,
+  "lat": 45.4339721,
+  "lon": 12.1264813,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "200",
+    "addr:postcode": "30034",
+    "addr:street": "Via Nazionale",
+    "amenity": "restaurant",
+    "name": "Il Cicchetto"
+  }
+},
+{
+  "type": "node",
+  "id": 4809894607,
+  "lat": 45.4411077,
+  "lon": 12.1495931,
+  "tags": {
+    "addr:housenumber": "26",
+    "addr:postcode": "30034",
+    "addr:street": "Via Valmarana",
+    "amenity": "restaurant",
+    "name": "Pizzeria Valmarana"
+  }
+},
+{
+  "type": "node",
+  "id": 4809914705,
+  "lat": 45.4325363,
+  "lon": 12.1142448,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "26",
+    "addr:street": "Via Nazionale",
+    "amenity": "restaurant",
+    "cuisine": "italian",
+    "name": "Ristorante di pesce Re di Quadri",
+    "website": "https://www.rediquadri.com/"
+  }
+},
+{
+  "type": "node",
+  "id": 4809914742,
+  "lat": 45.4330304,
+  "lon": 12.1137457,
+  "tags": {
+    "addr:housenumber": "16",
+    "addr:postcode": "30174",
+    "addr:street": "Via del Capitello Albrizzi",
+    "amenity": "restaurant",
+    "name": "L'Evoluzione Del Gusto"
+  }
+},
+{
+  "type": "node",
+  "id": 4809917119,
+  "lat": 45.4325817,
+  "lon": 12.1221591,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "1a",
+    "addr:postcode": "30034",
+    "addr:street": "Via Guglielmo Marconi",
+    "amenity": "fast_food",
+    "name": "FRATELLI DI TEGLIA - Pizza&Pane"
+  }
+},
+{
+  "type": "node",
+  "id": 4809929547,
+  "lat": 45.4302530,
+  "lon": 12.1090412,
+  "tags": {
+    "addr:city": "Dolo",
+    "addr:housenumber": "113",
+    "addr:postcode": "30031",
+    "addr:street": "Riviera Martiri della Libertà",
+    "amenity": "restaurant",
+    "name": "Ristorante Villa Nani Mocenigo"
+  }
+},
+{
+  "type": "node",
+  "id": 4809930462,
+  "lat": 45.4294362,
+  "lon": 12.1090982,
+  "tags": {
+    "addr:city": "Dolo",
+    "addr:housenumber": "14",
+    "addr:postcode": "30031",
+    "addr:street": "Riviera Martiri della Libertà",
+    "amenity": "restaurant",
+    "cuisine": "italian",
+    "name": "Kalispera",
+    "website": "https://alkalispera.com"
+  }
+},
+{
+  "type": "node",
+  "id": 4809934849,
+  "lat": 45.4304430,
+  "lon": 12.1094744,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "4",
+    "addr:postcode": "30034",
+    "addr:street": "Via Confine Mira Vecchia",
+    "amenity": "restaurant",
+    "name": "L'aciugheta"
+  }
+},
+{
+  "type": "node",
+  "id": 4809950176,
+  "lat": 45.4404729,
+  "lon": 12.1407670,
+  "tags": {
+    "addr:housenumber": "393",
+    "addr:street": "Via Nazionale",
+    "amenity": "fast_food",
+    "name": "Pizza Village"
+  }
+},
+{
+  "type": "node",
+  "id": 4876152732,
+  "lat": 45.4404777,
+  "lon": 12.1410046,
+  "tags": {
+    "amenity": "restaurant",
+    "name": "Vecia Brenta"
+  }
+},
+{
+  "type": "node",
+  "id": 4876288592,
+  "lat": 45.4336992,
+  "lon": 12.1224629,
+  "tags": {
+    "amenity": "bar",
+    "name": "Pub Dubliner"
+  }
+},
+{
+  "type": "node",
+  "id": 4876291195,
+  "lat": 45.4339016,
+  "lon": 12.1343317,
+  "tags": {
+    "amenity": "bar"
+  }
+},
+{
+  "type": "node",
+  "id": 4876296572,
+  "lat": 45.4337728,
+  "lon": 12.1246567,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "180",
+    "addr:postcode": "30034",
+    "addr:street": "Via Nazionale",
+    "amenity": "restaurant",
+    "cuisine": "chinese",
+    "name": "Den Yin Lou"
+  }
+},
+{
+  "type": "node",
+  "id": 4876309113,
+  "lat": 45.4337567,
+  "lon": 12.1212283,
+  "tags": {
+    "addr:housenumber": "103",
+    "amenity": "pharmacy",
+    "healthcare": "pharmacy"
+  }
+},
+{
+  "type": "node",
+  "id": 4876315795,
+  "lat": 45.4334692,
+  "lon": 12.1203000,
+  "tags": {
+    "addr:housenumber": "88/89",
+    "addr:street": "Via Nazionale",
+    "amenity": "fast_food",
+    "name": "Turkish Kebab"
+  }
+},
+{
+  "type": "node",
+  "id": 4969103630,
+  "lat": 45.4525371,
+  "lon": 12.1835791,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "italian"
+  }
+},
+{
+  "type": "node",
+  "id": 4969103631,
+  "lat": 45.4524722,
+  "lon": 12.1834677,
+  "tags": {
+    "shop": "convenience"
+  }
+},
+{
+  "type": "node",
+  "id": 5366477022,
+  "lat": 45.4602541,
+  "lon": 12.2221568,
+  "tags": {
+    "name": "Sex shop",
+    "shop": "erotic"
+  }
+},
+{
+  "type": "node",
+  "id": 5480885318,
+  "lat": 45.4224172,
+  "lon": 12.1719460,
+  "tags": {
+    "addr:city": "Gambarare",
+    "addr:housenumber": "64",
+    "addr:postcode": "36050",
+    "addr:street": "Via Romea",
+    "brand": "ALDI",
+    "brand:wikidata": "Q41171672",
+    "name": "ALDI",
+    "opening_hours": "Mo-Sa 08:30-20:30; Su 09:00-20:00",
+    "shop": "supermarket",
+    "survey:date": "2023-11-06",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 5616269089,
+  "lat": 45.4469610,
+  "lon": 12.1610964,
+  "tags": {
+    "name": "Frutta Verdura da Moira",
+    "shop": "supermarket"
+  }
+},
+{
+  "type": "node",
+  "id": 6013876367,
+  "lat": 45.4642738,
+  "lon": 12.2135241,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:housenumber": "8",
+    "addr:postcode": "30175",
+    "addr:street": "Via Giuseppe Marzemin",
+    "appliance:repair": "yes",
+    "email": "assistenza-est@assperr.it",
+    "name": "Atre",
+    "opening_hours": "Mo-Sa 08:30-12:30,15:00-19:00; PH off",
+    "phone": "+39 041 5384810",
+    "shop": "appliance",
+    "website": "https://www.atrenewservice.it/"
+  }
+},
+{
+  "type": "node",
+  "id": 6013876368,
+  "lat": 45.4642907,
+  "lon": 12.2136770,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:housenumber": "4",
+    "addr:postcode": "30175",
+    "addr:street": "Via Giuseppe Marzemin",
+    "name": "Fabretti",
+    "shop": "car_parts"
+  }
+},
+{
+  "type": "node",
+  "id": 6087268493,
+  "lat": 45.4661794,
+  "lon": 12.2231013,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:housenumber": "115",
+    "addr:postcode": "30175",
+    "addr:street": "Via Cesare Beccaria",
+    "amenity": "pharmacy",
+    "dispensing": "yes",
+    "healthcare": "pharmacy",
+    "name": "Farmacia al Brenta"
+  }
+},
+{
+  "type": "node",
+  "id": 6139447244,
+  "lat": 45.4270651,
+  "lon": 12.0869929,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "seafood",
+    "name": "Ristorante Mare Divino"
+  }
+},
+{
+  "type": "node",
+  "id": 6202830619,
+  "lat": 45.4427435,
+  "lon": 12.1963635,
+  "tags": {
+    "addr:city": "Malcontenta",
+    "addr:housenumber": "77/b",
+    "addr:postcode": "30176",
+    "addr:street": "Via della Stazione",
+    "amenity": "pharmacy",
+    "dispensing": "yes",
+    "healthcare": "pharmacy",
+    "name": "Farmacia Malcontenta"
+  }
+},
+{
+  "type": "node",
+  "id": 6274770815,
+  "lat": 45.4181562,
+  "lon": 12.1333213,
+  "tags": {
+    "amenity": "restaurant",
+    "contact:phone": "+39 041 5675618",
+    "contact:website": "https://www.trattoriadallantionia.it",
+    "cuisine": "fish",
+    "name": "Trattoria dall'Antonia",
+    "opening_hours": "Mo-Sa 12:30-14:00,19:30-21:00; Tu off; Su 12:30-14:00"
+  }
+},
+{
+  "type": "node",
+  "id": 6274785649,
+  "lat": 45.3880545,
+  "lon": 12.1302836,
+  "tags": {
+    "amenity": "restaurant",
+    "contact:phone": "+39 041 5185009",
+    "contact:website": "http://www.osteriacera.it",
+    "name": "Antica Osteria Cera"
+  }
+},
+{
+  "type": "node",
+  "id": 6387202802,
+  "lat": 45.4297226,
+  "lon": 12.1376054,
+  "tags": {
+    "shop": "newsagent"
+  }
+},
+{
+  "type": "node",
+  "id": 6416364938,
+  "lat": 45.4665810,
+  "lon": 12.1286653,
+  "tags": {
+    "addr:city": "Marano",
+    "addr:housenumber": "93",
+    "addr:postcode": "30034",
+    "addr:street": "Via Fossa Donne",
+    "amenity": "restaurant",
+    "cuisine": "regional",
+    "name": "Osteria dai Kankari",
+    "opening_hours": "Mo-Sa 19:00-02:00; Su 13:00-24:00; Tu off",
+    "outdoor_seating": "yes",
+    "website": "https://kankari.it/"
+  }
+},
+{
+  "type": "node",
+  "id": 6429298636,
+  "lat": 45.4278421,
+  "lon": 12.1562341,
+  "tags": {
+    "addr:city": "Gambarare",
+    "addr:housenumber": "27",
+    "addr:postcode": "30034",
+    "addr:street": "Via Venticinque Aprile",
+    "amenity": "pub",
+    "name": "Al Molin Rotto",
+    "opening_hours": "Mo-Th 18:00-00:00; Tu off; Fr,Sa 18:00-01:00; Su 18:00-24:00"
+  }
+},
+{
+  "type": "node",
+  "id": 6804167641,
+  "lat": 45.4373129,
+  "lon": 12.1291521,
+  "tags": {
+    "brand": "Coop",
+    "brand:wikidata": "Q1129774",
+    "brand:wikipedia": "it:Coop Italia",
+    "name": "Coop",
+    "operator": "Coop Alleanza 3.0",
+    "operator:wikidata": "Q21189584",
+    "operator:wikipedia": "it:Coop Alleanza 3.0",
+    "shop": "supermarket"
+  }
+},
+{
+  "type": "node",
+  "id": 7151466036,
+  "lat": 45.4297633,
+  "lon": 12.1385764,
+  "tags": {
+    "shop": "bakery"
+  }
+},
+{
+  "type": "node",
+  "id": 7172558238,
+  "lat": 45.4325431,
+  "lon": 12.1330144,
+  "tags": {
+    "brand": "Conad City",
+    "brand:wikidata": "Q57543102",
+    "name": "Conad City",
+    "shop": "supermarket"
+  }
+},
+{
+  "type": "node",
+  "id": 7172558239,
+  "lat": 45.4377190,
+  "lon": 12.1292123,
+  "tags": {
+    "addr:housenumber": "6/19",
+    "addr:street": "Via Dante Alighieri",
+    "amenity": "pharmacy",
+    "dispensing": "yes",
+    "healthcare": "pharmacy",
+    "name": "Farmacia comunale di Mira"
+  }
+},
+{
+  "type": "node",
+  "id": 7379100106,
+  "lat": 45.4559539,
+  "lon": 12.1862555,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:housenumber": "25",
+    "addr:postcode": "30176",
+    "addr:street": "Via Don Gino Picchioluto",
+    "amenity": "restaurant",
+    "cuisine": "pizza;italian",
+    "delivery:description:it": "Attivazione servizio a domicilio di generi di prima necessità per COVID-19",
+    "name": "Ristorante/Pizzeria Ca' Sabbioni",
+    "opening_hours": "Mo-Su 10:00-23:00; Tu off",
+    "phone": "+39 041 925374",
+    "website": "https://it-it.facebook.com/Pizzeria-Trattoria-C%C3%A0-Sabbioni-1652657128100688/"
+  }
+},
+{
+  "type": "node",
+  "id": 7428734845,
+  "lat": 45.4426441,
+  "lon": 12.1964254,
+  "tags": {
+    "addr:city": "Malcontenta",
+    "addr:housenumber": "77a",
+    "addr:postcode": "30176",
+    "addr:street": "Via della Stazione",
+    "delivery:description:it": "Attivazione servizio a domicilio di generi di prima necessità per COVID-19",
+    "name": "Panificio Trevisiol",
+    "phone": "+39 041 698369",
+    "shop": "bakery"
+  }
+},
+{
+  "type": "node",
+  "id": 7434053548,
+  "lat": 45.4234974,
+  "lon": 12.0956238,
+  "tags": {
+    "addr:city": "Dolo",
+    "addr:housenumber": "48",
+    "addr:postcode": "30031",
+    "addr:street": "Via Badoera",
+    "delivery:description:it": "Attivazione servizio a domicilio di generi di prima necessità per COVID-19",
+    "email": "ordini@fattoretto.com",
+    "facebook": "https://www.facebook.com/Fattoretto-Luigino-srl",
+    "name": "Fattoretto Luigino Srl",
+    "opening_hours": "Mo-Fr 08:00-12:00,14:00-18:00",
+    "phone": "+39 041 410113",
+    "shop": "beverages",
+    "website": "https://www.fattoretto.com/"
+  }
+},
+{
+  "type": "node",
+  "id": 7434532479,
+  "lat": 45.4362224,
+  "lon": 12.2039532,
+  "tags": {
+    "addr:city": "Malcontenta",
+    "addr:housenumber": "6",
+    "addr:postcode": "30176",
+    "addr:street": "Via della Stazione",
+    "cuisine": "italian",
+    "delivery:description:it": "Attivazione servizio a domicilio di generi di prima necessità per COVID-19",
+    "facebook": "https://it-it.facebook.com/pages/category/Bakery/Panificio-Ae-Tre-Ciopete-2189625274628400/",
+    "name": "Antico Forner",
+    "opening_hours": "Mo-Sa 05:00-19:30",
+    "operator": "Ae Tre Ciopete snc",
+    "phone": "+39 041 698983",
+    "ref:vatin": "IT03912100272",
+    "shop": "bakery"
+  }
+},
+{
+  "type": "node",
+  "id": 7446661797,
+  "lat": 45.4617222,
+  "lon": 12.2162951,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:housenumber": "2",
+    "addr:postcode": "30175",
+    "addr:street": "Via dell'Avena",
+    "delivery:description:it": "Attivazione servizio a domicilio di generi di prima necessità per COVID-19",
+    "email": "info@bottan.it",
+    "facebook": "https://www.facebook.com/BottanCarloCSrl/",
+    "name": "Bottan Carlo & C. srl",
+    "opening_hours": "Mo-Sa 08:00-12:00, 14:00-18:00; Su off",
+    "phone": "+39 041 931710;+39 041 5381433",
+    "shop": "car_repair",
+    "website": "https://www.bottan.it/"
+  }
+},
+{
+  "type": "node",
+  "id": 7448316167,
+  "lat": 45.4487488,
+  "lon": 12.1666962,
+  "tags": {
+    "addr:city": "Oriago",
+    "addr:housenumber": "63",
+    "addr:postcode": "30030",
+    "addr:street": "Riviera San Pietro",
+    "delivery:description:it": "Attivazione servizio a domicilio di generi di prima necessità per COVID-19",
+    "email": "almolinofioreria@gmail.com",
+    "facebook": "https://it-it.facebook.com/fioreriaalmolino",
+    "name": "Fioreria al Molino",
+    "opening_hours": "Mo-Tu 08:00-12:30,15:00-19:30; We 08:00-12:30; Th-Sa 08:00-12:30,17:00-19:30; Su 08:00-12:30",
+    "payment:cash": "yes",
+    "phone": "+39 041 429413;+39 339 6953122",
+    "shop": "florist",
+    "website": "https://www.fioreriaalmolino.it/"
+  }
+},
+{
+  "type": "node",
+  "id": 7463848886,
+  "lat": 45.4155905,
+  "lon": 12.0815477,
+  "tags": {
+    "addr:city": "Dolo",
+    "addr:housenumber": "1",
+    "addr:street": "Via dei Frati",
+    "amenity": "restaurant",
+    "cuisine": "italian",
+    "email": "alberto.novello@gmx.com",
+    "facebook": "https://www.facebook.com/osteriadelfrate/",
+    "name": "Osteria Del Frate Dalla Manica Larga",
+    "opening_hours": "Mo-Su 12:00-14:00,19:30-21:30",
+    "phone": "+39 340 756 9082;+39 351 852 9292"
+  }
+},
+{
+  "type": "node",
+  "id": 7616206262,
+  "lat": 45.4382284,
+  "lon": 12.1338186,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "274",
+    "addr:postcode": "30034",
+    "addr:street": "Via Nazionale",
+    "amenity": "fast_food",
+    "cuisine": "pizza",
+    "name": "Pizzalonga Away",
+    "opening_hours": "Mo-Su 12:00-14:00,18:00-22:00",
+    "phone": "+39 041 4583546"
+  }
+},
+{
+  "type": "node",
+  "id": 7873846320,
+  "lat": 45.4336336,
+  "lon": 12.1230510,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "160",
+    "addr:postcode": "30034",
+    "addr:street": "Via Nazionale",
+    "amenity": "cafe",
+    "cuisine": "regional",
+    "name": "Eros Bar"
+  }
+},
+{
+  "type": "node",
+  "id": 7904481318,
+  "lat": 45.4336166,
+  "lon": 12.1220590,
+  "tags": {
+    "amenity": "cafe",
+    "name": "Bar Campari"
+  }
+},
+{
+  "type": "node",
+  "id": 7964621485,
+  "lat": 45.4430316,
+  "lon": 12.2120446,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:housenumber": "6",
+    "addr:postcode": "30175",
+    "addr:street": "Via della Meccanica",
+    "name": "Sonepar Italia S.p.A.",
+    "shop": "electrical"
+  }
+},
+{
+  "type": "node",
+  "id": 8261780524,
+  "lat": 45.4600677,
+  "lon": 12.2188575,
+  "tags": {
+    "addr:housenumber": "160",
+    "addr:street": "Via Bottenigo",
+    "air_conditioning": "yes",
+    "amenity": "restaurant",
+    "check_date": "2022-08-29",
+    "cuisine": "italian;pizza;fish;regional;pasta;cake;salad;dessert",
+    "level": "0",
+    "name": "Dal Bocoeto",
+    "opening_hours": "Mo-Fr 07:30-15:30,18:00-22:00; Sa 07:30-15:30; Su off",
+    "outdoor_seating": "yes",
+    "payment:bancomat": "yes",
+    "payment:cash": "yes",
+    "payment:mastercard": "yes",
+    "payment:visa": "yes",
+    "phone": "+39 041 921095",
+    "reservation": "yes",
+    "website": "https://www.dalbocoeto.it/"
+  }
+},
+{
+  "type": "node",
+  "id": 8568725617,
+  "lat": 45.4557500,
+  "lon": 12.1563587,
+  "tags": {
+    "amenity": "restaurant",
+    "name": "Ristorante Isola Rossa"
+  }
+},
+{
+  "type": "node",
+  "id": 8921997287,
+  "lat": 45.3847463,
+  "lon": 12.0922594,
+  "tags": {
+    "name": "New style di gobbi andrea",
+    "shop": "hairdresser"
+  }
+},
+{
+  "type": "node",
+  "id": 8921997288,
+  "lat": 45.3847654,
+  "lon": 12.0924724,
+  "tags": {
+    "amenity": "pharmacy",
+    "healthcare": "pharmacy",
+    "name": "Farmacia Nuova Riviera"
+  }
+},
+{
+  "type": "node",
+  "id": 9065209117,
+  "lat": 45.4356041,
+  "lon": 12.2038764,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "pizza",
+    "name": "a Casa Mia"
+  }
+},
+{
+  "type": "node",
+  "id": 9144132594,
+  "lat": 45.4677663,
+  "lon": 12.2276083,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:housenumber": "47/49",
+    "addr:postcode": "30175",
+    "addr:street": "Via Fratelli Bandiera",
+    "name": "Boldrin Centro Auto",
+    "second_hand": "yes",
+    "shop": "car"
+  }
+},
+{
+  "type": "node",
+  "id": 9210999351,
+  "lat": 45.4420464,
+  "lon": 12.1461815,
+  "tags": {
+    "shop": "ticket"
+  }
+},
+{
+  "type": "node",
+  "id": 9211006177,
+  "lat": 45.4413896,
+  "lon": 12.1468327,
+  "tags": {
+    "shop": "ticket"
+  }
+},
+{
+  "type": "node",
+  "id": 9211050663,
+  "lat": 45.4367437,
+  "lon": 12.2018151,
+  "tags": {
+    "shop": "ticket"
+  }
+},
+{
+  "type": "node",
+  "id": 9426246136,
+  "lat": 45.4461423,
+  "lon": 12.1616505,
+  "tags": {
+    "amenity": "restaurant",
+    "name": "Ristorante Eden Pizzeria"
+  }
+},
+{
+  "type": "node",
+  "id": 9426279674,
+  "lat": 45.4133015,
+  "lon": 12.0997353,
+  "tags": {
+    "name": "BdB abbigliamento Baldan",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 9688116196,
+  "lat": 45.4220588,
+  "lon": 12.1713483,
+  "tags": {
+    "name": "Center Casa",
+    "shop": "houseware",
+    "survey:date": "2023-11-06",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9688116197,
+  "lat": 45.4211893,
+  "lon": 12.1699207,
+  "tags": {
+    "name": "Brugi",
+    "shop": "clothes",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9688116198,
+  "lat": 45.4226046,
+  "lon": 12.1722580,
+  "tags": {
+    "name": "Onemart store",
+    "shop": "variety_store",
+    "survey:date": "2023-11-06",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9688116199,
+  "lat": 45.4228632,
+  "lon": 12.1726402,
+  "tags": {
+    "name": "Febalcasa",
+    "shop": "kitchen",
+    "survey:date": "2023-11-06",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9688116200,
+  "lat": 45.4229597,
+  "lon": 12.1727872,
+  "tags": {
+    "brand": "Arcaplanet",
+    "brand:wikidata": "Q105530937",
+    "name": "Arcaplanet",
+    "shop": "pet",
+    "survey:date": "2023-11-06",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9688116201,
+  "lat": 45.4222519,
+  "lon": 12.1716549,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "66",
+    "addr:street": "Strada Statale 309 Romea",
+    "branch": "Bruno",
+    "brand": "Euronics",
+    "brand:wikidata": "Q184860",
+    "name": "Euronics",
+    "shop": "electronics",
+    "survey:date": "2023-11-06",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9688116202,
+  "lat": 45.4227648,
+  "lon": 12.1724930,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "60",
+    "addr:street": "Strada Statale 309 Romea",
+    "name": "Lama Optical",
+    "shop": "optician",
+    "survey:date": "2023-11-06",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9688116203,
+  "lat": 45.4230597,
+  "lon": 12.1729246,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "56",
+    "addr:street": "Strada Statale 309 Romea",
+    "name": "Toys",
+    "shop": "toys",
+    "survey:date": "2023-11-06",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9688116204,
+  "lat": 45.4232062,
+  "lon": 12.1731526,
+  "tags": {
+    "name": "Outlet Terranova",
+    "shop": "clothes",
+    "survey:date": "2023-11-06",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9688116205,
+  "lat": 45.4234098,
+  "lon": 12.1733511,
+  "tags": {
+    "name": "Euro Surgelati Italia",
+    "shop": "frozen_food",
+    "survey:date": "2023-11-06"
+  }
+},
+{
+  "type": "node",
+  "id": 9688116206,
+  "lat": 45.4235559,
+  "lon": 12.1734839,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "52a",
+    "addr:street": "Strada statale 309 Romea",
+    "amenity": "pub",
+    "name": "Break Time Bar-RistoPizza-Pub",
+    "survey:date": "2023-11-06"
+  }
+},
+{
+  "type": "node",
+  "id": 9688116207,
+  "lat": 45.4217011,
+  "lon": 12.1707590,
+  "tags": {
+    "internet_access": "wlan",
+    "name": "Iperlando",
+    "shop": "supermarket",
+    "survey:date": "2023-11-06",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 9740061466,
+  "lat": 45.4694380,
+  "lon": 12.0947871,
+  "tags": {
+    "addr:city": "Scaltenigo",
+    "addr:housenumber": "65",
+    "addr:postcode": "30035",
+    "addr:street": "Via Caltana",
+    "name": "Autofficina Bonaldi Paolo Sandro E Andrea S.N.C.",
+    "shop": "car_repair"
+  }
+},
+{
+  "type": "node",
+  "id": 9937733775,
+  "lat": 45.4168149,
+  "lon": 12.1487307,
+  "tags": {
+    "name": "Edicola",
+    "shop": "newsagent"
+  }
+},
+{
+  "type": "node",
+  "id": 10568110698,
+  "lat": 45.4092278,
+  "lon": 12.1459724,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "4",
+    "addr:postcode": "30034",
+    "addr:street": "Via Maestri del Lavoro",
+    "name": "Carrozzeria Romea",
+    "service:vehicle:body_repair": "yes",
+    "shop": "car_repair"
+  }
+},
+{
+  "type": "node",
+  "id": 10712507723,
+  "lat": 45.4397609,
+  "lon": 12.1396111,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "32",
+    "addr:postcode": "30034",
+    "addr:street": "Via Mocenigo",
+    "amenity": "cafe",
+    "name": "Bar Bevi E Tasi"
+  }
+},
+{
+  "type": "node",
+  "id": 10788160129,
+  "lat": 45.4586867,
+  "lon": 12.2133880,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Doppelgänger",
+    "brand:wikidata": "Q117451227",
+    "check_date": "2023-08-02",
+    "clothes": "men",
+    "currency:XBT": "yes",
+    "level": "1",
+    "name": "Doppelgänger",
+    "phone": "+39 041 924659",
+    "shop": "clothes",
+    "website": "https://www.doppelganger.it/"
+  }
+},
+{
+  "type": "node",
+  "id": 11040436283,
+  "lat": 45.4581242,
+  "lon": 12.2133594,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Primark",
+    "brand:wikidata": "Q137023",
+    "level": "0",
+    "name": "Primark",
+    "payment:cash": "yes",
+    "payment:credit_cards": "yes",
+    "phone": "+39 041 812 5140",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 11047854525,
+  "lat": 45.4589996,
+  "lon": 12.1630472,
+  "tags": {
+    "addr:city": "Borbiago",
+    "addr:housenumber": "60",
+    "addr:postcode": "30034",
+    "addr:province": "Venezia",
+    "addr:street": "Via Ticino",
+    "email": "web@iperdrink.it",
+    "fax": "+39 041 472231",
+    "name": "Iprdrink",
+    "phone": "+39 041 472684",
+    "shop": "wine",
+    "website": "https://www.iperdrink.it/"
+  }
+},
+{
+  "type": "node",
+  "id": 11182013925,
+  "lat": 45.4682747,
+  "lon": 12.2149111,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:housenumber": "26/30",
+    "addr:postcode": "30175",
+    "addr:street": "Via Vincenzo Brunacci",
+    "brand": "Arcaplanet",
+    "brand:wikidata": "Q105530937",
+    "name": "Arcaplanet",
+    "opening_hours": "Mo-Sa 09:00-20:00; Su 9:30-19:30",
+    "phone": "+39 041 928206",
+    "shop": "pet"
+  }
+},
+{
+  "type": "node",
+  "id": 11328965514,
+  "lat": 45.4676911,
+  "lon": 12.2259960,
+  "tags": {
+    "name": "Autopoint",
+    "shop": "car"
+  }
+},
+{
+  "type": "node",
+  "id": 11329023170,
+  "lat": 45.4622170,
+  "lon": 12.2232685,
+  "tags": {
+    "amenity": "cafe",
+    "indoor_seating": "yes",
+    "outdoor_seating": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11329037721,
+  "lat": 45.4363047,
+  "lon": 12.2044229,
+  "tags": {
+    "shop": "hairdresser"
+  }
+},
+{
+  "type": "node",
+  "id": 11329040940,
+  "lat": 45.4354499,
+  "lon": 12.2034587,
+  "tags": {
+    "shop": "beauty"
+  }
+},
+{
+  "type": "node",
+  "id": 11329041081,
+  "lat": 45.4460231,
+  "lon": 12.2106009,
+  "tags": {
+    "name": "Autoriparazioni Bruno",
+    "shop": "car_repair"
+  }
+},
+{
+  "type": "node",
+  "id": 11329069112,
+  "lat": 45.4362170,
+  "lon": 12.2040229,
+  "tags": {
+    "male": "yes",
+    "name": "Enzo",
+    "shop": "hairdresser"
+  }
+},
+{
+  "type": "node",
+  "id": 11329071549,
+  "lat": 45.4348873,
+  "lon": 12.2018500,
+  "tags": {
+    "amenity": "fast_food",
+    "cuisine": "pizza"
+  }
+},
+{
+  "type": "node",
+  "id": 11329082937,
+  "lat": 45.4349103,
+  "lon": 12.2017267,
+  "tags": {
+    "name": "Serenella",
+    "shop": "pastry"
+  }
+},
+{
+  "type": "node",
+  "id": 11329083289,
+  "lat": 45.4356106,
+  "lon": 12.2035255,
+  "tags": {
+    "shop": "tobacco"
+  }
+},
+{
+  "type": "node",
+  "id": 11329087987,
+  "lat": 45.4355578,
+  "lon": 12.2032178,
+  "tags": {
+    "shop": "greengrocer"
+  }
+},
+{
+  "type": "node",
+  "id": 11329098871,
+  "lat": 45.4348993,
+  "lon": 12.1991529,
+  "tags": {
+    "addr:housenumber": "2a",
+    "addr:street": "Via Arrigo Boito",
+    "amenity": "pharmacy",
+    "healthcare": "pharmacy",
+    "name": "Farmacia Rossetto",
+    "operator": "Rossetto Ivano"
+  }
+},
+{
+  "type": "node",
+  "id": 11329112793,
+  "lat": 45.4353168,
+  "lon": 12.1933685,
+  "tags": {
+    "amenity": "cafe",
+    "indoor_seating": "yes",
+    "name": "Alle Ancore",
+    "outdoor_seating": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11329223847,
+  "lat": 45.3995164,
+  "lon": 12.1451659,
+  "tags": {
+    "amenity": "bar",
+    "indoor_seating": "yes",
+    "outdoor_seating": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11331183190,
+  "lat": 45.4583414,
+  "lon": 12.2127889,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "amenity": "fast_food",
+    "branch": "Nave de Vero",
+    "brand": "Kebhouze",
+    "brand:wikidata": "Q130465663",
+    "check_date": "2025-08-21",
+    "contact:phone": "+39 041 099 2327",
+    "cuisine": "kebab",
+    "currency:XBT": "yes",
+    "diet:vegetarian": "yes",
+    "drive_through": "no",
+    "level": "1",
+    "name": "Kebhouze",
+    "opening_hours": "Mo-Fr 09:00-22:00; Sa 09:00-23:00; Su 10:00-22:00",
+    "payment:cash": "yes",
+    "payment:credit_cards": "yes",
+    "payment:debit_cards": "yes",
+    "payment:lightning": "yes",
+    "payment:lightning_contactless": "yes",
+    "payment:onchain": "yes",
+    "takeaway": "yes",
+    "website": "https://kebhouze.com"
+  }
+},
+{
+  "type": "node",
+  "id": 11353578977,
+  "lat": 45.4690133,
+  "lon": 12.2258265,
+  "tags": {
+    "addr:housenumber": "22",
+    "addr:street": "Via Nicolò Tommaseo",
+    "amenity": "restaurant",
+    "cuisine": "italian;fish",
+    "name": "Castagno Matto"
+  }
+},
+{
+  "type": "node",
+  "id": 11365993659,
+  "lat": 45.4347902,
+  "lon": 12.1910155,
+  "tags": {
+    "amenity": "cafe"
+  }
+},
+{
+  "type": "node",
+  "id": 11446440769,
+  "lat": 45.4491235,
+  "lon": 12.1654277,
+  "tags": {
+    "amenity": "cafe",
+    "name": "Pasticceria Reale"
+  }
+},
+{
+  "type": "node",
+  "id": 11453163544,
+  "lat": 45.4121450,
+  "lon": 12.0952224,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "italian_pizza",
+    "name": "Peccato di gola"
+  }
+},
+{
+  "type": "node",
+  "id": 11755281961,
+  "lat": 45.4327023,
+  "lon": 12.1359510,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "pizza",
+    "name": "Pizza Fast",
+    "takeaway": "only"
+  }
+},
+{
+  "type": "node",
+  "id": 11773133231,
+  "lat": 45.4540737,
+  "lon": 12.1504479,
+  "tags": {
+    "addr:city": "Borbiago",
+    "addr:housenumber": "74",
+    "addr:street": "Via Giovanni XXIII",
+    "brand": "Crai",
+    "brand:wikidata": "Q3696429",
+    "name": "Crai",
+    "payment:bancomat": "yes",
+    "payment:cash": "yes",
+    "payment:credit_cards": "yes",
+    "shop": "supermarket",
+    "source": "https://www.gdonews.it/2024/03/18/apre-un-nuovo-pdv-crai-a-borbiago-ve/"
+  }
+},
+{
+  "type": "node",
+  "id": 11818210334,
+  "lat": 45.4285236,
+  "lon": 12.1833047,
+  "tags": {
+    "amenity": "bar",
+    "name": "309 Street"
+  }
+},
+{
+  "type": "node",
+  "id": 11866501730,
+  "lat": 45.3881965,
+  "lon": 12.1270774,
+  "tags": {
+    "addr:housenumber": "162",
+    "addr:street": "Via Marzabotto",
+    "name": "Carrozzeria Autofficina Astra",
+    "shop": "car_repair"
+  }
+},
+{
+  "type": "node",
+  "id": 11866501731,
+  "lat": 45.3882976,
+  "lon": 12.1276484,
+  "tags": {
+    "addr:housenumber": "172",
+    "addr:street": "Via Marzabotto",
+    "name": "Armeria Giesse Stoffi",
+    "shop": "weapons"
+  }
+},
+{
+  "type": "node",
+  "id": 11866501733,
+  "lat": 45.3888469,
+  "lon": 12.1272837,
+  "tags": {
+    "addr:housenumber": "176",
+    "addr:street": "Via Marzabotto",
+    "name": "Superbeton Spa",
+    "shop": "trade",
+    "trade": "building_supplies"
+  }
+},
+{
+  "type": "node",
+  "id": 11906927688,
+  "lat": 45.4513816,
+  "lon": 12.1819181,
+  "tags": {
+    "addr:housenumber": "56",
+    "addr:street": "Riviera Bosco Piccolo",
+    "amenity": "cafe",
+    "mobile": "+39 339 456 0192",
+    "name": "Pasticceria Eiffel sweet and salt",
+    "opening_hours": "Tu-Fr 08:00-12:00,16:00-19:00; Sa 08:00-12:00; Su 08:00-12:45"
+  }
+},
+{
+  "type": "node",
+  "id": 11923222515,
+  "lat": 45.4574632,
+  "lon": 12.1735389,
+  "tags": {
+    "shop": "bakery"
+  }
+},
+{
+  "type": "node",
+  "id": 11958248673,
+  "lat": 45.4148402,
+  "lon": 12.0975140,
+  "tags": {
+    "addr:housenumber": "105",
+    "addr:street": "Via Argine Sinistro",
+    "amenity": "restaurant",
+    "name": "Ca Zane Martin"
+  }
+},
+{
+  "type": "node",
+  "id": 12179676631,
+  "lat": 45.4633075,
+  "lon": 12.1188941,
+  "tags": {
+    "addr:city": "Marano",
+    "addr:housenumber": "77",
+    "addr:postcode": "30034",
+    "addr:street": "Via Miranese",
+    "amenity": "restaurant",
+    "cuisine": "italian",
+    "diet:fish": "yes",
+    "name": "Alla Stazione",
+    "phone": "+39 041 479690"
+  }
+},
+{
+  "type": "node",
+  "id": 12254742646,
+  "lat": 45.4604204,
+  "lon": 12.2165586,
+  "tags": {
+    "name": "RS Runing",
+    "shop": "car_repair"
+  }
+},
+{
+  "type": "node",
+  "id": 12254742647,
+  "lat": 45.4599498,
+  "lon": 12.2166339,
+  "tags": {
+    "name": "Vio",
+    "shop": "car"
+  }
+},
+{
+  "type": "node",
+  "id": 12258055426,
+  "lat": 45.4252389,
+  "lon": 12.0814411,
+  "tags": {
+    "addr:housenumber": "42b",
+    "addr:street": "Via Giacomo Matteotti",
+    "name": "Punto d'Impatto",
+    "shop": "hairdresser"
+  }
+},
+{
+  "type": "node",
+  "id": 12258055427,
+  "lat": 45.4252800,
+  "lon": 12.0815868,
+  "tags": {
+    "addr:housenumber": "40",
+    "addr:street": "Via Giacomo Matteotti",
+    "name": "Rigon",
+    "shop": "pastry"
+  }
+},
+{
+  "type": "node",
+  "id": 12437135077,
+  "lat": 45.4378314,
+  "lon": 12.1245334,
+  "tags": {
+    "addr:housenumber": "16",
+    "addr:street": "Via Enrico Toti",
+    "name": "Bandera Florida",
+    "shop": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 12437297107,
+  "lat": 45.4378052,
+  "lon": 12.1250842,
+  "tags": {
+    "addr:housenumber": "18",
+    "addr:street": "Via Enrico Toti",
+    "brand": "Spar",
+    "brand:wikidata": "Q610492",
+    "name": "Despar",
+    "shop": "supermarket"
+  }
+},
+{
+  "type": "node",
+  "id": 12453233180,
+  "lat": 45.4650235,
+  "lon": 12.2139981,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:country": "IT",
+    "addr:housenumber": "5",
+    "addr:postcode": "30175",
+    "addr:province": "Venezia",
+    "addr:street": "Via Sertorio Orsato",
+    "name": "SME",
+    "opening_hours": "Mo-Fr 09:00-12:30,14:45-19:30; Sa 09:00-19:30",
+    "operator": "SME S.p.a.",
+    "phone": "+39 041 258 2511",
+    "shop": "department_store",
+    "website": "https://www.sme.it/"
+  }
+},
+{
+  "type": "node",
+  "id": 12484137301,
+  "lat": 45.4618405,
+  "lon": 12.2121468,
+  "tags": {
+    "addr:housenumber": "147",
+    "addr:postcode": "30175",
+    "addr:street": "Via Bottenigo",
+    "name": "Tecnogas impianti auto gpl-metano",
+    "opening_hours": "Mo-Fr 08:00-12:30, 14:00-19:00",
+    "phone": "+39 041 926183",
+    "shop": "car_repair",
+    "website": "https://www.landigasspecialist.com/directory/listing/tecnogas-s%20n%20c%20-di-bravin-ricc"
+  }
+},
+{
+  "type": "node",
+  "id": 12590308619,
+  "lat": 45.4523223,
+  "lon": 12.1725729,
+  "tags": {
+    "addr:housenumber": "160",
+    "addr:street": "Via Venezia",
+    "amenity": "restaurant",
+    "cuisine": "pizza;seafood",
+    "name": "Taverna \"Da Ivone\"",
+    "old_name": "Taverna Brenta",
+    "website": "https://www.tavernadaivone.it/"
+  }
+},
+{
+  "type": "node",
+  "id": 12596018445,
+  "lat": 45.4513023,
+  "lon": 12.1702178,
+  "tags": {
+    "amenity": "bank",
+    "name": "Banca Popolare"
+  }
+},
+{
+  "type": "node",
+  "id": 12603759956,
+  "lat": 45.4145906,
+  "lon": 12.1493128,
+  "tags": {
+    "addr:housenumber": "68",
+    "addr:street": "Via Volontari della Libertà",
+    "amenity": "restaurant",
+    "name": "Bar Trattoria \"Ai sogni\""
+  }
+},
+{
+  "type": "node",
+  "id": 12606540009,
+  "lat": 45.4537130,
+  "lon": 12.1781101,
+  "tags": {
+    "addr:housenumber": "216",
+    "addr:street": "Via Venezia",
+    "brand": "Pam",
+    "brand:wikidata": "Q105615038",
+    "name": "Pam",
+    "shop": "supermarket"
+  }
+},
+{
+  "type": "node",
+  "id": 12606833494,
+  "lat": 45.4460939,
+  "lon": 12.1623278,
+  "tags": {
+    "addr:housenumber": "11b",
+    "addr:street": "Piazza Mercato",
+    "amenity": "pharmacy",
+    "dispensing": "yes",
+    "healthcare": "pharmacy",
+    "name": "Farmacia comunale Oriago"
+  }
+},
+{
+  "type": "node",
+  "id": 12607122977,
+  "lat": 45.4358845,
+  "lon": 12.1232922,
+  "tags": {
+    "addr:housenumber": "1a",
+    "addr:street": "Via Damiano Chiesa",
+    "amenity": "pharmacy",
+    "healthcare": "pharmacy",
+    "name": "La Farmacia",
+    "operator": "Meltis srl"
+  }
+},
+{
+  "type": "node",
+  "id": 12655508067,
+  "lat": 45.4125366,
+  "lon": 12.0980519,
+  "tags": {
+    "addr:housenumber": "9",
+    "addr:street": "Piazza Cesare Pavese",
+    "amenity": "pharmacy",
+    "healthcare": "pharmacy",
+    "name": "Farmacia Manzolli"
+  }
+},
+{
+  "type": "node",
+  "id": 12662402268,
+  "lat": 45.4637774,
+  "lon": 12.1206544,
+  "tags": {
+    "name": "Mobilificio Corò",
+    "shop": "furniture"
+  }
+},
+{
+  "type": "node",
+  "id": 12736739038,
+  "lat": 45.4280061,
+  "lon": 12.1048941,
+  "tags": {
+    "amenity": "restaurant"
+  }
+},
+{
+  "type": "node",
+  "id": 12736739051,
+  "lat": 45.4268941,
+  "lon": 12.1033394,
+  "tags": {
+    "addr:housenumber": "27",
+    "addr:street": "Riviera Martiri della Libertà",
+    "amenity": "restaurant",
+    "cuisine": "italian;seafood",
+    "name": "Locanda Confini",
+    "old_name": "Ristorante alla Villa Fini",
+    "website": "https://www.locandaconfini.com"
+  }
+},
+{
+  "type": "node",
+  "id": 12756870649,
+  "lat": 45.4561280,
+  "lon": 12.1737311,
+  "tags": {
+    "addr:housenumber": "48",
+    "addr:street": "Via Risato e Bellin",
+    "name": "Pasticceria Veneziana",
+    "shop": "pastry",
+    "website": "https://www.pasticceriaveneziana.100botteghe.it/"
+  }
+},
+{
+  "type": "node",
+  "id": 12759278787,
+  "lat": 45.4537676,
+  "lon": 12.1750528,
+  "tags": {
+    "addr:housenumber": "5",
+    "addr:street": "Via Veneto",
+    "name": "Panificio Crosara",
+    "shop": "bakery"
+  }
+},
+{
+  "type": "node",
+  "id": 12759278788,
+  "lat": 45.4538929,
+  "lon": 12.1750958,
+  "tags": {
+    "addr:housenumber": "10",
+    "addr:street": "Via Veneto",
+    "shop": "computer"
+  }
+},
+{
+  "type": "node",
+  "id": 12759278789,
+  "lat": 45.4539555,
+  "lon": 12.1749027,
+  "tags": {
+    "shop": "butcher"
+  }
+},
+{
+  "type": "node",
+  "id": 12759278791,
+  "lat": 45.4538194,
+  "lon": 12.1748057,
+  "tags": {
+    "amenity": "bar",
+    "name": "Vinarium"
+  }
+},
+{
+  "type": "node",
+  "id": 12791117151,
+  "lat": 45.4660682,
+  "lon": 12.2156285,
+  "tags": {
+    "brand": "Poltronesofà",
+    "brand:wikidata": "Q80833069",
+    "check_date": "2025-04-27",
+    "name": "Poltronesofà",
+    "shop": "furniture"
+  }
+},
+{
+  "type": "node",
+  "id": 12802598407,
+  "lat": 45.4289587,
+  "lon": 12.1429347,
+  "tags": {
+    "addr:housenumber": "9g",
+    "addr:street": "Via Chiesa Gambarare",
+    "amenity": "restaurant",
+    "name": "Net Riviera Sport Village"
+  }
+},
+{
+  "type": "node",
+  "id": 12849392898,
+  "lat": 45.3851142,
+  "lon": 12.0966275,
+  "tags": {
+    "addr:housenumber": "57",
+    "addr:street": "Via Calcroce",
+    "amenity": "restaurant",
+    "cuisine": "latin_american",
+    "name": "Las Dos Fridas",
+    "website": "https://lasdosfridas.it/"
+  }
+},
+{
+  "type": "node",
+  "id": 12854015966,
+  "lat": 45.4666034,
+  "lon": 12.1126546,
+  "tags": {
+    "addr:city": "Marano",
+    "addr:housenumber": "7",
+    "addr:postcode": "30034",
+    "addr:street": "Via Galileo Galilei",
+    "name": "Al numero Sette",
+    "shop": "deli"
+  }
+},
+{
+  "type": "node",
+  "id": 12952498349,
+  "lat": 45.4533748,
+  "lon": 12.1744974,
+  "tags": {
+    "addr:housenumber": "181",
+    "addr:street": "Via Venezia",
+    "amenity": "restaurant",
+    "cuisine": "pizza;italian",
+    "name": "Pizzeria Ristorante Al Ponte",
+    "opening_hours": "Tu-Su 12:30-24:00;Mo off",
+    "operator": "Vito Ranieri",
+    "outdoor_seating": "limited",
+    "phone": "+39 041 429473",
+    "ref:vatin": "IT03902810278"
+  }
+},
+{
+  "type": "node",
+  "id": 12990514031,
+  "lat": 45.4473626,
+  "lon": 12.2114842,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:housenumber": "20b",
+    "addr:postcode": "30176",
+    "addr:street": "Via Malcontenta",
+    "email": "ermisrlnoleggi@gmail.com",
+    "mobile": "+39 335 7865101",
+    "name": "ERMI Mezzi di Sollevamento",
+    "operator": "ERMI Mezzi di Sollevamento S.R.L.",
+    "phone": "+39 041 5470555",
+    "ref:vatin": "IT03860740277",
+    "shop": "truck",
+    "short_name": "ERMI Autogru",
+    "website": "https://www.ermiautogru.it/"
+  }
+},
+{
+  "type": "node",
+  "id": 13017327950,
+  "lat": 45.3842430,
+  "lon": 12.0914507,
+  "tags": {
+    "name": "Pescheria Vian",
+    "shop": "seafood"
+  }
+},
+{
+  "type": "node",
+  "id": 13022599644,
+  "lat": 45.4663731,
+  "lon": 12.1113075,
+  "tags": {
+    "addr:housenumber": "4e",
+    "addr:street": "Via Caltana",
+    "amenity": "pharmacy",
+    "healthcare": "pharmacy",
+    "name": "Farmacia Ginfan",
+    "operator": "Iaccheri sas"
+  }
+},
+{
+  "type": "node",
+  "id": 13029768353,
+  "lat": 45.4580265,
+  "lon": 12.2126004,
+  "tags": {
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:street": "Via Pietro Arduino",
+    "amenity": "restaurant",
+    "brand": "Old Wild West",
+    "brand:wikidata": "Q25402475",
+    "check_date": "2025-08-21",
+    "cuisine": "american",
+    "diet:omnivore": "yes",
+    "diet:vegetarian": "yes",
+    "email": "marghera@oldwildwest.it",
+    "level": "1",
+    "name": "Old Wild West",
+    "opening_hours": "Mo-Fr 11:30-15:30,19:00-22:30; Sa,Su 11:30-22:30",
+    "payment:cash": "yes",
+    "payment:credit_cards": "yes",
+    "payment:debit_cards": "yes",
+    "phone": "+390414193769",
+    "website": "https://www.oldwildwest.it/it/ristoranti/marghera-nave-de-vero-2"
+  }
+},
+{
+  "type": "node",
+  "id": 13075091320,
+  "lat": 45.4622437,
+  "lon": 12.1752389,
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "67/e",
+    "addr:postcode": "30034",
+    "addr:street": "Via Ghebba",
+    "amenity": "restaurant",
+    "cuisine": "japanese",
+    "delivery": "yes",
+    "mobile": "+39 333 3228294",
+    "name": "U SUSHI-8",
+    "opening_hours": "Tu-Su 12:00-15:00,19:00-23:00",
+    "phone": "+39 041 9345888",
+    "website": "https://usushi.it/u-sushi-8/"
+  }
+},
+{
+  "type": "node",
+  "id": 13087353760,
+  "lat": 45.4583327,
+  "lon": 12.2126330,
+  "tags": {
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:street": "Via Pietro Arduino",
+    "amenity": "fast_food",
+    "branch": "Nave de Vero",
+    "brand": "La Piadineria",
+    "brand:wikidata": "Q108195414",
+    "check_date": "2025-08-21",
+    "cuisine": "piadina",
+    "drive_through": "no",
+    "level": "1",
+    "name": "La Piadineria",
+    "opening_hours": "Mo-Fr 09:00-22:00; Sa 09:00-23:00; Su 10:00-22:00",
+    "operator": "Gruppo Negozi S.r.l.",
+    "payment:cash": "yes",
+    "payment:credit_cards": "yes",
+    "payment:debit_cards": "yes",
+    "ref:vatin": "IT03004850982",
+    "takeaway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087353761,
+  "lat": 45.4581572,
+  "lon": 12.2130209,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "amenity": "fast_food",
+    "brand": "Poke House",
+    "brand:wikidata": "Q123399421",
+    "check_date": "2025-08-21",
+    "cuisine": "poke",
+    "drive_through": "no",
+    "level": "1",
+    "name": "Poke House",
+    "opening_hours": "Mo-Su 11:30-22:00",
+    "payment:cash": "yes",
+    "payment:credit_cards": "yes",
+    "payment:debit_cards": "yes",
+    "phone": "+390410990245",
+    "ref:vatin": "IT10300540969",
+    "takeaway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087695791,
+  "lat": 45.4580756,
+  "lon": 12.2124953,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "amenity": "restaurant",
+    "brand": "Wiener Haus",
+    "brand:wikidata": "Q30899049",
+    "email": "marghera@wienerhaus.it",
+    "level": "1",
+    "name": "Wiener Haus",
+    "opening_hours": "Mo-Sa 12:00-15:00,19:00-22:00; Sa,Su 11:30-16:00,18:00-22:00",
+    "payment:cash": "yes",
+    "payment:credit_cards": "yes",
+    "payment:debit_cards": "yes",
+    "phone": "+390412437110",
+    "website": "https://wienerhaus.it/it/ristorante/marghera-nave-de-vero"
+  }
+},
+{
+  "type": "node",
+  "id": 13087695792,
+  "lat": 45.4581465,
+  "lon": 12.2124656,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "level": "1",
+    "name": "Vecchia Malga",
+    "opening_hours": "Mo-Sa 09:00-21:00; Sa,Su 10:00-21:00",
+    "phone": "+390412993545",
+    "shop": "deli"
+  }
+},
+{
+  "type": "node",
+  "id": 13087695793,
+  "lat": 45.4582836,
+  "lon": 12.2125155,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "amenity": "restaurant",
+    "cuisine": "mexican",
+    "level": "1",
+    "name": "Calavera",
+    "phone": "+393202782207",
+    "website:menu": "https://calavera.it/menu/"
+  }
+},
+{
+  "type": "node",
+  "id": 13087695794,
+  "lat": 45.4582533,
+  "lon": 12.2129118,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "amenity": "fast_food",
+    "cuisine": "sandwich",
+    "drive_through": "no",
+    "level": "1",
+    "opening_hours": "Mo-Fr 09:00-22:00; Sa 09:00-23:00; Su 10:00-22:00",
+    "phone": "+39 041 5384812",
+    "takeaway": "yes",
+    "website": "https://nave-de-vero.klepierre.it/negozi-ristoranti/baccanale"
+  }
+},
+{
+  "type": "node",
+  "id": 13087695795,
+  "lat": 45.4585247,
+  "lon": 12.2127894,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Mondadori",
+    "brand:wikidata": "Q85355",
+    "level": "1",
+    "name": "Mondadori",
+    "opening_hours": "Mo-Sa 09:00-21:00; Su 10:00-21:00",
+    "shop": "books"
+  }
+},
+{
+  "type": "node",
+  "id": 13087695796,
+  "lat": 45.4586033,
+  "lon": 12.2127845,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "level": "1",
+    "name": "Gamelife",
+    "shop": "video_games"
+  }
+},
+{
+  "type": "node",
+  "id": 13087695797,
+  "lat": 45.4587129,
+  "lon": 12.2127833,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Foot Locker",
+    "brand:wikidata": "Q63335",
+    "level": "1",
+    "name": "Foot Locker",
+    "shop": "shoes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087695798,
+  "lat": 45.4588552,
+  "lon": 12.2127424,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "clothes": "men",
+    "level": "1",
+    "name": "Clayton",
+    "phone": "+39 041 3123777",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087695799,
+  "lat": 45.4591302,
+  "lon": 12.2130491,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Liu Jo",
+    "brand:wikidata": "Q3835099",
+    "clothes": "men",
+    "level": "1",
+    "name": "Liu Jo",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087695800,
+  "lat": 45.4589980,
+  "lon": 12.2127470,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Apple Store",
+    "brand:wikidata": "Q421253",
+    "level": "1",
+    "name": "Apple Nave de Vero",
+    "opening_hours": "Mo-Sa 09:00-21:00; Su 10:00-21:00",
+    "phone": "+39 041 884 270 0",
+    "shop": "electronics",
+    "short_name": "Apple"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709401,
+  "lat": 45.4590958,
+  "lon": 12.2127437,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Jack & Jones",
+    "brand:wikidata": "Q6077665",
+    "level": "1",
+    "name": "Jack & Jones",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709402,
+  "lat": 45.4591703,
+  "lon": 12.2127371,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "clothes": "women",
+    "level": "1",
+    "name": "Fracomina",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709403,
+  "lat": 45.4592568,
+  "lon": 12.2127252,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Intimissimi",
+    "brand:wikidata": "Q305404",
+    "clothes": "underwear",
+    "level": "1",
+    "name": "Intimissimi",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709404,
+  "lat": 45.4595480,
+  "lon": 12.2126871,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "amenity": "cafe",
+    "cuisine": "coffee_shop",
+    "level": "1",
+    "name": "Diemme Caffè"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709405,
+  "lat": 45.4588846,
+  "lon": 12.2131170,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Guess",
+    "brand:wikidata": "Q2470307",
+    "level": "1",
+    "name": "Guess",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709406,
+  "lat": 45.4587113,
+  "lon": 12.2131349,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Harmont & Blaine",
+    "brand:wikidata": "Q3783405",
+    "level": "1",
+    "name": "Harmont & Blaine",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709407,
+  "lat": 45.4585066,
+  "lon": 12.2131654,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Sephora",
+    "brand:wikidata": "Q2408041",
+    "level": "1",
+    "name": "Sephora",
+    "shop": "cosmetics"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709408,
+  "lat": 45.4590077,
+  "lon": 12.2132047,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "MAC Cosmetics",
+    "brand:wikidata": "Q2624442",
+    "level": "1",
+    "name": "MAC Cosmetics",
+    "shop": "cosmetics",
+    "short_name": "M·A·C"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709409,
+  "lat": 45.4592263,
+  "lon": 12.2130203,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Tommy Hilfiger",
+    "brand:wikidata": "Q634881",
+    "level": "1",
+    "name": "Tommy Hilfiger",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709410,
+  "lat": 45.4591421,
+  "lon": 12.2133014,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Stefanel",
+    "brand:wikidata": "Q2338087",
+    "clothes": "women",
+    "level": "1",
+    "name": "Stefanel",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709411,
+  "lat": 45.4592263,
+  "lon": 12.2132853,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Rinascimento",
+    "brand:wikidata": "Q114723272",
+    "clothes": "women",
+    "level": "1",
+    "name": "Rinascimento",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709412,
+  "lat": 45.4592978,
+  "lon": 12.2132674,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Napapijri",
+    "brand:wikidata": "Q2782017",
+    "level": "1",
+    "name": "Napapijri",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709413,
+  "lat": 45.4593569,
+  "lon": 12.2132728,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Intimissimi Uomo",
+    "brand:wikidata": "Q115480852",
+    "clothes": "men;underwear",
+    "level": "1",
+    "name": "Intimissimi Uomo",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709414,
+  "lat": 45.4594172,
+  "lon": 12.2132316,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "level": "1",
+    "name": "Barca",
+    "shop": "shoes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709415,
+  "lat": 45.4596922,
+  "lon": 12.2128144,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Bershka",
+    "brand:wikidata": "Q827258",
+    "level": "1",
+    "name": "Bershka",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709416,
+  "lat": 45.4597199,
+  "lon": 12.2129773,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Pinalli",
+    "brand:wikidata": "Q113291240",
+    "level": "1",
+    "name": "Pinalli",
+    "shop": "perfumery"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709417,
+  "lat": 45.4597048,
+  "lon": 12.2133373,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Zara",
+    "brand:wikidata": "Q147662",
+    "level": "1",
+    "name": "Zara",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709418,
+  "lat": 45.4594812,
+  "lon": 12.2135503,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "level": "1",
+    "name": "Imperial",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709419,
+  "lat": 45.4592690,
+  "lon": 12.2136112,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Desigual",
+    "brand:wikidata": "Q83750",
+    "level": "1",
+    "name": "Desigual",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709420,
+  "lat": 45.4591785,
+  "lon": 12.2136291,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Levi's",
+    "brand:wikidata": "Q127962",
+    "clothes": "denim;men;women",
+    "level": "1",
+    "name": "Levi's",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709421,
+  "lat": 45.4591258,
+  "lon": 12.2136381,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Timberland",
+    "brand:wikidata": "Q1539185",
+    "level": "1",
+    "name": "Timberland",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709422,
+  "lat": 45.4590441,
+  "lon": 12.2136291,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Calvin Klein",
+    "brand:wikidata": "Q1068628",
+    "level": "1",
+    "name": "Calvin Klein",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709423,
+  "lat": 45.4589550,
+  "lon": 12.2136506,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Gutteridge",
+    "brand:wikidata": "Q114399516",
+    "clothes": "men",
+    "level": "1",
+    "name": "Gutteridge",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709424,
+  "lat": 45.4588909,
+  "lon": 12.2133605,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "level": "1",
+    "name": "Miriade",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709425,
+  "lat": 45.4588532,
+  "lon": 12.2136685,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "level": "1",
+    "name": "Antony Morato",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709426,
+  "lat": 45.4587615,
+  "lon": 12.2136811,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Nuvolari",
+    "brand:wikidata": "Q130702590",
+    "level": "1",
+    "name": "Nuvolari",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709427,
+  "lat": 45.4587829,
+  "lon": 12.2133767,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "New Balance",
+    "brand:wikidata": "Q742988",
+    "level": "1",
+    "name": "New Balance",
+    "shop": "shoes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709428,
+  "lat": 45.4586096,
+  "lon": 12.2133981,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "The North Face",
+    "brand:wikidata": "Q152784",
+    "clothes": "outdoor",
+    "level": "1",
+    "name": "The North Face",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709429,
+  "lat": 45.4585355,
+  "lon": 12.2133570,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "North Sails",
+    "brand:wikidata": "Q3344162",
+    "clothes": "sailing",
+    "level": "1",
+    "name": "North Sails",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709430,
+  "lat": 45.4581863,
+  "lon": 12.2134393,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Scarpe&Scarpe",
+    "brand:wikidata": "Q114723045",
+    "level": "1",
+    "name": "Scarpe&Scarpe",
+    "shop": "shoes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709431,
+  "lat": 45.4582767,
+  "lon": 12.2135772,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "clothes": "men",
+    "level": "1",
+    "name": "Sorbino",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709432,
+  "lat": 45.4583697,
+  "lon": 12.2136452,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Piazza Italia",
+    "brand:wikidata": "Q3902241",
+    "level": "1",
+    "name": "Piazza Italia",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709433,
+  "lat": 45.4585066,
+  "lon": 12.2136846,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "AW LAB",
+    "brand:wikidata": "Q116774749",
+    "clothes": "sports",
+    "level": "1",
+    "name": "AW LAB",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13087709434,
+  "lat": 45.4586133,
+  "lon": 12.2136936,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "1",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "G-Star Raw",
+    "brand:wikidata": "Q1484081",
+    "clothes": "children",
+    "level": "1",
+    "name": "G-Star Raw",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090585592,
+  "lat": 45.4595371,
+  "lon": 12.2126834,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "amenity": "ice_cream",
+    "brand": "Grom",
+    "brand:wikidata": "Q3776892",
+    "level": "0",
+    "name": "Grom",
+    "takeaway": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090585593,
+  "lat": 45.4597046,
+  "lon": 12.2128487,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Pull & Bear",
+    "brand:wikidata": "Q691029",
+    "level": "0",
+    "name": "Pull & Bear",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090585594,
+  "lat": 45.4597400,
+  "lon": 12.2130141,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Nike",
+    "brand:wikidata": "Q483915",
+    "level": "0",
+    "name": "Nike",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090585595,
+  "lat": 45.4597449,
+  "lon": 12.2131725,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Cisalfa Sport",
+    "brand:wikidata": "Q113535511",
+    "level": "0",
+    "name": "Cisalfa Sport",
+    "shop": "sports"
+  }
+},
+{
+  "type": "node",
+  "id": 13090585596,
+  "lat": 45.4596724,
+  "lon": 12.2133631,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "OVS",
+    "brand:wikidata": "Q2042514",
+    "level": "0",
+    "name": "OVS",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090585597,
+  "lat": 45.4594597,
+  "lon": 12.2135193,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Carpisa",
+    "brand:wikidata": "Q28035409",
+    "level": "0",
+    "name": "Carpisa",
+    "shop": "bag"
+  }
+},
+{
+  "type": "node",
+  "id": 13090585598,
+  "lat": 45.4593728,
+  "lon": 12.2135951,
+  "tags": {
+    "brand": "Goldenpoint",
+    "brand:wikidata": "Q115401664",
+    "clothes": "underwear",
+    "name": "Goldenpoint",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090585599,
+  "lat": 45.4593293,
+  "lon": 12.2136157,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Piquadro",
+    "brand:wikidata": "Q3905555",
+    "level": "0",
+    "name": "Piquadro",
+    "shop": "bag"
+  }
+},
+{
+  "type": "node",
+  "id": 13090585600,
+  "lat": 45.4592584,
+  "lon": 12.2136387,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Rituals",
+    "brand:wikidata": "Q62874140",
+    "level": "0",
+    "name": "Rituals",
+    "shop": "cosmetics"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619501,
+  "lat": 45.4592101,
+  "lon": 12.2136617,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Primadonna",
+    "brand:wikidata": "Q116774671",
+    "level": "0",
+    "name": "Primadonna",
+    "shoes": "women",
+    "shop": "shoes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619502,
+  "lat": 45.4591521,
+  "lon": 12.2136640,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Parfois",
+    "brand:wikidata": "Q7136948",
+    "level": "0",
+    "name": "Parfois",
+    "shop": "fashion_accessories"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619503,
+  "lat": 45.4590538,
+  "lon": 12.2136525,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Bata",
+    "brand:wikidata": "Q688082",
+    "level": "0",
+    "name": "Bata",
+    "shop": "shoes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619504,
+  "lat": 45.4590152,
+  "lon": 12.2132322,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "amenity": "fast_food",
+    "cuisine": "pizza;coffee_shop;italian;sandwich;tramezzini",
+    "level": "0",
+    "name": "Il Mediterraneo"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619505,
+  "lat": 45.4594050,
+  "lon": 12.2132253,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Yamamay",
+    "brand:wikidata": "Q2599214",
+    "level": "0",
+    "name": "Yamamay",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619506,
+  "lat": 45.4593357,
+  "lon": 12.2132414,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Lovable",
+    "brand:wikidata": "Q122223926",
+    "clothes": "underwear",
+    "level": "0",
+    "name": "Lovable",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619507,
+  "lat": 45.4592729,
+  "lon": 12.2132644,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "level": "0",
+    "name": "Bassetti",
+    "shop": "household_linen"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619508,
+  "lat": 45.4591875,
+  "lon": 12.2132896,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "level": "0",
+    "name": "CMP",
+    "shop": "sports"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619509,
+  "lat": 45.4591537,
+  "lon": 12.2133241,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "level": "0",
+    "name": "Marlù",
+    "shop": "jewelry"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619510,
+  "lat": 45.4591199,
+  "lon": 12.2132667,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "level": "0",
+    "name": "Supremacy Jewelry",
+    "shop": "jewelry"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619511,
+  "lat": 45.4589652,
+  "lon": 12.2136846,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Thun",
+    "brand:wikidata": "Q3990930",
+    "level": "0",
+    "name": "Thun",
+    "shop": "gift"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619512,
+  "lat": 45.4588573,
+  "lon": 12.2137076,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Kasanova",
+    "brand:wikidata": "Q116214505",
+    "level": "0",
+    "name": "Kasanova",
+    "shop": "houseware"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619513,
+  "lat": 45.4587961,
+  "lon": 12.2137122,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Wind Tre",
+    "brand:wikidata": "Q28119223",
+    "level": "0",
+    "name": "Wind Tre",
+    "shop": "telecommunication"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619514,
+  "lat": 45.4588009,
+  "lon": 12.2135767,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Iliad",
+    "brand:wikidata": "Q55433734",
+    "level": "0",
+    "name": "Iliad",
+    "shop": "telecommunication"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619515,
+  "lat": 45.4587526,
+  "lon": 12.2137168,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Just in Case",
+    "brand:wikidata": "Q139700407",
+    "level": "0",
+    "name": "Just in Case",
+    "shop": "mobile_phone_accessories"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619516,
+  "lat": 45.4586527,
+  "lon": 12.2137214,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "books": "comic;manga",
+    "brand": "Funside",
+    "brand:wikidata": "Q131386237",
+    "level": "0",
+    "name": "Funside",
+    "shop": "books"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619517,
+  "lat": 45.4585545,
+  "lon": 12.2137214,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "claire's",
+    "brand:wikidata": "Q2974996",
+    "level": "0",
+    "name": "claire's",
+    "shop": "fashion_accessories"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619518,
+  "lat": 45.4584884,
+  "lon": 12.2137145,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "level": "0",
+    "name": "Legami",
+    "shop": "houseware"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619519,
+  "lat": 45.4584160,
+  "lon": 12.2137030,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "amenity": "fast_food",
+    "cuisine": "pizza;tramezzini;sandwich;italian",
+    "level": "0",
+    "name": "Il Centro"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619520,
+  "lat": 45.4581373,
+  "lon": 12.2137375,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "ODStore",
+    "brand:wikidata": "Q130492509",
+    "level": "0",
+    "name": "ODStore",
+    "shop": "confectionery"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619521,
+  "lat": 45.4589217,
+  "lon": 12.2133448,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "level": "0",
+    "name": "Chic Accent",
+    "shop": "bag"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619522,
+  "lat": 45.4588750,
+  "lon": 12.2133654,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Pandora",
+    "brand:wikidata": "Q2241604",
+    "level": "0",
+    "name": "Pandora",
+    "shop": "jewelry"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619523,
+  "lat": 45.4588364,
+  "lon": 12.2133792,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "GrandVision",
+    "brand:wikidata": "Q105644278",
+    "level": "0",
+    "name": "GrandVision",
+    "shop": "optician"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619524,
+  "lat": 45.4587848,
+  "lon": 12.2134045,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "TIM",
+    "brand:wikidata": "Q1120617",
+    "level": "0",
+    "name": "TIM",
+    "shop": "telecommunication"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619525,
+  "lat": 45.4587397,
+  "lon": 12.2134137,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Vodafone",
+    "brand:wikidata": "Q122141",
+    "level": "0",
+    "name": "Vodafone",
+    "shop": "telecommunication"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619526,
+  "lat": 45.4586914,
+  "lon": 12.2134205,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Bottega Verde",
+    "brand:wikidata": "Q894870",
+    "level": "0",
+    "name": "Bottega Verde",
+    "shop": "cosmetics"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619527,
+  "lat": 45.4586286,
+  "lon": 12.2134297,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "level": "0",
+    "name": "Melluso",
+    "shop": "shoes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619528,
+  "lat": 45.4585448,
+  "lon": 12.2134022,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "level": "0",
+    "name": "Gioielli di Valenza",
+    "shop": "jewelry"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619529,
+  "lat": 45.4585158,
+  "lon": 12.2133057,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "L'Erbolario",
+    "brand:wikidata": "Q116304294",
+    "level": "0",
+    "name": "L'Erbolario",
+    "shop": "herbalist"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619530,
+  "lat": 45.4585062,
+  "lon": 12.2132391,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Calzedonia",
+    "brand:wikidata": "Q1027874",
+    "level": "0",
+    "name": "Calzedonia",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619531,
+  "lat": 45.4585561,
+  "lon": 12.2131473,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "level": "0",
+    "name": "Fabiani",
+    "shop": "jewelry"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619532,
+  "lat": 45.4586060,
+  "lon": 12.2131404,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Flying Tiger Copenhagen",
+    "brand:wikidata": "Q2786319",
+    "level": "0",
+    "name": "Flying Tiger Copenhagen",
+    "shop": "variety_store",
+    "short_name": "Flying Tiger"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619533,
+  "lat": 45.4586608,
+  "lon": 12.2131289,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Lego",
+    "brand:wikidata": "Q25385996",
+    "level": "0",
+    "name": "Lego",
+    "shop": "toys"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619534,
+  "lat": 45.4587478,
+  "lon": 12.2131197,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Victoria's Secret",
+    "brand:wikidata": "Q332477",
+    "clothes": "underwear;women",
+    "level": "0",
+    "name": "Victoria's Secret",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619535,
+  "lat": 45.4588187,
+  "lon": 12.2131174,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Original Marines",
+    "brand:wikidata": "Q114399255",
+    "clothes": "babies;children",
+    "level": "0",
+    "name": "Original Marines",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619536,
+  "lat": 45.4588799,
+  "lon": 12.2131450,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Bluespirit",
+    "brand:wikidata": "Q45117441",
+    "level": "0",
+    "name": "Bluespirit",
+    "shop": "jewelry"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619537,
+  "lat": 45.4591150,
+  "lon": 12.2130807,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "KIKO Milano",
+    "brand:wikidata": "Q3812045",
+    "level": "0",
+    "name": "KIKO Milano",
+    "shop": "cosmetics"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619538,
+  "lat": 45.4591827,
+  "lon": 12.2130531,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Oltre",
+    "brand:wikidata": "Q117351787",
+    "clothes": "women",
+    "level": "0",
+    "name": "Oltre",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619539,
+  "lat": 45.4592761,
+  "lon": 12.2130324,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Dyson",
+    "brand:wikidata": "Q621429",
+    "level": "0",
+    "name": "Dyson",
+    "shop": "vacuum_cleaner"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619540,
+  "lat": 45.4593341,
+  "lon": 12.2130164,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Swarovski",
+    "brand:wikidata": "Q611115",
+    "level": "0",
+    "name": "Swarovski",
+    "shop": "jewelry"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619541,
+  "lat": 45.4593969,
+  "lon": 12.2130164,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Stroili Oro",
+    "brand:wikidata": "Q106611306",
+    "level": "0",
+    "name": "Stroili Oro",
+    "shop": "jewelry"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619542,
+  "lat": 45.4594308,
+  "lon": 12.2131151,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Falconeri",
+    "brand:wikidata": "Q28056375",
+    "level": "0",
+    "name": "Falconeri",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619543,
+  "lat": 45.4591634,
+  "lon": 12.2129153,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "brand": "Fastweb",
+    "brand:wikidata": "Q499342",
+    "level": "0",
+    "name": "Fastweb",
+    "shop": "telecommunication"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619544,
+  "lat": 45.4593341,
+  "lon": 12.2127109,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Nespresso",
+    "brand:wikidata": "Q301301",
+    "level": "0",
+    "name": "Nespresso",
+    "shop": "coffee"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619545,
+  "lat": 45.4592938,
+  "lon": 12.2127109,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "level": "0",
+    "name": "Capello Point",
+    "shop": "beauty"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619546,
+  "lat": 45.4592294,
+  "lon": 12.2127040,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "level": "0",
+    "name": "Nashi",
+    "shop": "hairdresser"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619547,
+  "lat": 45.4591634,
+  "lon": 12.2127086,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "La Casa de las Carcasas",
+    "brand:wikidata": "Q127275290",
+    "level": "0",
+    "name": "La Casa de las Carcasas",
+    "shop": "mobile_phone_accessories"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619548,
+  "lat": 45.4590941,
+  "lon": 12.2127178,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Stradivarius",
+    "brand:wikidata": "Q3322945",
+    "clothes": "women",
+    "level": "0",
+    "name": "Stradivarius",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619549,
+  "lat": 45.4589572,
+  "lon": 12.2127339,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Zara Home",
+    "brand:wikidata": "Q3114054",
+    "level": "0",
+    "name": "Zara Home",
+    "shop": "interior_decoration"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619550,
+  "lat": 45.4586270,
+  "lon": 12.2127454,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "brand": "Tezenis",
+    "brand:wikidata": "Q28056374",
+    "clothes": "women;underwear;swimwear;men;children",
+    "level": "0",
+    "name": "Tezenis",
+    "shop": "clothes"
+  }
+},
+{
+  "type": "node",
+  "id": 13090619551,
+  "lat": 45.4585190,
+  "lon": 12.2127592,
+  "tags": {
+    "addr:city": "Marghera",
+    "addr:floor": "0",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "addr:unit": "Nave de Vero",
+    "level": "0",
+    "name": "JD Sports",
+    "shop": "sports"
+  }
+},
+{
+  "type": "node",
+  "id": 13104073310,
+  "lat": 45.4346128,
+  "lon": 12.1217111,
+  "tags": {
+    "amenity": "post_office",
+    "operator": "Poste Italiane",
+    "operator:wikidata": "Q495026"
+  }
+},
+{
+  "type": "node",
+  "id": 13104081768,
+  "lat": 45.4333852,
+  "lon": 12.1219482,
+  "tags": {
+    "shop": "newsagent"
+  }
+},
+{
+  "type": "node",
+  "id": 13105505766,
+  "lat": 45.4417003,
+  "lon": 12.1235490,
+  "tags": {
+    "addr:housenumber": "1",
+    "addr:street": "Via Giovanni Pascoli",
+    "name": "Nuova Carraro Dante",
+    "shop": "hardware"
+  }
+},
+{
+  "type": "node",
+  "id": 13169178560,
+  "lat": 45.4132816,
+  "lon": 12.1024083,
+  "tags": {
+    "name": "Curiotto",
+    "shop": "furniture"
+  }
+},
+{
+  "type": "node",
+  "id": 13310587501,
+  "lat": 45.4425051,
+  "lon": 12.0974734,
+  "tags": {
+    "addr:housenumber": "95",
+    "addr:street": "Via Molinella",
+    "name": "Azienda Agricola Quaggio Stefano",
+    "shop": "farm"
+  }
+},
+{
+  "type": "node",
+  "id": 13545432999,
+  "lat": 45.4280651,
+  "lon": 12.0937936,
+  "tags": {
+    "name": "Pave'",
+    "shop": "tiles"
+  }
+},
+{
+  "type": "node",
+  "id": 13545436036,
+  "lat": 45.4298027,
+  "lon": 12.0938435,
+  "tags": {
+    "name": "Gottardo Luciano",
+    "shop": "tiles"
+  }
+},
+{
+  "type": "node",
+  "id": 13545436052,
+  "lat": 45.4275545,
+  "lon": 12.0936791,
+  "tags": {
+    "name": "Riviera Motori",
+    "shop": "car"
+  }
+},
+{
+  "type": "node",
+  "id": 13662259375,
+  "lat": 45.4291489,
+  "lon": 12.1258466,
+  "tags": {
+    "amenity": "restaurant",
+    "cuisine": "seafood",
+    "name": "Trattoria Nalin"
+  }
+},
+{
+  "type": "node",
+  "id": 13669391101,
+  "lat": 45.4411908,
+  "lon": 12.1504387,
+  "tags": {
+    "shop": "convenience"
+  }
+},
+{
+  "type": "node",
+  "id": 13737473021,
+  "lat": 45.3836346,
+  "lon": 12.0969538,
+  "tags": {
+    "name": "Ruggero",
+    "shop": "tyres"
+  }
+},
+{
+  "type": "node",
+  "id": 13737473022,
+  "lat": 45.3830251,
+  "lon": 12.0969018,
+  "tags": {
+    "name": "Officina Davide Minchio",
+    "shop": "motorcycle_repair"
+  }
+},
+{
+  "type": "node",
+  "id": 13737488914,
+  "lat": 45.3836654,
+  "lon": 12.0974189,
+  "tags": {
+    "addr:housenumber": "34",
+    "addr:street": "Via Camillo Benso Conte di Cavour",
+    "amenity": "restaurant",
+    "cuisine": "pizza",
+    "name": "Speedy Pizza",
+    "operator": "SPEEDY PIZZA DI ZAGOLIN DENIS",
+    "takeaway": "only"
+  }
+},
+{
+  "type": "node",
+  "id": 13743645013,
+  "lat": 45.4652302,
+  "lon": 12.1174357,
+  "tags": {
+    "addr:city": "Marano Veneziano",
+    "addr:housenumber": "113",
+    "addr:postcode": "30034",
+    "addr:street": "Via Caltana",
+    "name": "Tabaccheria da Catia",
+    "shop": "tobacco"
+  }
+},
+{
+  "type": "node",
+  "id": 13753763963,
+  "lat": 45.4682102,
+  "lon": 12.2138803,
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:housenumber": "38/40",
+    "addr:postcode": "30175",
+    "addr:street": "Via Vincenzo Brunacci",
+    "contact:facebook": "https://www.facebook.com/p/ALL-STORE-Marghera-61579052007388/",
+    "email": "allstorevenezia@hotmail.com",
+    "name": "All Store",
+    "opening_hours": "Mo-Su 09:00-20:00",
+    "shop": "general"
+  }
+},
+{
+  "type": "node",
+  "id": 13977532299,
+  "lat": 45.4461606,
+  "lon": 12.1611704,
+  "tags": {
+    "cuisine": "italian",
+    "old_name": "Osteria DA FRA'",
+    "shop": "vacant"
+  }
+},
+{
+  "type": "way",
+  "id": 140844264,
+  "center": {
+    "lat": 45.4666124,
+    "lon": 12.2132883
+  },
+  "tags": {
+    "building": "retail",
+    "name": "Panorama",
+    "shop": "mall"
+  }
+},
+{
+  "type": "way",
+  "id": 140848012,
+  "center": {
+    "lat": 45.4544635,
+    "lon": 12.2103591
+  },
+  "tags": {
+    "brand": "METRO",
+    "brand:wikidata": "Q13610282",
+    "building": "yes",
+    "check_date": "2025-09-11",
+    "end_date": "2025-10-15",
+    "name": "METRO",
+    "shop": "wholesale"
+  }
+},
+{
+  "type": "way",
+  "id": 152558733,
+  "center": {
+    "lat": 45.4623660,
+    "lon": 12.1848133
+  },
+  "tags": {
+    "addr:city": "Oriago",
+    "addr:housenumber": "13",
+    "addr:postcode": "30034",
+    "addr:street": "Via Cà Rubaldi",
+    "addr:unit": "B",
+    "building": "yes",
+    "email": "info@lasalumeriaguzzo.it",
+    "name": "Società Agricola La Salumeria Guzzo S.S.",
+    "opening_hours": "Tu-Sa 08:00-12:30,15:30-19:00; PH off",
+    "phone": "+39 041 429813",
+    "shop": "butcher",
+    "website": "https://lasalumeriaguzzo.it/"
+  }
+},
+{
+  "type": "way",
+  "id": 152563950,
+  "center": {
+    "lat": 45.4538319,
+    "lon": 12.1774094
+  },
+  "tags": {
+    "building": "yes",
+    "shop": "car_repair"
+  }
+},
+{
+  "type": "way",
+  "id": 187082129,
+  "center": {
+    "lat": 45.4630516,
+    "lon": 12.1490933
+  },
+  "tags": {
+    "addr:city": "Olmo di Mira",
+    "addr:housenumber": "64",
+    "addr:postcode": "30034",
+    "addr:street": "Via Botte",
+    "amenity": "pub",
+    "building": "yes",
+    "name": "Momi's Pub",
+    "opening_hours": "Mo-Su 18:00-02:00",
+    "phone": "+39 041 313 3035",
+    "website": "https://www.facebook.com/momispub"
+  }
+},
+{
+  "type": "way",
+  "id": 187084846,
+  "center": {
+    "lat": 45.4596384,
+    "lon": 12.1499151
+  },
+  "tags": {
+    "building": "industrial",
+    "name": "Carrozzeria Borbiaghese",
+    "note": "verificare se man_made=works",
+    "shop": "car_repair"
+  }
+},
+{
+  "type": "way",
+  "id": 187090003,
+  "center": {
+    "lat": 45.4632887,
+    "lon": 12.1188300
+  },
+  "tags": {
+    "amenity": "restaurant",
+    "building": "yes",
+    "cuisine": "italian"
+  }
+},
+{
+  "type": "way",
+  "id": 187092513,
+  "center": {
+    "lat": 45.4698068,
+    "lon": 12.0921632
+  },
+  "tags": {
+    "addr:city": "Scaltenigo",
+    "addr:housenumber": "83",
+    "addr:postcode": "30035",
+    "addr:street": "Via Caltana",
+    "building": "yes",
+    "name": "Maxì",
+    "shop": "supermarket"
+  }
+},
+{
+  "type": "way",
+  "id": 187093336,
+  "center": {
+    "lat": 45.4696180,
+    "lon": 12.0925839
+  },
+  "tags": {
+    "addr:city": "Scaltenigo",
+    "addr:housenumber": "79",
+    "addr:postcode": "30035",
+    "addr:street": "Via Caltana",
+    "addr:unit": "A",
+    "amenity": "restaurant",
+    "building": "yes",
+    "cuisine": "pizza",
+    "name": "Teide",
+    "phone": "+39 041 5770840",
+    "takeaway": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 189967400,
+  "center": {
+    "lat": 45.4372756,
+    "lon": 12.1292204
+  },
+  "tags": {
+    "building": "yes",
+    "name": "Centro Commerciale Mirasole",
+    "shop": "mall"
+  }
+},
+{
+  "type": "way",
+  "id": 189967418,
+  "center": {
+    "lat": 45.4462824,
+    "lon": 12.1599257
+  },
+  "tags": {
+    "amenity": "restaurant",
+    "building": "yes",
+    "cuisine": "italian",
+    "name": "Ristorante Il Burchiello"
+  }
+},
+{
+  "type": "way",
+  "id": 189969256,
+  "center": {
+    "lat": 45.4410874,
+    "lon": 12.1411223
+  },
+  "tags": {
+    "addr:city": "Mira Porte",
+    "addr:housenumber": "12",
+    "addr:postcode": "30034",
+    "addr:street": "Via Boldani",
+    "brand": "In's Mercato",
+    "brand:wikidata": "Q105615834",
+    "building": "industrial",
+    "name": "In's Mercato",
+    "note": "verificare se man_made=works",
+    "shop": "supermarket"
+  }
+},
+{
+  "type": "way",
+  "id": 189970074,
+  "center": {
+    "lat": 45.4397019,
+    "lon": 12.1401335
+  },
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "7",
+    "addr:postcode": "30034",
+    "addr:street": "Via San Luca",
+    "amenity": "post_office",
+    "building": "yes",
+    "opening_hours": "Mo-Fr 08:20-13:35",
+    "operator": "Poste Italiane",
+    "operator:wikidata": "Q495026"
+  }
+},
+{
+  "type": "way",
+  "id": 189971082,
+  "center": {
+    "lat": 45.4395751,
+    "lon": 12.1396401
+  },
+  "tags": {
+    "addr:city": "Mira",
+    "addr:housenumber": "30",
+    "addr:postcode": "30034",
+    "addr:street": "Via Mocenigo",
+    "amenity": "pharmacy",
+    "building": "yes",
+    "dispensing": "yes",
+    "healthcare": "pharmacy",
+    "name": "Farmacia Libralesso",
+    "opening_hours": "Mo-Fr 09:00-19:30"
+  }
+},
+{
+  "type": "way",
+  "id": 190994595,
+  "center": {
+    "lat": 45.4686811,
+    "lon": 12.0816471
+  },
+  "tags": {
+    "addr:city": "Scaltenigo",
+    "addr:housenumber": "14",
+    "addr:postcode": "30035",
+    "addr:street": "Via Ballò",
+    "building": "yes",
+    "name": "Dainese Pulisecco",
+    "payment:cash": "yes",
+    "payment:debit_cards": "yes",
+    "self_service": "no",
+    "shop": "laundry"
+  }
+},
+{
+  "type": "way",
+  "id": 190996395,
+  "center": {
+    "lat": 45.4690042,
+    "lon": 12.0818243
+  },
+  "tags": {
+    "addr:city": "Scaltenigo",
+    "addr:housenumber": "12",
+    "addr:postcode": "30035",
+    "addr:street": "Via Ballò",
+    "amenity": "restaurant",
+    "building": "yes",
+    "cuisine": "spanish;paella",
+    "indoor_seating": "yes",
+    "name": "La Paella de Povedilla",
+    "outdoor_seating": "no",
+    "phone": "+39 041 5770613"
+  }
+},
+{
+  "type": "way",
+  "id": 193696220,
+  "center": {
+    "lat": 45.4575378,
+    "lon": 12.2104633
+  },
+  "tags": {
+    "addr:housenumber": "46f",
+    "addr:postcode": "30175",
+    "addr:street": "Via Colombara",
+    "brand": "Leroy Merlin",
+    "brand:wikidata": "Q889624",
+    "building": "retail",
+    "name": "Leroy Merlin",
+    "opening_hours": "Mo-Sa 07:00-20:30; Su,PH 09:00-20:00",
+    "operator": "Leroy Merlin",
+    "phone": "+39 041 0992630",
+    "shop": "doityourself"
+  }
+},
+{
+  "type": "way",
+  "id": 259109618,
+  "center": {
+    "lat": 45.4326009,
+    "lon": 12.1330397
+  },
+  "tags": {
+    "building": "yes",
+    "name": "Centro Commerciale Vittoria",
+    "shop": "mall"
+  }
+},
+{
+  "type": "way",
+  "id": 275163756,
+  "center": {
+    "lat": 45.4589285,
+    "lon": 12.2131639
+  },
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:housenumber": "20",
+    "addr:postcode": "30175",
+    "addr:street": "Via Pietro Arduino",
+    "building": "yes",
+    "name": "Nave de Vero",
+    "opening_hours": "Mo-Sa 09:00-21:00, Su 10:00-21:00",
+    "phone": "+39 041 53 85 251",
+    "shop": "mall",
+    "website": "https://nave-de-vero.klepierre.it/"
+  }
+},
+{
+  "type": "way",
+  "id": 311267424,
+  "center": {
+    "lat": 45.4522564,
+    "lon": 12.2099277
+  },
+  "tags": {
+    "addr:city": "Venezia",
+    "addr:country": "IT",
+    "addr:hamlet": "Marghera",
+    "addr:housenumber": "125c",
+    "addr:postcode": "30176",
+    "addr:street": "Via Colombara",
+    "brand": "Monterey Boats",
+    "fee": "no",
+    "internet_access": "wlan",
+    "name": "Nautica Zabeo",
+    "operator": "Marco Zabeo",
+    "phone": "+39 041 931559",
+    "power_supply": "yes",
+    "sanitary_dump_station": "no",
+    "shop": "boat",
+    "smoking": "separated",
+    "website": "http://www.zabeomare.it",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "way",
+  "id": 491789231,
+  "center": {
+    "lat": 45.4529684,
+    "lon": 12.0836474
+  },
+  "tags": {
+    "addr:housenumber": "25/a",
+    "addr:street": "Via San Silvestro",
+    "amenity": "restaurant",
+    "building": "yes",
+    "contact:facebook": "VenexianRistorante",
+    "cuisine": "venetian",
+    "email": "info@venexian.it",
+    "indoor_seating": "yes",
+    "name": "El Venexian",
+    "outdoor_seating": "no",
+    "phone": "+39 041 510 2922",
+    "website": "https://www.venexian.it/"
+  }
+},
+{
+  "type": "way",
+  "id": 1043486991,
+  "center": {
+    "lat": 45.4608576,
+    "lon": 12.2084977
+  },
+  "tags": {
+    "amenity": "fast_food",
+    "brand": "Burger King",
+    "brand:wikidata": "Q177054",
+    "brand:wikipedia": "en:Burger King",
+    "building": "yes",
+    "cuisine": "burger",
+    "name": "Burger King",
+    "takeaway": "yes"
+  }
+}
+
+  ]
+}

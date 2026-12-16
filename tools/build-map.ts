@@ -246,6 +246,43 @@ for (const r of rels) {
   }
 }
 
+// ---------- negozi (data/mira-poi.json, da Overpass) ----------
+// Ogni attività viene agganciata all'edificio più vicino: l'ingresso è il punto del muro più vicino al negozio.
+const SHOP_KIND: Record<string, string> = {
+  bar: 'bar', cafe: 'bar', pub: 'bar', ice_cream: 'bar', pastry: 'bar', bakery: 'bar',
+  restaurant: 'ristorante', fast_food: 'ristorante', pizzeria: 'ristorante',
+  supermarket: 'alimentari', convenience: 'alimentari', greengrocer: 'alimentari', butcher: 'alimentari', deli: 'alimentari',
+  pharmacy: 'farmacia', chemist: 'farmacia', tobacco: 'tabacchi', newsagent: 'tabacchi',
+};
+let ns = 0;
+try {
+  const poi = JSON.parse(readFileSync('data/mira-poi.json', 'utf8'));
+  const allB = [...chunks.values()].flatMap((c) => c.buildings);
+  for (const el of poi.elements) {
+    const lat = el.lat ?? el.center?.lat, lon = el.lon ?? el.center?.lon;
+    if (lat == null) continue;
+    const x = (lon - lon0) * KX, z = -(lat - lat0) * KZ;
+    if (!inRegion(x, z)) continue;
+    const tag = el.tags.shop ?? el.tags.amenity;
+    if (tag === 'mall' || tag === 'car' || tag === 'car_repair') continue;
+    // punto del muro più vicino tra tutti gli edifici
+    let best: { b: any; px: number; pz: number; d: number } | null = null;
+    for (const b of allB) {
+      const p = b.p;
+      for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+        const ax = p[j], az = p[j + 1], ex = p[i] - ax, ez = p[i + 1] - az, l2 = ex * ex + ez * ez || 1;
+        const t = Math.max(0.15, Math.min(0.85, ((x - ax) * ex + (z - az) * ez) / l2));
+        const d = Math.hypot(x - ax - t * ex, z - az - t * ez);
+        if (Math.sqrt(l2) > 3.5 && (!best || d < best.d)) best = { b, px: ax + t * ex, pz: az + t * ez, d };
+      }
+    }
+    if (!best || best.d > 25 || best.b.k === 'small' || best.b.s) continue;
+    best.b.s = { t: SHOP_KIND[tag] ?? 'negozio', n: el.tags.name ?? '', x: r2(best.px), z: r2(best.pz) };
+    ns++;
+  }
+} catch (e) { console.warn('niente negozi:', (e as Error).message); }
+console.log(`negozi agganciati: ${ns}`);
+
 // ---------- scrittura ----------
 rmSync('public/map', { recursive: true, force: true });
 mkdirSync('public/map', { recursive: true });
