@@ -1,4 +1,4 @@
-# Brenta Nera — trama (bozza 3, da approvare)
+# Brenta Nera — trama (bozza 4, da approvare)
 
 Titolo provvisorio. Durata circa 2 ore: 10 missioni da 10–12 minuti, 2 finali.
 Personaggi, gang e fatti sono inventati. I luoghi di Mira sono reali e fanno solo da scenario.
@@ -17,13 +17,22 @@ Il **Guapo**, capo dei Fusinati, la vede diversamente. Quel carico è andato per
 La sua vecchia crew, i **Ragazzi del Ponte**, non esiste più: chi è in galera, chi lavora per il Guapo, chi ha smesso.
 Santiago ha due scelte: pagare il Guapo facendo il galoppino per anni, oppure prendersi la Riviera.
 
+## Santiago non parla
+
+Santiago non parla mai. Per tutto il gioco è completamente silenzioso: risponde con gesti, sguardi e azioni, e parlano sempre gli altri.
+Dice **una sola frase**, e solo se uccide Ottavio nel Finale A:
+
+> *"Ci sono due pomodori sul ciglio della strada."*
+
+Nessuno capisce cosa voglia dire. Se il giocatore non arriva a quel momento, Santiago non dice mai niente.
+
 ---
 
 ## Personaggi
 
 | Nome | Chi è | Ruolo |
 |---|---|---|
-| **Santiago Donini** | protagonista, appena uscito, freddo e testardo | giocatore |
+| **Santiago Donini** | protagonista, appena uscito, freddo e testardo; non parla mai | giocatore |
 | **Nicolò Cozzi** | meccanico a Oriago, ex della crew, sistema auto e nasconde armi in officina | alleato, auto e armi |
 | **Tommaso "Ciodo" Vianello** | barcaiolo sul Naviglio, porta la roba sull'acqua | alleato, barche |
 | **Elia Carraro** | il migliore amico di Santiago, ora spaccia per i Fusinati | amico, poi traditore |
@@ -55,7 +64,8 @@ I dialoghi saranno brevi a schermo (una o due righe per battuta). Dopo ogni miss
 - **Fine:** arriva Furio con due uomini. *"Il Guapo ti dà il benvenuto. Ottantamila, Donini. Hai un mese."*
 - **Dialogo:**
   - NICOLÒ: *"Quattro anni e torni senza un euro. Tieni, almeno questa spara."*
-  - SANTIAGO: *"È tutto quello che mi serve."*
+  - *(Santiago prende la pistola, controlla il caricatore e se la infila nella cintura.)*
+  - NICOLÒ: *"Sempre di poche parole, eh."*
 
 ### 2. Il debito
 - **Luoghi:** Oriago, zona artigianale, strade della Riviera.
@@ -74,13 +84,14 @@ I dialoghi saranno brevi a schermo (una o due righe per battuta). Dopo ogni miss
 - **Storia:** Santiago capisce che lavorando per il Guapo non finirà mai di pagare. Rimette insieme i Ragazzi del Ponte: Nicolò, Ciodo ed Elia. Elia spaccia ancora per i Fusinati e conosce i loro giri.
 - **Obiettivi:**
   1. trova Ciodo alla sua barca;
-  2. trova Elia e convincilo (dialogo);
+  2. trova Elia e convincilo: Santiago non parla, gli mette in mano la sua parte di soldi;
   3. di notte, guida fino a un punto di spaccio dei Fusinati lungo la Riviera e rubagli la merce;
   4. portala nel nascondiglio sotto il ponte: è la base dei Ragazzi del Ponte.
 - **Meccaniche nuove:** notte, passeggeri in auto, la base della crew (dove si salva e si cambiano le armi).
 - **Dialogo:**
   - ELIA: *"Se il Guapo scopre che sono con te, siamo morti tutti e due."*
-  - SANTIAGO: *"Allora non deve scoprirlo."*
+  - *(Santiago lo fissa senza rispondere.)*
+  - ELIA: *"...Va bene. Ma se va male, io non ti conosco."*
 
 ### 4. Il mercato
 - **Luoghi:** Piazza Mercato di Mira nel giorno di mercato, vie del centro, parcheggi.
@@ -94,7 +105,8 @@ I dialoghi saranno brevi a schermo (una o due righe per battuta). Dopo ogni miss
 - **Meccaniche nuove:** passanti, pedinamento con indicatore di sospetto, spaccio (andare dai clienti e incassare), **territori delle gang** sulla mappa.
 - **Dialogo:**
   - CLIENTE: *"Sei nuovo? Quelli del Guapo non ti lasceranno lavorare."*
-  - SANTIAGO: *"Infatti. Da oggi la piazza è mia."*
+  - *(Santiago gli porge la merce e aspetta i soldi.)*
+  - CLIENTE: *"Ok, ok. Non ho visto niente."*
 
 ### 5. Le ville
 - **Luoghi:** la villa del Guapo sulla Riviera (ispirata alle ville venete come Villa Widmann Foscari), giardino, saloni.
@@ -107,7 +119,8 @@ I dialoghi saranno brevi a schermo (una o due righe per battuta). Dopo ogni miss
 - **Meccaniche nuove:** interno di villa grande, zone vietate, cambio d'abito, armi nascoste.
 - **Dialogo:**
   - IL GUAPO: *"Donini. Non ricordo di averti invitato."*
-  - SANTIAGO: *"Non ricordo di averti chiesto il permesso."*
+  - *(Santiago alza il bicchiere e non risponde.)*
+  - IL GUAPO: *"Uno che non parla. Mi piace. Di solito durano poco."*
 
 ### 6. Tradimento
 - **Luoghi:** Mira e Oriago, strade principali, ponti sul Naviglio.
@@ -161,12 +174,13 @@ I dialoghi saranno brevi a schermo (una o due righe per battuta). Dopo ogni miss
 - **Storia:** il Guapo scappa verso la sua villa. Inseguimento lungo la Riviera, poi assalto finale alla villa.
 - **Finale A — "Re della Riviera"** *(scelta Ottavio):*
   dopo la morte del Guapo, Ottavio prova a eliminare Santiago per tenersi tutto. Sparatoria a tre nella villa.
-  Santiago vince e diventa il nuovo padrone del porto e della Riviera. Ultima scena: Santiago sulla terrazza della villa, la sua crew sotto; Nicolò lo guarda e se ne va.
+  Quando Ottavio cade, Santiago si china su di lui e pronuncia l'unica frase di tutto il gioco: *"Ci sono due pomodori sul ciglio della strada."*
+  Santiago diventa il nuovo padrone del porto e della Riviera. Ultima scena: Santiago sulla terrazza della villa, la sua crew sotto; Nicolò lo guarda e se ne va.
   *NICOLÒ: "Hai preso il posto del Guapo. Spero ti piaccia."*
 - **Finale B — "Fuori"** *(scelta Rizzo):*
   Santiago porta il Guapo vivo alla polizia. I Fusinati crollano, i Padovani si prendono comunque il mercato.
   Santiago ha la fedina pulita e niente soldi. Ultima scena: alla stazione di Mira, prende un treno con Nicolò.
-  *SANTIAGO: "Dove andiamo?" NICOLÒ: "Dove non c'è un fiume."*
+  *(Santiago guarda Nicolò, in silenzio.)* *NICOLÒ: "Lo so, lo so. Andiamo dove non c'è un fiume."*
 
 ---
 
