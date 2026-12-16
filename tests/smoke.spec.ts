@@ -31,7 +31,8 @@ test('sale in auto, guida e scende', async ({ page, isMobile }) => {
   await page.waitForTimeout(300);
   const start = await page.evaluate(() => (window as any).__gtm.three.car.pos.clone());
   await page.keyboard.down('KeyW');
-  await page.waitForTimeout(2000);
+  // con la grafica software i frame sono pochi: si aspetta lo spostamento, non un tempo fisso
+  await page.waitForFunction((s) => { const p = (window as any).__gtm.three.car.pos; return Math.hypot(p.x - s.x, p.z - s.z) > 3.5; }, start, { timeout: 20000 }).catch(() => {});
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/guida.png` });
   await page.keyboard.up('KeyW');
   const end = await page.evaluate(() => (window as any).__gtm.three.car.pos.clone());
@@ -76,7 +77,7 @@ test('Santiago cammina con la tastiera', async ({ page, isMobile }) => {
   await page.waitForFunction(() => (window as any).__gtm?.frames > 10);
   const start = await page.evaluate(() => (window as any).__gtm.three.santiago.pos.clone());
   await page.keyboard.down('KeyW');
-  await page.waitForTimeout(1500);
+  await page.waitForFunction((s) => { const p = (window as any).__gtm.three.santiago.pos; return Math.hypot(p.x - s.x, p.z - s.z) > 1.5; }, start, { timeout: 20000 }).catch(() => {});
   await page.keyboard.up('KeyW');
   const end = await page.evaluate(() => (window as any).__gtm.three.santiago.pos.clone());
   expect(Math.hypot(end.x - start.x, end.z - start.z)).toBeGreaterThan(1);

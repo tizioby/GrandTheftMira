@@ -10,6 +10,7 @@ import { Santiago } from './player/santiago';
 import { FollowCamera } from './camera';
 import { Car } from './vehicle/car';
 import { Interior } from './world/interior';
+import { PropRenderer } from './world/props';
 import type { ShopDoor } from './world/chunks';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -28,6 +29,9 @@ const waterNormals = makeWaterNormals();
 const waterMat = new THREE.MeshStandardMaterial({ color: 0x2c4a44, roughness: 0.06, metalness: 0.2, normalMap: waterNormals, normalScale: new THREE.Vector2(0.35, 0.35) });
 const world = new ChunkManager(mats, waterMat);
 scene.add(world.root);
+const props = new PropRenderer();
+scene.add(props.root);
+props.setShadows(settings.shadows);
 
 const input = new Input(hud, canvas);
 const santiago = new Santiago();
@@ -47,6 +51,7 @@ const fps = new FpsCounter(hud);
 graphicsMenu(hud);
 onSettingsChange(() => {
   resize();
+  props.setShadows(settings.shadows);
   env.apply(renderer);
   // attivare/disattivare le ombre richiede di ricompilare i materiali
   for (const sc of [scene, interior.scene]) sc.traverse((o) => {
@@ -57,11 +62,11 @@ onSettingsChange(() => {
 
 const debug = { frames: 0, chunks: 0, calls: 0, tris: 0, inside: false, driving: false, fps: 0 };
 (window as any).__gtm = debug;
-Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santiago, world, input, get car() { return car; }, get interior() { return interior; } }, enumerable: false });
+Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santiago, world, props, input, get car() { return car; }, get interior() { return interior; } }, enumerable: false });
 
 const car = new Car();
 scene.add(car.root);
-await Promise.all([world.init(), santiago.load(), car.load()]);
+await Promise.all([world.init(), santiago.load(), car.load(), props.loadCar(import.meta.env.BASE_URL + 'assets/models/sedan.glb', 1.75)]);
 santiago.place(0, 0, Math.PI);
 follow.yaw = santiago.heading + Math.PI;
 
@@ -181,6 +186,7 @@ renderer.setAnimationLoop(() => {
       if (santiago.swimming) focus.y = world.waterLevel - 1;
       follow.update(dt, focus, santiago.heading, santiago.speed, input.consumeLook(), world);
     }
+    props.update(dt, focus.x, focus.z, world.chunks, world.version, settings.viewDistance);
     env.follow(focus);
     waterNormals.offset.x += dt * 0.02; waterNormals.offset.y += dt * 0.013;
     renderer.render(scene, camera);

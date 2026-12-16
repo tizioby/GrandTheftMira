@@ -139,6 +139,7 @@ export class Interior implements Collider {
 
   // ---------- Collider ----------
   buildingsNear(_x: number, _z: number, _r: number, out: number[][] = []) { out.length = 0; out.push(...this.solids); return out; }
+  obstaclesNear(x: number, z: number, r: number, out: number[][] = []) { return this.buildingsNear(x, z, r, out); }
   isWater() { return false; }
   nearDoor(x: number, z: number) { return Math.hypot(x - this.door.x, z - this.door.z) < 1.3; }
 }

@@ -8,12 +8,12 @@ const ZENITH = new THREE.Color(0x3f78b8);
 const HORIZON = FOG_COLOR;
 const GROUND = new THREE.Color(0x6b6a5e);
 
-function skyMaterial(sunDir: THREE.Vector3, sunStrength: number) {
+function skyMaterial(sunDir: THREE.Vector3, sunStrength: number, clouds: number, time: { value: number }) {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: {
       zenith: { value: ZENITH }, horizon: { value: HORIZON }, ground: { value: GROUND },
-      sunDir: { value: sunDir }, sunStrength: { value: sunStrength },
+      sunDir: { value: sunDir }, sunStrength: { value: sunStrength }, clouds: { value: clouds }, uTime: time,
     },
     vertexShader: /* glsl */`
       varying vec3 vDir;
@@ -23,14 +23,29 @@ function skyMaterial(sunDir: THREE.Vector3, sunStrength: number) {
         gl_Position = p.xyww;
       }`,
     fragmentShader: /* glsl */`
-      uniform vec3 zenith, horizon, ground, sunDir; uniform float sunStrength;
+      uniform vec3 zenith, horizon, ground, sunDir; uniform float sunStrength, clouds, uTime;
       varying vec3 vDir;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+      }
+      float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int k = 0; k < 5; k++) { s += a * vnoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }
       void main() {
         vec3 d = normalize(vDir);
         float h = d.y;
         vec3 c = h > 0.0 ? mix(horizon, zenith, pow(clamp(h, 0.0, 1.0), 0.55)) : mix(horizon, ground, clamp(-h * 4.0, 0.0, 1.0));
         float s = max(dot(d, sunDir), 0.0);
         c += vec3(1.0, 0.9, 0.75) * (pow(s, 900.0) * 12.0 + pow(s, 12.0) * 0.25) * sunStrength;
+        // nuvole: cumuli sparsi proiettati su un piano alto, che scorrono lentamente
+        if (clouds > 0.0 && h > 0.0) {
+          vec2 p = d.xz / (h + 0.12) * 1.6 + vec2(uTime * 0.004, uTime * 0.0015);
+          float n = fbm(p);
+          float dens = smoothstep(0.5, 0.78, n) * smoothstep(0.0, 0.18, h) * clouds;
+          float lit = 0.75 + 0.35 * fbm(p * 1.7 + sunDir.xz * 0.6);
+          vec3 cc = mix(vec3(0.62, 0.66, 0.72), vec3(1.0, 0.98, 0.95), lit) * (1.0 + pow(s, 8.0) * 0.6);
+          c = mix(c, cc, dens * 0.9);
+        }
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -43,11 +58,12 @@ export class Environment {
   readonly hemi = new THREE.HemisphereLight(0xbfd6ee, 0x6b6450, 0.5);
   private dome: THREE.Mesh;
   private sunDir = new THREE.Vector3();
+  private time = { value: 0 };
 
   constructor(private scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     // sole del pomeriggio da sud-ovest
     this.sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 40), THREE.MathUtils.degToRad(215));
-    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), skyMaterial(this.sunDir, 1));
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), skyMaterial(this.sunDir, 1, 1, this.time));
     this.dome.frustumCulled = false;
     this.dome.renderOrder = -1;
     scene.add(this.dome);
@@ -55,7 +71,7 @@ export class Environment {
     // luce d'ambiente: cielo senza disco solare
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envScene = new THREE.Scene();
-    envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), skyMaterial(this.sunDir, 0)));
+    envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), skyMaterial(this.sunDir, 0, 0, this.time)));
     scene.environment = pmrem.fromScene(envScene, 0.02).texture;
     scene.environmentIntensity = 0.6;
     pmrem.dispose();
@@ -94,5 +110,6 @@ export class Environment {
     this.sun.target.position.set(x, 0, z);
     this.sun.position.set(x + this.sunDir.x * 150, this.sunDir.y * 150, z + this.sunDir.z * 150);
     this.dome.position.set(target.x, 0, target.z);
+    this.time.value = performance.now() / 1000;
   }
 }

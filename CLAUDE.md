@@ -34,6 +34,7 @@ Rispondi sempre in italiano.
   - `ui/` contatore FPS e menu Grafica
   - `input.ts` tastiera/mouse e joystick touch; `camera.ts` telecamera in terza persona
   - `world/interior.ts` interni dei negozi (scena separata)
+  - `world/props.ts` decorazioni (alberi, lampioni, panchine, auto parcheggiate, barche) piazzate con regole fisse per blocco e disegnate in instancing
 - Debug: `window.__gtm` (fps, draw call, triangoli; `__gtm.three` per i test)
 - `tests/` test Playwright
 

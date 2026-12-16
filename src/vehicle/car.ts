@@ -84,7 +84,7 @@ export class Car {
     let x = this.pos.x + this.vel.x * dt, z = this.pos.z + this.vel.y * dt;
     for (const off of CIRCLES) {
       const cx = x + nfx * off, cz = z + nfz * off;
-      const r = resolveCircle(cx, cz, CAR_R, world.buildingsNear(cx, cz, 3, this.near));
+      const r = resolveCircle(cx, cz, CAR_R, world.obstaclesNear(cx, cz, 3, this.near));
       if (r.hit) {
         x += r.x - cx; z += r.z - cz;
         const into = this.vel.x * r.nx + this.vel.y * r.nz;

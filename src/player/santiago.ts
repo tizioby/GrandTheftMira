@@ -87,7 +87,7 @@ export class Santiago {
     let nz = this.pos.z + Math.cos(this.heading) * this.speed * dt;
 
     // edifici
-    const r = resolveCircle(nx, nz, RADIUS, world.buildingsNear(nx, nz, 2, this.near));
+    const r = resolveCircle(nx, nz, RADIUS, world.obstaclesNear(nx, nz, 2, this.near));
     nx = r.x; nz = r.z;
     // bordo della mappa (muro invisibile)
     const B = world.bounds;

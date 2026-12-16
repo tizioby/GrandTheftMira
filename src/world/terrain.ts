@@ -134,14 +134,14 @@ export function groundSplat(d: { water: (PolyData | LineData)[]; areas: PolyData
   tex.flipY = false;
   tex.generateMipmaps = false;
   tex.minFilter = THREE.LinearFilter;
-  // copia della sola acqua per la fisica (1 = acqua)
+  // pixel della mappa (servono alle decorazioni) e copia della sola acqua per la fisica (1 = acqua)
+  const px = g.getImageData(0, 0, R, R).data;
   let water: Uint8Array | null = null;
   if (d.water.length) {
-    const px = g.getImageData(0, 0, R, R).data;
     water = new Uint8Array(R * R);
     for (let i = 0; i < R * R; i++) water[i] = px[i * 4 + 3] < 128 ? 1 : 0;
   }
-  return { tex, water };
+  return { tex, water, px };
 }
 
 /** normal map procedurale per l'acqua (onde leggere) */

@@ -47,6 +47,8 @@ export function segmentHitsPoly(ax: number, az: number, bx: number, bz: number, 
 /** ciò che serve al personaggio e alla telecamera per muoversi: la città o l'interno di un negozio */
 export interface Collider {
   buildingsNear(x: number, z: number, r: number, out?: number[][]): number[][];
+  /** edifici più ostacoli piccoli (alberi, pali, auto parcheggiate): per chi si muove */
+  obstaclesNear(x: number, z: number, r: number, out?: number[][]): number[][];
   isWater(x: number, z: number): boolean;
   /** bordo della mappa (muro invisibile): [x min, z min, x max, z max] */
   readonly bounds: readonly [number, number, number, number];

@@ -24,19 +24,29 @@ function pbr(name: string, aniso: number, opts: THREE.MeshStandardMaterialParame
 
 export type Materials = ReturnType<typeof createMaterials>;
 
+/** scurisce la base dei muri (ombra di contatto col suolo, come l'occlusione ambientale) */
+function groundAO(m: THREE.MeshStandardMaterial, key: string) {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying float vWY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    sh.fragmentShader = 'varying float vWY;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 1.6, vWY));');
+  };
+  m.customProgramCacheKey = () => key;
+  return m;
+}
+
 export function createMaterials(renderer: THREE.WebGLRenderer) {
   const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const atlas = makeFacadeAtlas();
   atlas.map.anisotropy = aniso;
   return {
     // muri: intonaco chiaro colorato per edificio tramite vertex color
-    wall: pbr('plaster', aniso, { vertexColors: true, normalScale: new THREE.Vector2(0.6, 0.6) }),
+    wall: groundAO(pbr('plaster', aniso, { vertexColors: true, normalScale: new THREE.Vector2(0.6, 0.6) }), 'muro'),
     roof: pbr('roof', aniso, { side: THREE.DoubleSide }),
     asphalt: pbr('asphalt', aniso, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     paving: pbr('paving', aniso, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     rail: new THREE.MeshStandardMaterial({ color: 0x5a524a, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     // finestre, porte, persiane, davanzali: un solo materiale con atlante
-    facade: new THREE.MeshStandardMaterial({ map: atlas.map, roughnessMap: atlas.rough, metalness: 0, roughness: 1 }),
+    facade: groundAO(new THREE.MeshStandardMaterial({ map: atlas.map, roughnessMap: atlas.rough, metalness: 0, roughness: 1 }), 'facciata'),
     bank: pbr('plaster', aniso, { color: 0x8a8070 }),
     bed: new THREE.MeshBasicMaterial({ color: 0x1d2a22 }),
     groundTex: { grass: tex('grass_c.jpg', true, aniso), paving: tex('paving_c.jpg', true, aniso), concrete: tex('concrete_c.jpg', true, aniso), soil: tex('soil_c.jpg', true, aniso) },
@@ -57,7 +67,9 @@ export function groundMaterial(t: Materials['groundTex'], splat: THREE.Texture, 
         vec4 sp = texture2D(uSplat, (vGW.xz - uOrigin) / uSize);
         if (sp.a < 0.5) discard;
         vec2 w = vGW.xz;
-        vec3 cg = texture2D(uGrass, w / 4.0).rgb * vec3(0.72, 0.77, 0.63);
+        // il prato varia a grande scala (zone più secche e più verdi) per non sembrare una moquette
+        float macro = texture2D(uGrass, w / 53.0).g * 0.6 + texture2D(uSoil, w / 97.0).r * 0.4;
+        vec3 cg = texture2D(uGrass, w / 4.0).rgb * mix(vec3(0.85, 0.8, 0.6), vec3(0.62, 0.78, 0.55), smoothstep(0.15, 0.45, macro));
         vec3 cp = texture2D(uPaving, w / 2.5).rgb;
         vec3 cc = texture2D(uConcrete, w / 6.0).rgb * 0.78;
         vec3 cs = texture2D(uSoil, w / 3.0).rgb * 1.25;

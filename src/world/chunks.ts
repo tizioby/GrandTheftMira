@@ -6,6 +6,7 @@ import { buildBuildings, shopDoor, type BuildingData } from './buildings';
 import { ribbon, waterPoly, groundSplat, SPLAT_RES, WATER_Y, ROAD_Y, type LineData, type PolyData } from './terrain';
 import { groundMaterial } from './materials';
 import type { Materials } from './materials';
+import { placeProps, type Props } from './props';
 
 interface ChunkData { buildings: BuildingData[]; roads: LineData[]; water: (PolyData | LineData)[]; areas: PolyData[]; rails: LineData[] }
 interface MapIndex { chunk: number; region: number; bounds: [number, number, number, number]; chunks: string[] }
@@ -47,6 +48,8 @@ class Chunk {
   water: Uint8Array | null = null;
   /** suolo, strade e acqua già costruiti */
   based = false;
+  /** decorazioni (alberi, lampioni, auto parcheggiate...) */
+  props: Props | null = null;
   readonly x0: number; readonly z0: number;
   constructor(public key: string, public i: number, public j: number, public size: number, public data: ChunkData) {
     this.x0 = i * size - size / 2; this.z0 = j * size - size / 2;
@@ -156,7 +159,27 @@ export class ChunkManager {
     }
   }
 
+  /** cambia ogni volta che un blocco viene costruito o scaricato */
+  version = 0;
+  get chunks() { return this.loaded.values(); }
+
+  /** edifici e ostacoli piccoli delle decorazioni */
+  obstaclesNear(x: number, z: number, r: number, out: number[][] = []) {
+    this.buildingsNear(x, z, r, out);
+    const S = this.index?.chunk ?? 100;
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      const c = this.chunkAt(x + dx * S, z + dz * S);
+      if (!c?.props) continue;
+      for (const p of c.props.solids) {
+        if (Math.abs(p[0] - x) > r + 5 || Math.abs(p[1] - z) > r + 5) continue;
+        out.push(p);
+      }
+    }
+    return out;
+  }
+
   private unload(c: Chunk) {
+    this.version++;
     this.root.remove(c.group);
     c.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     c.disposables.forEach((d) => d.dispose());
@@ -187,6 +210,8 @@ export class ChunkManager {
     ground.translate(c.cx, 0, c.cz);
     const splat = groundSplat(d, c.x0, c.z0, S);
     c.water = splat.water;
+    c.props = placeProps(d, c.i, c.j, c.x0, c.z0, S, splat.px, SPLAT_RES);
+    this.version++;
     const gm = groundMaterial(M.groundTex, splat.tex, c.x0, c.z0, S);
     c.disposables.push(splat.tex, gm);
     if (splat.water) {
@@ -288,13 +313,16 @@ export class ChunkManager {
   /** punto su una strada carrabile vicino a (x, z), con la direzione della strada (per posare un'auto) */
   findRoadSpot(x: number, z: number, minDist = 6) {
     let best: { x: number; z: number; heading: number; d: number } | null = null;
+    const tmp: number[][] = [];
     for (const c of this.loaded.values()) for (const r of c.data.roads) {
-      if (r.w < 5) continue;
+      if (r.w < 5 || !c.based) continue;
       const p = r.p;
       for (let i = 0; i + 3 < p.length; i += 2) {
         const mx = (p[i] + p[i + 2]) / 2, mz = (p[i + 1] + p[i + 3]) / 2;
         const d = Math.hypot(mx - x, mz - z);
         if (d < minDist || (best && d >= best.d) || this.isWaterRaw(mx, mz)) continue;
+        // libero da auto parcheggiate, pali e alberi
+        if (this.obstaclesNear(mx, mz, 4, tmp).length > this.buildingsNear(mx, mz, 4, tmp).length) continue;
         best = { x: mx, z: mz, heading: Math.atan2(p[i + 2] - p[i], p[i + 3] - p[i + 1]), d };
       }
     }
