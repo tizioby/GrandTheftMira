@@ -150,3 +150,16 @@ test('minimappa, mappa intera e pausa', async ({ page }) => {
   await expect(page.locator('.pause')).toBeHidden();
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('su telefono il pulsante Scatto fa correre e consuma stamina', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'solo telefono');
+  await page.goto('./');
+  await page.waitForFunction(() => (window as any).__gtm?.frames > 5);
+  await page.locator('.b-run').dispatchEvent('pointerdown', { pointerId: 5, pointerType: 'touch' });
+  await page.waitForFunction(() => (window as any).__gtm.three.input.run === true);
+  // con lo Scatto premuto e il joystick spinto, la stamina scende
+  await page.evaluate(() => { (window as any).__gtm.three.input.move.y = 1; });
+  await page.waitForFunction(() => (window as any).__gtm.three.santiago.stamina < 95, null, { timeout: 20000 });
+  await page.locator('.b-run').dispatchEvent('pointerup', { pointerId: 5, pointerType: 'touch' });
+  await page.waitForFunction(() => (window as any).__gtm.three.input.run === false);
+});

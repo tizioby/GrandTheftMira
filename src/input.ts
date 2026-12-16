@@ -37,17 +37,17 @@ export class Input {
 
   /** chiamato una volta per frame: legge la tastiera */
   update() {
+    const k = (c: string) => this.keys.has(c);
+    // pulsanti touch e tasti valgono sempre (prima Scatto si leggeva solo con la tastiera)
+    this.run = k('ShiftLeft') || k('ShiftRight') || this.runTouch;
+    this.brake = k('Space') || this.brakeTouch;
     if (!this.touch || this.keys.size) {
-      const k = (c: string) => this.keys.has(c);
       const x = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0);
       const y = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
       if (x || y || !this.touch) {
         const l = Math.hypot(x, y) || 1;
         this.move.x = x / l; this.move.y = y / l;
       }
-      this.run = k('ShiftLeft') || k('ShiftRight') || this.runTouch;
-      this.brake = k('Space') || this.brakeTouch;
-
     }
   }
 
