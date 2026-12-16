@@ -22,7 +22,11 @@ export class Input {
     addEventListener('blur', () => this.keys.clear());
 
     // mouse: trascinamento o pointer lock per girare la visuale
-    canvas.addEventListener('mousedown', () => { if (!this.touch) canvas.requestPointerLock?.(); });
+    canvas.addEventListener('mousedown', () => {
+      if (this.touch || !canvas.requestPointerLock) return;
+      // alcuni browser (o pagine incorporate) non permettono il blocco del puntatore: si gira trascinando
+      try { Promise.resolve(canvas.requestPointerLock()).catch(() => {}); } catch { /* ignorato */ }
+    });
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement === canvas || e.buttons) { this.look.x += e.movementX; this.look.y += e.movementY; }
     });

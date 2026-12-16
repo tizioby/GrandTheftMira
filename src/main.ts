@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { settings } from './settings';
+import { settings, onSettingsChange } from './settings';
+import { FpsCounter, graphicsMenu } from './ui/hud';
 import { createMaterials } from './world/materials';
 import { ChunkManager } from './world/chunks';
 import { Environment } from './world/sky';
@@ -42,7 +43,19 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-const debug = { frames: 0, chunks: 0, calls: 0, tris: 0, inside: false, driving: false };
+const fps = new FpsCounter(hud);
+graphicsMenu(hud);
+onSettingsChange(() => {
+  resize();
+  env.apply(renderer);
+  // attivare/disattivare le ombre richiede di ricompilare i materiali
+  for (const sc of [scene, interior.scene]) sc.traverse((o) => {
+    const m = (o as THREE.Mesh).material;
+    if (m) (Array.isArray(m) ? m : [m]).forEach((x) => (x.needsUpdate = true));
+  });
+});
+
+const debug = { frames: 0, chunks: 0, calls: 0, tris: 0, inside: false, driving: false, fps: 0 };
 (window as any).__gtm = debug;
 Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santiago, world, input, get car() { return car; }, get interior() { return interior; } }, enumerable: false });
 
@@ -73,9 +86,9 @@ async function transition(change: () => void) {
   busy = true;
   fade.classList.add('on');
   await new Promise((r) => setTimeout(r, 280));
-  change();
-  fade.classList.remove('on');
-  busy = false;
+  try { change(); }
+  catch (e) { console.error('cambio di scena non riuscito', e); }
+  finally { fade.classList.remove('on'); busy = false; }
 }
 const SHOP_NAME: Record<string, string> = { bar: 'Bar', ristorante: 'Ristorante', alimentari: 'Alimentari', farmacia: 'Farmacia', tabacchi: 'Tabacchi', negozio: 'Negozio' };
 function enterShop(shop: ShopDoor) {
@@ -166,6 +179,7 @@ renderer.setAnimationLoop(() => {
     waterNormals.offset.x += dt * 0.02; waterNormals.offset.y += dt * 0.013;
     renderer.render(scene, camera);
   }
-  debug.frames++; debug.chunks = world.chunkCount; debug.inside = inside; debug.driving = insideCar;
+  fps.tick();
+  debug.frames++; debug.fps = fps.value; debug.chunks = world.chunkCount; debug.inside = inside; debug.driving = insideCar;
   debug.calls = renderer.info.render.calls; debug.tris = renderer.info.render.triangles;
 });
