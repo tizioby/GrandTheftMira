@@ -162,3 +162,23 @@ test('su telefono il pulsante Scatto fa correre e consuma stamina', async ({ pag
   await page.locator('.b-run').dispatchEvent('pointerup', { pointerId: 5, pointerType: 'touch' });
   await page.waitForFunction(() => (window as any).__gtm.three.input.run === false);
 });
+
+test('guardaroba di prova: cambia capelli e vestiti', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./');
+  await page.waitForFunction(() => (window as any).__gtm?.frames > 5);
+  await page.locator('.pause-btn').click();
+  await page.getByRole('button', { name: /Guardaroba/ }).click();
+  await expect(page.locator('.p-panel[data-pane="wardrobe"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Maglietta' }).click();
+  await page.getByRole('button', { name: 'Tuta' }).click();
+  await page.getByRole('button', { name: 'Lunghi' }).click();
+  const look = await page.evaluate(() => (window as any).__gtm.three.santiago.wardrobe.look);
+  expect([look.top, look.legs, look.hair]).toEqual(['tshirt', 'track', 'Hair_Long']);
+  // in guardaroba il gioco continua a disegnare Santiago
+  const f0 = await page.evaluate(() => (window as any).__gtm.frames);
+  await page.waitForTimeout(400);
+  expect(errors, errors.join('\n')).toEqual([]);
+  expect(f0).toBeGreaterThan(0);
+});

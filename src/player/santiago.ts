@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Input } from '../input';
 import type { Collider } from '../world/collide';
 import { resolveCircle } from '../world/collide';
-import { dressSantiago } from './look';
+import { Wardrobe } from './outfit';
 
 const WALK = 1.7, JOG = 3.6, SPRINT = 6.0, SWIM = 1.6, SWIM_FAST = 2.6;
 const RADIUS = 0.35;
@@ -26,6 +26,7 @@ export class Santiago {
   /** stamina finita: niente scatto finché non risale al 30% */
   tired = false;
   private restTime = 0;
+  readonly wardrobe = new Wardrobe();
   private mixer!: THREE.AnimationMixer;
   private actions = new Map<string, THREE.AnimationAction>();
   private current?: THREE.AnimationAction;
@@ -41,8 +42,8 @@ export class Santiago {
         o.frustumCulled = false;
       }
     });
-    // vestiti, pelle, capelli e volto dalla foto
-    dressSantiago(model, import.meta.env.BASE_URL + 'assets/tex/santiago_face.webp');
+    // capelli e vestiti (il volto dalla foto è già nella texture del corpo)
+    await this.wardrobe.init(model, import.meta.env.BASE_URL + 'assets/models/hair.glb');
     this.root.add(model);
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));

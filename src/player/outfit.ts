@@ -1,0 +1,382 @@
+// Guardaroba di Santiago: capelli e barba (hair.glb, appesi all'osso Head) e vestiti.
+// I vestiti sono gusci ricavati dal corpo: gli stessi vertici spinti in fuori lungo la normale, con gli stessi pesi
+// dello scheletro (quindi seguono le animazioni). Ogni capo dice quali zone copre; l'orlo è una linea morbida
+// (attributo "cover" tagliato a 0.5 nello shader). Il corpo sotto i vestiti non si disegna.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+
+export interface Look {
+  hair: string; hairColor: string; beard: boolean;
+  top: string; topColor: string; legs: string; legsColor: string; shoes: string; shoesColor: string;
+}
+type Item = { id: string; name: string };
+export const HAIRS: Item[] = [
+  { id: 'Hair_SimpleParted', name: 'Riga di lato' }, { id: 'Hair_Buzzed', name: 'Rasati' }, { id: 'Hair_BuzzedFemale', name: 'Cortissimi' },
+  { id: 'Hair_Long', name: 'Lunghi' }, { id: 'Hair_Buns', name: 'Codini' }, { id: 'none', name: 'Calvo' },
+];
+export const TOPS: Item[] = [
+  { id: 'tshirt', name: 'Maglietta' }, { id: 'tank', name: 'Canottiera' }, { id: 'hoodie', name: 'Felpa' }, { id: 'jacket', name: 'Giubbotto' }, { id: 'none', name: 'Nudo' },
+];
+export const LEGS: Item[] = [{ id: 'jeans', name: 'Jeans' }, { id: 'track', name: 'Tuta' }, { id: 'shorts', name: 'Bermuda' }, { id: 'none', name: 'Boxer' }];
+export const SHOES: Item[] = [{ id: 'sneakers', name: 'Ginnastica' }, { id: 'boots', name: 'Stivaletti' }, { id: 'none', name: 'Scalzo' }];
+export const COLORS = {
+  hair: ['#2a1d14', '#4a3222', '#7a5434', '#c9a46a', '#1a1a1a', '#8c2f22', '#d7d7d7'],
+  top: ['#f2f2f2', '#1e1f23', '#7d8794', '#1f3a5f', '#7a1f2b', '#2f4b2f', '#d9a441', '#ff3d81'],
+  legs: ['#2d4766', '#1d2a3c', '#1b1b1d', '#6b6f75', '#b9a27f', '#3c4a30'],
+  shoes: ['#f4f4f4', '#151515', '#7b4a2a', '#c8102e', '#2563eb'],
+};
+export const DEFAULT_LOOK: Look = {
+  hair: 'Hair_SimpleParted', hairColor: '#4a3222', beard: false,
+  top: 'hoodie', topColor: '#1e1f23', legs: 'jeans', legsColor: '#2d4766', shoes: 'sneakers', shoesColor: '#f4f4f4',
+};
+
+// ---------- capi: zone coperte ----------
+type Part = 'torso' | 'neck' | 'head' | 'arm' | 'leg';
+interface V { y: number; x: number; part: Part; s: number } // s: lungo l'arto (braccio: spalla 0, gomito 1, polso 2; gamba: anca 0, ginocchio 1, caviglia 2)
+interface Spec {
+  slot: 'top' | 'legs' | 'shoes'; offset: number; fabric: Fabric; rough: number;
+  /** margine dentro al capo, in metri: > 0 coperto, < 0 scoperto */
+  inside(v: V, r: Ref): number;
+  band?: number; // altezza della costina sugli orli (felpa, tuta)
+  stripe?: boolean; sole?: boolean;
+  /** passate di ammorbidimento: la stoffa non ricalca i muscoli */
+  smooth: number;
+}
+interface Ref { hem: number; waist: number; neck: number; arm: number; leg: number }
+const ARM_UNIT = 0.26, LEG_UNIT = 0.43;
+// busto tra orlo e collo; sulle gambe solo la parte alta delle anche, mai tra le cosce
+const torsoBand = (v: V, r: Ref, hem: number, neckUp: number) => Math.min(v.y - hem, r.neck + neckUp - v.y, v.part === 'leg' ? -1 : 1);
+const SPECS: Record<string, Spec> = {
+  tshirt: { slot: 'top', smooth: 4, offset: 0.019, fabric: 'jersey', rough: 0.9, inside: (v, r) => {
+    if (v.part === 'head' || v.part === 'neck') return -1;
+    if (v.part === 'arm') return (0.42 - v.s) * ARM_UNIT;
+    return torsoBand(v, r, r.hem + 0.02, -0.012);
+  } },
+  tank: { slot: 'top', smooth: 4, offset: 0.019, fabric: 'jersey', rough: 0.9, inside: (v, r) => {
+    if (v.part === 'head' || v.part === 'neck') return -1;
+    const strap = 0.15 - Math.abs(v.x);
+    if (v.part === 'arm') return Math.min((-0.45 - v.s) * ARM_UNIT, strap);
+    return Math.min(torsoBand(v, r, r.hem + 0.02, -0.05), v.y > r.neck - 0.17 ? strap : 1);
+  } },
+  hoodie: { slot: 'top', smooth: 8, offset: 0.024, fabric: 'fleece', rough: 0.95, band: 0.05, inside: (v, r) => {
+    if (v.part === 'head') return -1;
+    if (v.part === 'arm') return (1.94 - v.s) * ARM_UNIT;
+    return torsoBand(v, r, r.hem - 0.005, 0.035);
+  } },
+  jacket: { slot: 'top', smooth: 9, offset: 0.032, fabric: 'nylon', rough: 0.55, band: 0.035, inside: (v, r) => {
+    if (v.part === 'head') return -1;
+    if (v.part === 'arm') return (1.9 - v.s) * ARM_UNIT;
+    return torsoBand(v, r, r.hem + 0.01, 0.05);
+  } },
+  jeans: { slot: 'legs', smooth: 7, offset: 0.015, fabric: 'denim', rough: 0.95, inside: (v, r) => {
+    if (v.part === 'arm' || v.part === 'head' || v.part === 'neck') return -1;
+    const top = r.waist - v.y;
+    return v.part === 'leg' ? Math.min(top, (1.93 - v.s) * LEG_UNIT) : top;
+  } },
+  track: { slot: 'legs', smooth: 8, offset: 0.018, fabric: 'fleece', rough: 0.9, band: 0.05, stripe: true, inside: (v, r) => {
+    if (v.part === 'arm' || v.part === 'head' || v.part === 'neck') return -1;
+    const top = r.waist + 0.01 - v.y;
+    return v.part === 'leg' ? Math.min(top, (1.95 - v.s) * LEG_UNIT) : top;
+  } },
+  shorts: { slot: 'legs', smooth: 7, offset: 0.016, fabric: 'twill', rough: 0.9, inside: (v, r) => {
+    if (v.part === 'arm' || v.part === 'head' || v.part === 'neck') return -1;
+    const top = r.waist - v.y;
+    return v.part === 'leg' ? Math.min(top, (0.78 - v.s) * LEG_UNIT) : top;
+  } },
+  sneakers: { slot: 'shoes', smooth: 3, offset: 0.022, fabric: 'mesh', rough: 0.7, sole: true, inside: (v) => v.part === 'leg' ? (v.s - 1.9) * LEG_UNIT : -1 },
+  boots: { slot: 'shoes', smooth: 3, offset: 0.024, fabric: 'leather', rough: 0.45, sole: true, inside: (v) => v.part === 'leg' ? (v.s - 1.62) * LEG_UNIT : -1 },
+};
+const SOFT = 0.012; // larghezza della sfumatura dell'orlo in metri
+
+// ---------- stoffe disegnate al volo (grigi, il colore lo dà il materiale) ----------
+type Fabric = 'jersey' | 'fleece' | 'nylon' | 'denim' | 'twill' | 'mesh' | 'leather';
+const fabricCache = new Map<Fabric, THREE.CanvasTexture>();
+function fabricTex(kind: Fabric) {
+  const hit = fabricCache.get(kind);
+  if (hit) return hit;
+  const N = 128, c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(N, N);
+  let seed = kind.length * 977;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const n = rnd();
+    let v = 0.92 + (n - 0.5) * 0.08;
+    if (kind === 'jersey') v += Math.sin(x * Math.PI * 0.5) * 0.04;
+    if (kind === 'fleece') v += (n - 0.5) * 0.1;
+    if (kind === 'denim') v = 0.78 + (((x + y) % 4) < 2 ? 0.16 : 0) + (n - 0.5) * 0.18 + (rnd() < 0.02 ? 0.15 : 0);
+    if (kind === 'twill') v = 0.86 + (((x + y) % 6) < 3 ? 0.08 : 0) + (n - 0.5) * 0.06;
+    if (kind === 'mesh') v = 0.85 + ((x % 4 < 2) !== (y % 4 < 2) ? 0.12 : 0) + (n - 0.5) * 0.04;
+    if (kind === 'leather') v = 0.85 + (n - 0.5) * 0.2 * (rnd() < 0.3 ? 1 : 0.3);
+    if (kind === 'nylon') v = 0.95 + (y % 16 === 0 ? -0.12 : 0) + (n - 0.5) * 0.03;
+    const b = Math.max(0, Math.min(255, v * 255));
+    const i = (y * N + x) * 4;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = b;
+    img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  fabricCache.set(kind, t);
+  return t;
+}
+
+function garmentMaterial(spec: Spec, color: string) {
+  const m = new THREE.MeshStandardMaterial({ color, map: fabricTex(spec.fabric), roughness: spec.rough, metalness: 0 });
+  m.map!.repeat.set(26, 26);
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 garb;\nvarying vec4 vGarb;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvGarb = garb;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec4 vGarb;')
+      // garb: x copertura, y costina sull'orlo, z striscia laterale, w suola
+      .replace('#include <map_fragment>', `
+        if (vGarb.x < 0.5) discard;
+        #include <map_fragment>
+        float rib = step(0.5, fract(vMapUv.x * 3.0));
+        diffuseColor.rgb *= mix(1.0, 0.8 + 0.12 * rib, vGarb.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92), vGarb.z);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.89, 0.86), vGarb.w);`);
+  };
+  m.customProgramCacheKey = () => 'garment';
+  return m;
+}
+
+// ---------- il guardaroba ----------
+export class Wardrobe {
+  look: Look = { ...DEFAULT_LOOK };
+  private body!: THREE.SkinnedMesh;
+  private fullIndex!: THREE.BufferAttribute;
+  private rest!: Float32Array; // posizioni di riposo (spazio del corpo)
+  private normals!: Float32Array; // normali saldate sulle cuciture delle UV
+  private weld!: Int32Array; // vertice → rappresentante della stessa posizione
+  private nbr: number[][] = []; // vicini (sui rappresentanti)
+  private verts: V[] = [];
+  private ref!: Ref;
+  private skeleton!: THREE.Skeleton;
+  private bindMatrix = new THREE.Matrix4(); // del corpo nella posa di riposo (spazio del modello)
+  private head!: THREE.Bone;
+  private headRestInv = new THREE.Matrix4();
+  private hairModels = new Map<string, THREE.Mesh>();
+  private worn = new Map<string, THREE.SkinnedMesh>();
+  private hairWorn: THREE.Object3D[] = [];
+  private hairMats = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+
+  async init(model: THREE.Object3D, hairUrl: string) {
+    try { Object.assign(this.look, JSON.parse(localStorage.getItem('gtm-look') ?? '{}')); } catch { /* look salvato rovinato */ }
+    model.updateMatrixWorld(true);
+    model.traverse((o) => { const s = o as THREE.SkinnedMesh; if (s.isSkinnedMesh && (!this.body || s.geometry.getAttribute('position').count > this.body.geometry.getAttribute('position').count)) this.body = s; });
+    const body = this.body, geo = body.geometry;
+    this.fullIndex = geo.getIndex()!.clone();
+    const bones = body.skeleton.bones;
+    const bone = (n: string) => bones.find((b) => b.name === n)!;
+    this.head = bone('Head');
+    // posa di riposo: è quella del file finché non parte un'animazione
+    const toBody = body.matrixWorld.clone().invert();
+    const bp = (n: string) => new THREE.Vector3().setFromMatrixPosition(bone(n).matrixWorld).applyMatrix4(toBody);
+    this.headRestInv.copy(model.matrixWorld).invert().multiply(this.head.matrixWorld).invert();
+    // scheletro dei gusci: inverse calcolate ora, sulla posa di riposo, nello spazio del corpo
+    this.skeleton = new THREE.Skeleton(bones);
+    this.skeleton.calculateInverses();
+    this.bindMatrix.copy(body.matrixWorld);
+
+    const pos = geo.getAttribute('position'), n = pos.count;
+    const si = geo.getAttribute('skinIndex'), sw = geo.getAttribute('skinWeight');
+    this.rest = new Float32Array(n * 3);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { body.getVertexPosition(i, v); v.toArray(this.rest, i * 3); }
+    // normali saldate: stessa posizione → stessa normale, così il guscio non si apre sulle cuciture
+    const idx = this.fullIndex.array;
+    const key = (i: number) => `${Math.round(this.rest[i * 3] * 2000)},${Math.round(this.rest[i * 3 + 1] * 2000)},${Math.round(this.rest[i * 3 + 2] * 2000)}`;
+    const acc = new Map<string, THREE.Vector3>();
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    for (let t = 0; t < idx.length; t += 3) {
+      a.fromArray(this.rest, idx[t] * 3); b.fromArray(this.rest, idx[t + 1] * 3); c.fromArray(this.rest, idx[t + 2] * 3);
+      const fn = b.sub(a).cross(c.sub(a));
+      for (let k = 0; k < 3; k++) { const kk = key(idx[t + k]); (acc.get(kk) ?? acc.set(kk, new THREE.Vector3()).get(kk)!).add(fn); }
+    }
+    this.normals = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) acc.get(key(i))!.clone().normalize().toArray(this.normals, i * 3);
+    // vertici saldati e vicini, per ammorbidire i gusci
+    const rep = new Map<string, number>();
+    this.weld = new Int32Array(n);
+    for (let i = 0; i < n; i++) { const kk = key(i); if (!rep.has(kk)) rep.set(kk, i); this.weld[i] = rep.get(kk)!; }
+    const sets = new Map<number, Set<number>>();
+    for (let t = 0; t < idx.length; t += 3) for (let k = 0; k < 3; k++) {
+      const p = this.weld[idx[t + k]];
+      const set = sets.get(p) ?? sets.set(p, new Set()).get(p)!;
+      set.add(this.weld[idx[t + (k + 1) % 3]]); set.add(this.weld[idx[t + (k + 2) % 3]]);
+    }
+    for (let i = 0; i < n; i++) this.nbr[i] = this.weld[i] === i ? [...(sets.get(i) ?? [])] : [];
+
+    // per ogni vertice: zona del corpo e posizione lungo l'arto
+    const chain = (names: string[]) => names.map(bp);
+    const arms = { l: chain(['clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'middle_01_l', 'middle_04_leaf_l']), r: chain(['clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'middle_01_r', 'middle_04_leaf_r']) };
+    const legs = { l: chain(['thigh_l', 'calf_l', 'foot_l', 'ball_l', 'ball_leaf_l']), r: chain(['thigh_r', 'calf_r', 'foot_r', 'ball_r', 'ball_leaf_r']) };
+    const along = (p: THREE.Vector3, pts: THREE.Vector3[], first: number) => {
+      let best = Infinity, s = 0;
+      const seg = new THREE.Line3(), q = new THREE.Vector3();
+      for (let k = 0; k < pts.length - 1; k++) {
+        seg.set(pts[k], pts[k + 1]);
+        const t = seg.closestPointToPointParameter(p, true);
+        const d = seg.at(t, q).distanceTo(p);
+        if (d < best) { best = d; s = first + k + t; }
+      }
+      return s;
+    };
+    for (let i = 0; i < n; i++) {
+      let top = 0, w = -1;
+      for (let k = 0; k < 4; k++) if (sw.getComponent(i, k) > w) { w = sw.getComponent(i, k); top = si.getComponent(i, k); }
+      const name = bones[top].name;
+      v.fromArray(this.rest, i * 3);
+      const side = name.endsWith('_l') ? 'l' : 'r';
+      let part: Part = 'torso', s = 0;
+      if (name === 'Head') part = 'head';
+      else if (name === 'neck_01') part = 'neck';
+      else if (/clavicle|arm|hand|index|middle|pinky|ring|thumb/.test(name)) { part = 'arm'; s = along(v, arms[side], -1); }
+      else if (/thigh|calf|foot|ball/.test(name)) { part = 'leg'; s = along(v, legs[side], 0); }
+      this.verts.push({ y: v.y, x: v.x, part, s });
+    }
+    const pelvis = bp('pelvis'), neck = bp('neck_01');
+    this.ref = { hem: pelvis.y - 0.03, waist: pelvis.y + 0.07, neck: neck.y, arm: 0, leg: 0 };
+
+    // capelli
+    const hair = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(hairUrl);
+    hair.scene.updateMatrixWorld(true);
+    hair.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      // il nome del modello sta sul nodo genitore se GLTFLoader ha separato le primitive
+      const id = /^(Hair|Eyebrows)_/.test(m.name) ? m.name : m.parent!.name;
+      m.matrix.multiplyMatrices(this.headRestInv, m.matrixWorld);
+      m.matrixAutoUpdate = false;
+      m.castShadow = true;
+      m.frustumCulled = false;
+      this.hairModels.set(id, m);
+    });
+    this.apply();
+  }
+
+  set(change: Partial<Look>) {
+    Object.assign(this.look, change);
+    localStorage.setItem('gtm-look', JSON.stringify(this.look));
+    this.apply();
+  }
+
+  private apply() {
+    // capelli e barba
+    for (const h of this.hairWorn) h.removeFromParent();
+    this.hairWorn = [];
+    const hairColor = new THREE.Color(this.look.hairColor);
+    for (const id of [this.look.hair, this.look.beard ? 'Hair_Beard' : '']) {
+      const m = this.hairModels.get(id);
+      if (!m) continue;
+      m.userData.orig ??= m.material;
+      m.material = this.hairMaterial(m.userData.orig, hairColor);
+      this.head.add(m);
+      this.hairWorn.push(m);
+    }
+    // vestiti
+    for (const g of this.worn.values()) { g.removeFromParent(); g.geometry.dispose(); (g.material as THREE.Material).dispose(); }
+    this.worn.clear();
+    const covered = new Uint8Array(this.verts.length);
+    for (const slot of ['legs', 'top', 'shoes'] as const) {
+      const spec = SPECS[this.look[slot]];
+      if (!spec) continue;
+      // la maglia passa sopra i pantaloni dove si sovrappongono
+      const under = slot === 'top' ? SPECS[this.look.legs]?.offset ?? 0 : 0;
+      const g = this.shell(spec, this.look[`${slot}Color`], covered, under);
+      this.body.parent!.add(g);
+      this.worn.set(slot, g);
+    }
+    // corpo: via i triangoli tutti nascosti sotto i vestiti
+    const full = this.fullIndex.array, keep: number[] = [];
+    for (let t = 0; t < full.length; t += 3) if (!(covered[full[t]] && covered[full[t + 1]] && covered[full[t + 2]])) keep.push(full[t], full[t + 1], full[t + 2]);
+    this.body.geometry.setIndex(keep);
+  }
+
+  private hairMaterial(src: THREE.MeshStandardMaterial, color: THREE.Color) {
+    let m = this.hairMats.get(src);
+    if (!m) {
+      m = src.clone();
+      // la texture dà le ciocche, il colore lo sceglie il giocatore
+      m.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          diffuseColor.rgb = diffuse * (0.35 + 1.3 * dot(sampledDiffuseColor.rgb, vec3(0.3, 0.59, 0.11)));`);
+      };
+      m.customProgramCacheKey = () => 'hair-tint';
+      m.side = THREE.DoubleSide;
+      this.hairMats.set(src, m);
+    }
+    m.color.copy(color);
+    return m;
+  }
+
+  private shell(spec: Spec, color: string, covered: Uint8Array, under: number) {
+    const src = this.body.geometry, n = this.verts.length;
+    const pos = new Float32Array(n * 3), garb = new Float32Array(n * 4), cover = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const v = this.verts[i];
+      const m = spec.inside(v, this.ref);
+      cover[i] = THREE.MathUtils.clamp(0.5 + m / (2 * SOFT), 0, 1);
+      if (m > 0.025) covered[i] = 1;
+      const nx = this.normals[i * 3], ny = this.normals[i * 3 + 1], nz = this.normals[i * 3 + 2];
+      const off = spec.offset + under * (1 - THREE.MathUtils.smoothstep(v.y, this.ref.waist, this.ref.waist + 0.08));
+      pos[i * 3] = this.rest[i * 3] + nx * off;
+      pos[i * 3 + 1] = this.rest[i * 3 + 1] + ny * off;
+      pos[i * 3 + 2] = this.rest[i * 3 + 2] + nz * off;
+      garb[i * 4] = cover[i];
+      garb[i * 4 + 1] = spec.band ? 1 - THREE.MathUtils.smoothstep(m, spec.band * 0.9, spec.band) : 0;
+      // striscia della tuta sul fianco esterno della gamba
+      garb[i * 4 + 2] = spec.stripe && v.part === 'leg' && v.s < 1.85 ? THREE.MathUtils.smoothstep(nx * Math.sign(v.x), 0.9, 0.95) : 0;
+      garb[i * 4 + 3] = spec.sole && v.y < 0.045 ? 1 : 0;
+    }
+    // Taubin: passate alterne che lisciano senza far rimpicciolire il guscio
+    const p0 = new Float32Array(pos), tmp = new Float32Array(pos.length);
+    for (let it = 0; it < spec.smooth * 2; it++) {
+      const f = it % 2 ? -0.53 : 0.5;
+      tmp.set(p0);
+      for (let i = 0; i < n; i++) {
+        const nb = this.nbr[i];
+        if (!nb.length) continue;
+        for (let c = 0; c < 3; c++) {
+          let m = 0;
+          for (const j of nb) m += tmp[j * 3 + c];
+          p0[i * 3 + c] = tmp[i * 3 + c] + f * (m / nb.length - tmp[i * 3 + c]);
+        }
+      }
+    }
+    for (let i = 0; i < n; i++) { const r = this.weld[i]; pos[i * 3] = p0[r * 3]; pos[i * 3 + 1] = p0[r * 3 + 1]; pos[i * 3 + 2] = p0[r * 3 + 2]; }
+    const full = this.fullIndex.array, idx: number[] = [];
+    for (let t = 0; t < full.length; t += 3) if (cover[full[t]] >= 0.5 || cover[full[t + 1]] >= 0.5 || cover[full[t + 2]] >= 0.5) idx.push(full[t], full[t + 1], full[t + 2]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+
+    geo.setAttribute('uv', src.getAttribute('uv'));
+    geo.setAttribute('skinIndex', src.getAttribute('skinIndex'));
+    geo.setAttribute('skinWeight', src.getAttribute('skinWeight'));
+    geo.setAttribute('garb', new THREE.BufferAttribute(garb, 4));
+    geo.setIndex(idx);
+    // normali saldate (niente linee di luce sulle cuciture)
+    const nrm = new Float32Array(n * 3), va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+    for (let t = 0; t < full.length; t += 3) {
+      va.fromArray(pos, full[t] * 3); vb.fromArray(pos, full[t + 1] * 3); vc.fromArray(pos, full[t + 2] * 3);
+      const fn = vb.sub(va).cross(vc.sub(va));
+      for (let k = 0; k < 3; k++) { const r = this.weld[full[t + k]] * 3; nrm[r] += fn.x; nrm[r + 1] += fn.y; nrm[r + 2] += fn.z; }
+    }
+    for (let i = 0; i < n; i++) { const r = this.weld[i] * 3; va.set(nrm[r], nrm[r + 1], nrm[r + 2]).normalize().toArray(nrm, i * 3); }
+    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    const mesh = new THREE.SkinnedMesh(geo, garmentMaterial(spec, color));
+    mesh.bind(this.skeleton, this.bindMatrix);
+    mesh.position.copy(this.body.position); mesh.quaternion.copy(this.body.quaternion); mesh.scale.copy(this.body.scale);
+    mesh.castShadow = true;
+    mesh.frustumCulled = false;
+    mesh.name = 'capo';
+    return mesh;
+  }
+}

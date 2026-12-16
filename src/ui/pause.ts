@@ -1,14 +1,17 @@
-// Pulsante di pausa e menu: Riprendi, Mappa, Impostazioni, Comandi.
+// Pulsante di pausa e menu: Riprendi, Mappa, Impostazioni, Comandi e (provvisorio) Guardaroba per provare capelli e vestiti.
 import { settingsRows } from './hud';
+import { HAIRS, TOPS, LEGS, SHOES, COLORS, type Look, type Wardrobe } from '../player/outfit';
 
 export class PauseMenu {
   readonly button = document.createElement('button');
   readonly el = document.createElement('div');
   open = false;
+  /** guardaroba aperto: il gioco mostra Santiago da vicino */
+  dressing = false;
   onChange: (open: boolean) => void = () => {};
   onMap: () => void = () => {};
 
-  constructor(hud: HTMLElement, touch: boolean) {
+  constructor(hud: HTMLElement, touch: boolean, private wardrobe: Wardrobe) {
     this.button.className = 'pause-btn';
     this.button.setAttribute('aria-label', 'Pausa');
     this.button.innerHTML = '<i></i><i></i>';
@@ -27,10 +30,12 @@ export class PauseMenu {
           <button data-go="map" class="p-item"><em>◈</em>Mappa</button>
           <button data-go="settings" class="p-item"><em>⚙</em>Impostazioni</button>
           <button data-go="controls" class="p-item"><em>⌨</em>Comandi</button>
+          <button data-go="wardrobe" class="p-item test"><em>✂</em>Guardaroba <small>prova</small></button>
         </nav>
         <div class="p-foot">© OpenStreetMap contributors</div>
       </div>
       <div class="p-panel" data-pane="settings" hidden><h2>Impostazioni <span>grafica</span></h2><div class="p-rows"></div></div>
+      <div class="p-panel wardrobe" data-pane="wardrobe" hidden><h2><button class="w-back" aria-label="Indietro">‹</button>Guardaroba <span>prova</span></h2><div class="w-rows"></div></div>
       <div class="p-panel" data-pane="controls" hidden><h2>Comandi</h2>${touch ? `
         <dl>
           <dt>Pollice sinistro</dt><dd>joystick: cammina (spingi di più per correre piano)</dd>
@@ -58,13 +63,63 @@ export class PauseMenu {
       else if (go === 'map') { this.toggle(false); this.onMap(); }
       else this.pane(go);
     }));
-    this.el.querySelector('.p-bg')!.addEventListener('click', () => this.toggle(false));
+    this.el.querySelector('.p-bg')!.addEventListener('click', () => { if (!this.dressing) this.toggle(false); });
+    this.el.querySelector('.w-back')!.addEventListener('click', () => this.pane(null));
+    this.wardrobeRows(this.el.querySelector('.w-rows')!);
     addEventListener('keydown', (e) => {
       if (e.code === 'Escape' || e.code === 'KeyP') this.toggle(!this.open);
     });
   }
 
+  private wardrobeRows(panel: HTMLElement) {
+    const w = this.wardrobe;
+    const row = (label: string, render: (g: HTMLElement) => void) => {
+      const r = document.createElement('div'); r.className = 'mrow';
+      r.innerHTML = `<div class="mlabel"><b>${label}</b></div>`;
+      const g = document.createElement('div');
+      r.appendChild(g); panel.appendChild(r);
+      render(g);
+    };
+    const choice = (label: string, items: { id: string; name: string }[], key: 'hair' | 'top' | 'legs' | 'shoes') => row(label, (g) => {
+      g.className = 'seg wrap';
+      const paint = () => g.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', items[i].id === w.look[key]));
+      for (const it of items) {
+        const b = document.createElement('button'); b.textContent = it.name;
+        b.addEventListener('click', () => { w.set({ [key]: it.id } as Partial<Look>); paint(); });
+        g.appendChild(b);
+      }
+      paint();
+    });
+    const colors = (label: string, list: string[], key: 'hairColor' | 'topColor' | 'legsColor' | 'shoesColor') => row(label, (g) => {
+      g.className = 'swatches';
+      const paint = () => g.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', list[i] === w.look[key]));
+      for (const c of list) {
+        const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', c);
+        b.addEventListener('click', () => { w.set({ [key]: c } as Partial<Look>); paint(); });
+        g.appendChild(b);
+      }
+      paint();
+    });
+    choice('Capelli', HAIRS, 'hair');
+    colors('Colore capelli', COLORS.hair, 'hairColor');
+    row('Barba', (g) => {
+      g.className = 'seg';
+      const opts: [boolean, string][] = [[false, 'No'], [true, 'Sì']];
+      const paint = () => g.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', opts[i][0] === w.look.beard));
+      for (const [v, t] of opts) { const b = document.createElement('button'); b.textContent = t; b.addEventListener('click', () => { w.set({ beard: v }); paint(); }); g.appendChild(b); }
+      paint();
+    });
+    choice('Sopra', TOPS, 'top');
+    colors('Colore', COLORS.top, 'topColor');
+    choice('Pantaloni', LEGS, 'legs');
+    colors('Colore', COLORS.legs, 'legsColor');
+    choice('Scarpe', SHOES, 'shoes');
+    colors('Colore', COLORS.shoes, 'shoesColor');
+  }
+
   private pane(name: string | null) {
+    this.dressing = name === 'wardrobe';
+    this.el.classList.toggle('dressing', this.dressing);
     this.el.querySelectorAll<HTMLElement>('.p-panel').forEach((p) => (p.hidden = p.dataset.pane !== name));
     this.el.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => b.classList.toggle('sel', b.dataset.go === name));
   }

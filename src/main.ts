@@ -54,7 +54,7 @@ const fps = new FpsCounter(hud);
 const mapData = new MapData();
 const minimap = new Minimap(hud, mapData);
 const fullMap = new FullMap(mapData);
-const pause = new PauseMenu(hud, input.touch);
+const pause = new PauseMenu(hud, input.touch, santiago.wardrobe);
 function openMap() {
   if (fullMap.open || inside) return;
   const p = driving ? car.pos : santiago.pos;
@@ -156,8 +156,25 @@ const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
 // dove il browser lo permette (Android a schermo intero) blocca l'orientamento; Safari su iPhone lo ignora
 addEventListener('pointerdown', () => { (screen.orientation as any)?.lock?.('landscape')?.catch?.(() => {}); }, { once: true });
 
+// guardaroba di prova: Santiago fermo, inquadrato da davanti a destra dello schermo
+const dressCam = new THREE.Vector3(), dressLook = new THREE.Vector3(), dressSide = new THREE.Vector3();
+function dressingView() {
+  const dt = Math.min(timer.getDelta(), 0.1);
+  santiago.play('Idle_Loop');
+  santiago.animate(dt);
+  const h = santiago.heading, p = santiago.pos;
+  const fwd = new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
+  dressSide.set(fwd.z, 0, -fwd.x);
+  dressLook.copy(p).addScaledVector(dressSide, -0.6).setY(p.y + 1.15);
+  dressCam.copy(p).addScaledVector(fwd, 2.3).addScaledVector(dressSide, -0.6).setY(p.y + 1.4);
+  camera.position.copy(dressCam);
+  camera.lookAt(dressLook);
+  renderer.render(inside ? interior.scene : scene, camera);
+}
+
 renderer.setAnimationLoop(() => {
   timer.update();
+  if (pause.open && pause.dressing && !driving) { dressingView(); return; }
   if (portrait.matches || pause.open || fullMap.open) { input.consumeAction(); input.mapPressed = false; return; }
   const dt = Math.min(timer.getDelta(), 0.1);
   input.update();
