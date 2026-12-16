@@ -1,4 +1,4 @@
-# Brenta Nera — trama (bozza 4, da approvare)
+# Brenta Nera — trama (approvata il 16/12/2026)
 
 Titolo provvisorio. Durata circa 2 ore: 10 missioni da 10–12 minuti, 2 finali.
 Personaggi, gang e fatti sono inventati. I luoghi di Mira sono reali e fanno solo da scenario.
