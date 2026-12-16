@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { settings, onSettingsChange } from './settings';
-import { FpsCounter, graphicsMenu } from './ui/hud';
+import { FpsCounter } from './ui/hud';
+import { MapData, Minimap, FullMap } from './ui/map';
+import { PauseMenu } from './ui/pause';
 import { createMaterials } from './world/materials';
 import { ChunkManager } from './world/chunks';
 import { Environment } from './world/sky';
@@ -48,7 +50,21 @@ addEventListener('resize', resize);
 resize();
 
 const fps = new FpsCounter(hud);
-graphicsMenu(hud);
+// interfaccia: minimappa con vita e stamina, mappa intera, pausa
+const mapData = new MapData();
+const minimap = new Minimap(hud, mapData);
+const fullMap = new FullMap(mapData);
+const pause = new PauseMenu(hud, input.touch);
+function openMap() {
+  if (fullMap.open || inside) return;
+  const p = driving ? car.pos : santiago.pos;
+  fullMap.show_(p.x, p.z, driving ? car.heading : santiago.heading, driving ? null : { x: car.pos.x, z: car.pos.z });
+  document.body.classList.add('map-open');
+}
+fullMap.onClose = () => document.body.classList.remove('map-open');
+minimap.onOpen = openMap;
+pause.onMap = openMap;
+pause.onChange = (open) => document.body.classList.toggle('paused', open);
 onSettingsChange(() => {
   resize();
   props.setShadows(settings.shadows);
@@ -66,7 +82,7 @@ Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santia
 
 const car = new Car();
 scene.add(car.root);
-await Promise.all([world.init(), santiago.load(), car.load(), props.loadCar(import.meta.env.BASE_URL + 'assets/models/sedan.glb', 1.75)]);
+await Promise.all([mapData.load(), world.init(), santiago.load(), car.load(), props.loadCar(import.meta.env.BASE_URL + 'assets/models/sedan.glb', 1.75)]);
 santiago.place(0, 0, Math.PI);
 follow.yaw = santiago.heading + Math.PI;
 
@@ -132,6 +148,7 @@ function toggleCar() {
   follow.setMode(driving);
 }
 
+const camDir = new THREE.Vector3();
 const timer = new THREE.Timer();
 timer.connect(document);
 // su telefono si gioca in orizzontale: in verticale il gioco resta in pausa sotto l'avviso "Ruota il telefono"
@@ -141,9 +158,11 @@ addEventListener('pointerdown', () => { (screen.orientation as any)?.lock?.('lan
 
 renderer.setAnimationLoop(() => {
   timer.update();
-  if (portrait.matches) return;
+  if (portrait.matches || pause.open || fullMap.open) { input.consumeAction(); input.mapPressed = false; return; }
   const dt = Math.min(timer.getDelta(), 0.1);
   input.update();
+  if (input.mapPressed) { input.mapPressed = false; openMap(); }
+  if (driving) input.driveTouch(dt);
   const action = input.consumeAction() && !busy;
 
   if (inside) {
@@ -191,6 +210,11 @@ renderer.setAnimationLoop(() => {
     waterNormals.offset.x += dt * 0.02; waterNormals.offset.y += dt * 0.013;
     renderer.render(scene, camera);
   }
+  // minimappa: la direzione della telecamera è in alto
+  camera.getWorldDirection(camDir);
+  const mp = inside && interior.shop ? interior.shop : driving ? car.pos : santiago.pos;
+  minimap.update(dt, mp.x, mp.z, Math.atan2(camDir.x, camDir.z), driving ? car.heading : santiago.heading, driving ? Math.abs(car.speed) : 0, driving || !carPlaced ? null : car.pos);
+  minimap.setStatus(santiago.health / 100, santiago.stamina / 100, santiago.tired);
   fps.tick();
   debug.frames++; debug.fps = fps.value; debug.chunks = world.chunkCount; debug.inside = inside; debug.driving = insideCar;
   debug.calls = renderer.info.render.calls; debug.tris = renderer.info.render.triangles;

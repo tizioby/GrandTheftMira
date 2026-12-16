@@ -19,6 +19,12 @@ export class Santiago {
   heading = 0;
   speed = 0;
   swimming = false;
+  /** vita e stamina, 0..100 */
+  health = 100;
+  stamina = 100;
+  /** stamina finita: niente scatto finché non risale al 30% */
+  tired = false;
+  private restTime = 0;
   private mixer!: THREE.AnimationMixer;
   private actions = new Map<string, THREE.AnimationAction>();
   private current?: THREE.AnimationAction;
@@ -70,10 +76,17 @@ export class Santiago {
     const wl = Math.hypot(wx, wz);
     if (wl > 1e-3) { wx /= wl; wz /= wl; }
 
+    // scatto e nuoto veloce consumano stamina; si ricarica dopo un attimo di riposo
+    const sprinting = input.run && mag > 0.08 && !this.tired;
+    if (sprinting) { this.stamina = Math.max(0, this.stamina - dt * (this.swimming ? 14 : 11)); this.restTime = 0; }
+    else { this.restTime += dt; if (this.restTime > 0.8) this.stamina = Math.min(100, this.stamina + dt * (mag > 0.08 ? 9 : 16)); }
+    if (this.stamina <= 0) this.tired = true;
+    if (this.tired && this.stamina >= 30) this.tired = false;
+
     let target = 0;
     if (mag > 0.08) {
-      if (this.swimming) target = input.run ? SWIM_FAST : SWIM;
-      else if (input.run) target = SPRINT;
+      if (this.swimming) target = sprinting ? SWIM_FAST : SWIM;
+      else if (sprinting) target = SPRINT;
       else target = input.touch ? (mag > 0.75 ? JOG : WALK) : WALK;
     }
     this.speed += (target - this.speed) * Math.min(1, dt * 8);
@@ -113,8 +126,11 @@ export class Santiago {
     this.sync();
   }
 
-  /** solo animazione (es. seduto in auto) */
-  animate(dt: number) { this.mixer.update(dt); }
+  /** solo animazione (es. seduto in auto); intanto la stamina si ricarica */
+  animate(dt: number) { this.mixer.update(dt); this.stamina = Math.min(100, this.stamina + dt * 16); if (this.stamina >= 30) this.tired = false; }
+
+  /** danni (per ora nessuna fonte: arriveranno con armi e nemici) */
+  damage(n: number) { this.health = Math.max(0, this.health - n); }
 
   sync() {
     this.root.position.copy(this.pos);

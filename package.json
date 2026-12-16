@@ -7,7 +7,7 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
-    "map": "node tools/build-map.ts",
+    "map": "node tools/build-map.ts && node tools/build-minimap.ts",
     "test": "playwright test"
   },
   "dependencies": {

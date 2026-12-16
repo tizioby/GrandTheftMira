@@ -108,3 +108,45 @@ test('su telefono in verticale chiede di ruotare e mette in pausa', async ({ pag
   await page.setViewportSize({ width: 659, height: 393 });
   await expect(page.locator('#rotate')).toBeHidden();
 });
+
+test('in auto su telefono: volante e pedale del gas', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'solo telefono');
+  await page.goto('./');
+  await page.waitForFunction(() => (window as any).__gtm?.three?.car?.pos.lengthSq() > 0);
+  await page.evaluate(() => {
+    const t = (window as any).__gtm.three, c = t.car;
+    t.santiago.place(c.pos.x + Math.cos(c.heading) * 2, c.pos.z - Math.sin(c.heading) * 2, c.heading);
+  });
+  await page.waitForTimeout(300);
+  await page.locator('.b-act').dispatchEvent('pointerdown', { pointerId: 3, pointerType: 'touch' });
+  await page.waitForFunction(() => (window as any).__gtm.driving);
+  await expect(page.locator('.wheel')).toBeVisible();
+  await expect(page.locator('.joy-base')).toBeHidden();
+  const start = await page.evaluate(() => (window as any).__gtm.three.car.pos.clone());
+  await page.locator('.p-gas').dispatchEvent('pointerdown', { pointerId: 4, pointerType: 'touch' });
+  await page.waitForFunction((s) => { const p = (window as any).__gtm.three.car.pos; return Math.hypot(p.x - s.x, p.z - s.z) > 3; }, start, { timeout: 20000 });
+  await page.locator('.p-gas').dispatchEvent('pointerup', { pointerId: 4, pointerType: 'touch' });
+});
+
+test('minimappa, mappa intera e pausa', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./');
+  await page.waitForFunction(() => (window as any).__gtm?.frames > 5);
+  await expect(page.locator('.minimap')).toBeVisible();
+  await page.locator('.minimap').click();
+  await expect(page.locator('.fullmap')).toBeVisible();
+  // la mappa ferma il gioco
+  const f0 = await page.evaluate(() => (window as any).__gtm.frames);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as any).__gtm.frames)).toBe(f0);
+  await page.locator('.fm-close').click();
+  await expect(page.locator('.fullmap')).toBeHidden();
+  await page.locator('.pause-btn').click();
+  await expect(page.locator('.pause')).toBeVisible();
+  await page.getByRole('button', { name: 'Impostazioni' }).click();
+  await expect(page.locator('.p-panel[data-pane="settings"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Riprendi' }).click();
+  await expect(page.locator('.pause')).toBeHidden();
+  expect(errors, errors.join('\n')).toEqual([]);
+});

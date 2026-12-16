@@ -30,7 +30,7 @@ export default defineConfig({
       },
       workbox: {
         // tutto in cache per giocare offline: codice, mappa a blocchi, modelli, texture
-        globPatterns: ['**/*.{js,css,html,png,jpg,json,glb,ktx2,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,png,jpg,webp,json,glb,ktx2,webmanifest}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
       },
     }),

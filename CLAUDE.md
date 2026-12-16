@@ -10,7 +10,7 @@ Rispondi sempre in italiano.
 
 ## Comandi
 - `npm run dev` → server di sviluppo (http://localhost:5173, anche in rete locale per l'iPhone)
-- `npm run map` → rigenera la mappa di tutta Mira da `data/mira.osm.gz` in `public/map/` (`-- --size 300` per un quadrato di prova)
+- `npm run map` → rigenera la mappa di tutta Mira da `data/mira.osm.gz` in `public/map/` e le immagini di minimappa e mappa intera (`tools/build-minimap.ts`, tasselli webp in `public/map/tiles/`)
 - `node tools/textures.ts <cartella>` → ridimensiona le texture ambientCG scaricate (colore 1024, normal/roughness 512)
 - `node tools/build-character.ts <file.gltf>` → Santiago provvisorio (animazioni usate + Meshopt)
 - `npx gltf-transform meshopt in.glb public/assets/models/out.glb` → comprime un modello
@@ -26,13 +26,14 @@ Rispondi sempre in italiano.
 - `tools/` script offline (OSM → blocchi, texture, modelli, icone)
 - `.github/workflows/deploy.yml` pubblicazione automatica su GitHub Pages a ogni push su main
 - `public/map/` mappa generata: `index.json` + regioni `r_I_J.json` da 1 km² con i blocchi da 100 m (edifici, strade, acqua, aree di suolo, binari)
+- `public/missions/index.json` elenco delle missioni con il punto di partenza (segnato su minimappa e mappa)
 - `public/assets/` modelli GLB e texture (solo CC0, elencati in CREDITS.md)
 - `src/` codice del gioco
   - `world/` caricamento blocchi, edifici, strade, acqua, cielo; suolo misto (prato, lastricato, cemento, terra) da una mappa per blocco, che decide anche dove si nuota
   - `player/` Santiago, controlli, nuoto
   - `vehicle/` auto e fisica arcade
-  - `ui/` contatore FPS e menu Grafica
-  - `input.ts` tastiera/mouse e joystick touch; `camera.ts` telecamera in terza persona
+  - `ui/` minimappa con vita e stamina, mappa intera (`map.ts`), menu di pausa con impostazioni (`pause.ts`), FPS
+  - `input.ts` tastiera/mouse; touch: joystick e Scatto a piedi, volante e pedali in auto; `camera.ts` telecamera in terza persona
   - `world/interior.ts` interni dei negozi (scena separata)
   - `world/props.ts` decorazioni (alberi, lampioni, panchine, auto parcheggiate, barche) piazzate con regole fisse per blocco e disegnate in instancing
 - Debug: `window.__gtm` (fps, draw call, triangoli; `__gtm.three` per i test)

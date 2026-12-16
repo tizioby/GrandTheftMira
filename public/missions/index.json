@@ -1,0 +1,5 @@
+{
+  "missioni": [
+    { "id": "m01", "numero": 1, "titolo": "Ritorno", "inizio": { "x": 1234, "z": 654, "luogo": "Stazione di Mira Buse" } }
+  ]
+}

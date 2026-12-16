@@ -1,0 +1,326 @@
+// Minimappa (in alto a sinistra, ruota con la telecamera) e mappa intera (si apre toccando la minimappa).
+// Le immagini vengono da public/map/tiles (generate da tools/build-minimap.ts): tasselli da 1024 m a 1 px/m
+// e una panoramica di tutta Mira per quando la mappa è rimpicciolita.
+
+const BASE = import.meta.env.BASE_URL;
+
+export interface Marker { kind: 'shop' | 'mission' | 'car' | 'player'; x: number; z: number; label?: string; sub?: string; icon?: string }
+
+const SHOP_ICON: Record<string, [string, string]> = {
+  bar: ['☕', 'Bar'], ristorante: ['🍝', 'Ristorante'], alimentari: ['🛒', 'Alimentari'],
+  farmacia: ['✚', 'Farmacia'], tabacchi: ['🚬', 'Tabacchi'], negozio: ['🛍', 'Negozio'],
+};
+const KIND_COLOR: Record<Marker['kind'], string> = { shop: '#38c6ff', mission: '#ffc23d', car: '#ff5fa2', player: '#ffffff' };
+
+/** immagini e punti d'interesse della mappa, condivisi da minimappa e mappa intera */
+export class MapData {
+  tile = 1024; nx = 0; nz = 0; ox = 0; oz = 0;
+  overview: HTMLImageElement | null = null;
+  /** larghezza e altezza della panoramica in metri */
+  om: [number, number] = [1, 1];
+  markers: Marker[] = [];
+  private tiles = new Map<string, HTMLImageElement | null>();
+
+  async load() {
+    const [ti, pois, mis] = await Promise.all([
+      fetch(`${BASE}map/tiles/index.json`).then((r) => r.json()),
+      fetch(`${BASE}map/pois.json`).then((r) => r.json()).catch(() => ({ shops: [] })),
+      fetch(`${BASE}missions/index.json`).then((r) => r.json()).catch(() => ({ missioni: [] })),
+    ]);
+    this.tile = ti.tile; this.nx = ti.nx; this.nz = ti.nz; [this.ox, this.oz] = ti.origin;
+    this.om = ti.overview.m;
+    const img = new Image(); img.src = `${BASE}map/tiles/overview.webp`; img.decoding = 'async';
+    img.onload = () => (this.overview = img);
+    for (const s of pois.shops) {
+      const [icon, kind] = SHOP_ICON[s.t] ?? SHOP_ICON.negozio;
+      this.markers.push({ kind: 'shop', x: s.x, z: s.z, label: s.n || kind, sub: kind, icon });
+    }
+    for (const m of mis.missioni) this.markers.push({ kind: 'mission', x: m.inizio.x, z: m.inizio.z, label: `${m.numero}. ${m.titolo}`, sub: m.inizio.luogo, icon: String(m.numero) });
+  }
+
+  /** tassello (tx, tz), caricato alla prima richiesta; null finché non è pronto */
+  getTile(tx: number, tz: number) {
+    if (tx < 0 || tz < 0 || tx >= this.nx || tz >= this.nz) return null;
+    const k = `${tx}_${tz}`;
+    if (!this.tiles.has(k)) {
+      this.tiles.set(k, null);
+      const img = new Image(); img.decoding = 'async';
+      img.onload = () => this.tiles.set(k, img);
+      img.src = `${BASE}map/tiles/t_${k}.webp`;
+    }
+    return this.tiles.get(k) ?? null;
+  }
+
+  /** disegna la zona attorno a (cx, cz): s = pixel per metro, già traslato al centro della vista */
+  drawWorld(g: CanvasRenderingContext2D, cx: number, cz: number, s: number, radiusPx: number) {
+    const R = radiusPx / s;
+    // sotto: panoramica (sfocata ma sempre pronta), sopra i tasselli nitidi quando serve
+    if (this.overview) g.drawImage(this.overview, (this.ox - cx) * s, (this.oz - cz) * s, this.om[0] * s, this.om[1] * s);
+    if (s < 0.3) return;
+    const t0x = Math.floor((cx - R - this.ox) / this.tile), t1x = Math.floor((cx + R - this.ox) / this.tile);
+    const t0z = Math.floor((cz - R - this.oz) / this.tile), t1z = Math.floor((cz + R - this.oz) / this.tile);
+    for (let tx = t0x; tx <= t1x; tx++) for (let tz = t0z; tz <= t1z; tz++) {
+      const img = this.getTile(tx, tz);
+      if (img) g.drawImage(img, (this.ox + tx * this.tile - cx) * s, (this.oz + tz * this.tile - cz) * s, this.tile * s + 0.5, this.tile * s + 0.5);
+    }
+  }
+}
+
+function glyph(g: CanvasRenderingContext2D, m: Marker, x: number, y: number, r: number) {
+  const col = KIND_COLOR[m.kind];
+  g.save();
+  g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 6;
+  g.fillStyle = '#0d1219';
+  g.beginPath(); g.arc(x, y, r + 2, 0, Math.PI * 2); g.fill();
+  g.shadowBlur = 0;
+  g.fillStyle = col;
+  if (m.kind === 'mission') {
+    // rombo dorato col numero della missione
+    g.beginPath(); g.moveTo(x, y - r - 1); g.lineTo(x + r + 1, y); g.lineTo(x, y + r + 1); g.lineTo(x - r - 1, y); g.closePath(); g.fill();
+    g.fillStyle = '#1a1206';
+  } else {
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = m.kind === 'shop' ? '#06202b' : '#fff';
+  }
+  g.font = `700 ${Math.round(r * 1.15)}px system-ui, sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(m.icon ?? '•', x, y + r * 0.06);
+  g.restore();
+}
+
+function playerArrow(g: CanvasRenderingContext2D, x: number, y: number, ang: number, size: number) {
+  g.save(); g.translate(x, y); g.rotate(ang);
+  g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 6;
+  g.fillStyle = '#fff';
+  g.beginPath(); g.moveTo(0, -size); g.lineTo(size * 0.72, size * 0.75); g.lineTo(0, size * 0.38); g.lineTo(-size * 0.72, size * 0.75); g.closePath(); g.fill();
+  g.shadowBlur = 0; g.strokeStyle = '#ff3d81'; g.lineWidth = 2; g.stroke();
+  g.restore();
+}
+
+/** minimappa rotonda con anelli di vita e stamina attorno */
+export class Minimap {
+  readonly el = document.createElement('div');
+  private cv = document.createElement('canvas');
+  private g = this.cv.getContext('2d')!;
+  private hp: SVGCircleElement; private st: SVGCircleElement;
+  private zoom = 1.1;
+  onOpen: () => void = () => {};
+
+  constructor(hud: HTMLElement, private data: MapData) {
+    this.el.className = 'minimap';
+    const ring = `<svg class="mm-ring" viewBox="0 0 100 100">
+      <circle class="mm-track" cx="50" cy="50" r="47"/>
+      <circle class="mm-hp" cx="50" cy="50" r="47"/>
+      <circle class="mm-st" cx="50" cy="50" r="47"/>
+    </svg>`;
+    this.el.innerHTML = ring + '<div class="mm-ico mm-ico-hp">♥</div><div class="mm-ico mm-ico-st">⚡</div>';
+    this.el.prepend(this.cv);
+    this.hp = this.el.querySelector('.mm-hp')!; this.st = this.el.querySelector('.mm-st')!;
+    hud.appendChild(this.el);
+    this.el.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
+    this.el.addEventListener('click', () => this.onOpen());
+  }
+
+  /** valori 0..1; la vita occupa l'arco sinistro, la stamina il destro */
+  setStatus(health: number, stamina: number, tired: boolean) {
+    // circonferenza 2πr = 295.3; ogni arco al massimo 40% del giro
+    const C = 295.31, A = C * 0.4;
+    this.hp.style.strokeDasharray = `${A * Math.max(0, health)} ${C}`;
+    this.st.style.strokeDasharray = `${A * Math.max(0, stamina)} ${C}`;
+    this.hp.classList.toggle('low', health < 0.3);
+    this.st.classList.toggle('tired', tired);
+  }
+
+  update(dt: number, px: number, pz: number, viewYaw: number, heading: number, speed: number, car: { x: number; z: number } | null) {
+    const size = this.el.clientWidth, dpr = Math.min(2, devicePixelRatio);
+    const W = Math.round(size * dpr);
+    if (this.cv.width !== W) { this.cv.width = this.cv.height = W; }
+    // in auto si allarga la vista con la velocità
+    const want = 1.15 - Math.min(0.6, speed / 40);
+    this.zoom += (want - this.zoom) * Math.min(1, dt * 2);
+    const g = this.g, r = W / 2, s = this.zoom * dpr * 0.75;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, W, W);
+    g.save();
+    g.beginPath(); g.arc(r, r, r, 0, Math.PI * 2); g.clip();
+    g.fillStyle = '#18202a'; g.fillRect(0, 0, W, W);
+    g.translate(r, r);
+    // la direzione in cui guarda la telecamera è in alto
+    const rot = -Math.PI / 2 - Math.atan2(Math.cos(viewYaw), Math.sin(viewYaw));
+    g.rotate(rot);
+    g.imageSmoothingQuality = 'high';
+    this.data.drawWorld(g, px, pz, s, r * 1.5);
+    g.rotate(-rot);
+    // segnalini: dentro il cerchio, le missioni restano sul bordo anche se lontane
+    const cos = Math.cos(rot), sin = Math.sin(rot);
+    const all = car ? [...this.data.markers, { kind: 'car', x: car.x, z: car.z, icon: '🚗' } as Marker] : this.data.markers;
+    for (const m of all) {
+      const dx = (m.x - px) * s, dz = (m.z - pz) * s;
+      let x = dx * cos - dz * sin, y = dx * sin + dz * cos;
+      const d = Math.hypot(x, y), lim = r - 12 * dpr;
+      if (d > lim) { if (m.kind !== 'mission') continue; x *= lim / d; y *= lim / d; }
+      glyph(g, m, x, y, (m.kind === 'shop' ? 7 : 9) * dpr);
+    }
+    // giocatore
+    playerArrow(g, 0, 0, rot + Math.atan2(Math.cos(heading), Math.sin(heading)) + Math.PI / 2, 9 * dpr);
+    g.restore();
+    // nord sul bordo
+    const na = rot - Math.PI / 2;
+    const nx = r + Math.cos(na) * (r - 11 * dpr), ny = r + Math.sin(na) * (r - 11 * dpr);
+    g.fillStyle = 'rgba(10,14,20,.85)'; g.beginPath(); g.arc(nx, ny, 9 * dpr, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffc23d'; g.font = `800 ${11 * dpr}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('N', nx, ny + dpr * 0.5);
+  }
+}
+
+/** mappa intera: trascina per spostare, pizzica o rotella per lo zoom, tocca un segnalino per il nome */
+export class FullMap {
+  readonly el = document.createElement('div');
+  private cv = document.createElement('canvas');
+  private g = this.cv.getContext('2d')!;
+  private cx = 0; private cz = 0; private s = 0.25;
+  private player = { x: 0, z: 0, heading: 0 };
+  private car: { x: number; z: number } | null = null;
+  private show = { shop: true, mission: true, car: true };
+  private selected: Marker | null = null;
+  private tip = document.createElement('div');
+  private raf = 0;
+  open = false;
+  onClose: () => void = () => {};
+
+  constructor(private data: MapData) {
+    this.el.className = 'fullmap';
+    this.el.hidden = true;
+    this.el.innerHTML = `
+      <div class="fm-top">
+        <div class="fm-title"><span>MAPPA</span><small>Mira · Riviera del Brenta</small></div>
+        <div class="fm-chips">
+          <button data-k="mission" class="chip on"><i style="background:${KIND_COLOR.mission}"></i>Missioni</button>
+          <button data-k="shop" class="chip on"><i style="background:${KIND_COLOR.shop}"></i>Negozi</button>
+          <button data-k="car" class="chip on"><i style="background:${KIND_COLOR.car}"></i>Auto</button>
+        </div>
+        <button class="fm-close" aria-label="Chiudi">✕</button>
+      </div>
+      <div class="fm-zoom"><button data-z="1.5">+</button><button data-z="0.67">−</button><button data-c="1" aria-label="Centra">◎</button></div>`;
+    this.el.prepend(this.cv);
+    this.tip.className = 'fm-tip'; this.tip.hidden = true;
+    this.el.appendChild(this.tip);
+    document.body.appendChild(this.el);
+    this.el.querySelector('.fm-close')!.addEventListener('click', () => this.close());
+    this.el.querySelectorAll<HTMLButtonElement>('.chip').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.k as keyof FullMap['show'];
+      this.show[k] = !this.show[k]; b.classList.toggle('on', this.show[k]); this.selected = null; this.tip.hidden = true;
+    }));
+    this.el.querySelectorAll<HTMLButtonElement>('[data-z]').forEach((b) => b.addEventListener('click', () => this.zoomAt(Number(b.dataset.z), innerWidth / 2, innerHeight / 2)));
+    this.el.querySelector('[data-c]')!.addEventListener('click', () => { this.cx = this.player.x; this.cz = this.player.z; });
+    this.bindGestures();
+    addEventListener('keydown', (e) => { if (this.open && (e.code === 'Escape' || e.code === 'KeyM')) { e.stopImmediatePropagation(); this.close(); } }, true);
+  }
+
+  show_(px: number, pz: number, heading: number, car: { x: number; z: number } | null) {
+    this.player = { x: px, z: pz, heading }; this.car = car;
+    this.cx = px; this.cz = pz; this.s = 0.45;
+    this.open = true; this.el.hidden = false; this.selected = null; this.tip.hidden = true;
+    const loop = () => { if (!this.open) return; this.draw(); this.raf = requestAnimationFrame(loop); };
+    loop();
+  }
+  close() {
+    if (!this.open) return;
+    this.open = false; this.el.hidden = true; cancelAnimationFrame(this.raf);
+    this.onClose();
+  }
+
+  private zoomAt(f: number, sx: number, sy: number) {
+    const ns = Math.min(3, Math.max(0.08, this.s * f));
+    // il punto sotto il dito resta fermo
+    const wx = this.cx + (sx - innerWidth / 2) / this.s, wz = this.cz + (sy - innerHeight / 2) / this.s;
+    this.s = ns;
+    this.cx = wx - (sx - innerWidth / 2) / this.s; this.cz = wz - (sy - innerHeight / 2) / this.s;
+  }
+
+  private visible() {
+    const list = this.data.markers.filter((m) => this.show[m.kind as 'shop' | 'mission']);
+    if (this.car && this.show.car) list.push({ kind: 'car', x: this.car.x, z: this.car.z, label: 'La tua auto', icon: '🚗' });
+    return list;
+  }
+
+  private bindGestures() {
+    const pts = new Map<number, { x: number; y: number }>();
+    let moved = 0, pinch = 0;
+    this.cv.addEventListener('pointerdown', (e) => { this.cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; });
+    this.cv.addEventListener('pointermove', (e) => {
+      const p = pts.get(e.pointerId);
+      if (!p) return;
+      if (pts.size === 1) {
+        this.cx -= (e.clientX - p.x) / this.s; this.cz -= (e.clientY - p.y) / this.s;
+        moved += Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y);
+      }
+      p.x = e.clientX; p.y = e.clientY;
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinch) this.zoomAt(d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2);
+        pinch = d; moved = 99;
+      }
+    });
+    const up = (e: PointerEvent) => {
+      if (pts.size === 1 && moved < 8) this.pick(e.clientX, e.clientY);
+      pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
+    };
+    this.cv.addEventListener('pointerup', up); this.cv.addEventListener('pointercancel', up);
+    this.cv.addEventListener('wheel', (e) => { e.preventDefault(); this.zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX, e.clientY); }, { passive: false });
+  }
+
+  private toScreen(x: number, z: number) { return [innerWidth / 2 + (x - this.cx) * this.s, innerHeight / 2 + (z - this.cz) * this.s]; }
+
+  private pick(sx: number, sy: number) {
+    let best: Marker | null = null, bd = 22;
+    for (const m of this.visible()) {
+      const [x, y] = this.toScreen(m.x, m.z), d = Math.hypot(x - sx, y - sy);
+      if (d < bd) { bd = d; best = m; }
+    }
+    this.selected = best;
+    this.tip.hidden = !best;
+    if (best) {
+      const dist = Math.hypot(best.x - this.player.x, best.z - this.player.z);
+      this.tip.innerHTML = `<b>${best.label ?? ''}</b><span>${best.sub ? best.sub + ' · ' : ''}${dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km'}</span>`;
+    }
+  }
+
+  private draw() {
+    const dpr = Math.min(2, devicePixelRatio), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+    if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; }
+    const g = this.g;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#121820'; g.fillRect(0, 0, W, H);
+    g.setTransform(dpr, 0, 0, dpr, innerWidth / 2 * dpr, innerHeight / 2 * dpr);
+    g.imageSmoothingQuality = 'high';
+    this.data.drawWorld(g, this.cx, this.cz, this.s, Math.hypot(innerWidth, innerHeight) / 2);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // vignettatura
+    const vg = g.createRadialGradient(innerWidth / 2, innerHeight / 2, Math.min(innerWidth, innerHeight) * 0.35, innerWidth / 2, innerHeight / 2, Math.hypot(innerWidth, innerHeight) * 0.6);
+    vg.addColorStop(0, 'rgba(8,10,16,0)'); vg.addColorStop(1, 'rgba(8,10,16,.75)');
+    g.fillStyle = vg; g.fillRect(0, 0, innerWidth, innerHeight);
+    const shopR = this.s < 0.2 ? 4 : this.s < 0.6 ? 8 : 11;
+    for (const m of this.visible()) {
+      const [x, y] = this.toScreen(m.x, m.z);
+      if (x < -20 || y < -20 || x > innerWidth + 20 || y > innerHeight + 20) continue;
+      if (m.kind === 'shop' && this.s < 0.2) { g.fillStyle = KIND_COLOR.shop; g.beginPath(); g.arc(x, y, 2.5, 0, Math.PI * 2); g.fill(); continue; }
+      glyph(g, m, x, y, m.kind === 'shop' ? shopR : 13);
+      if (m.kind === 'mission' || (this.s > 1.2 && m.label)) {
+        g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top';
+        g.lineWidth = 3; g.strokeStyle = 'rgba(8,10,16,.9)'; g.strokeText(m.label ?? '', x, y + 16);
+        g.fillStyle = '#fff'; g.fillText(m.label ?? '', x, y + 16);
+      }
+      if (m === this.selected) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 19, 0, Math.PI * 2); g.stroke(); }
+    }
+    const [px, py] = this.toScreen(this.player.x, this.player.z);
+    const pulse = 14 + 6 * Math.sin(performance.now() / 300);
+    g.fillStyle = 'rgba(255,61,129,.25)'; g.beginPath(); g.arc(px, py, pulse, 0, Math.PI * 2); g.fill();
+    playerArrow(g, px, py, Math.atan2(Math.cos(this.player.heading), Math.sin(this.player.heading)) + Math.PI / 2, 11);
+    // scala
+    const m100 = 100 * this.s, len = m100 > 140 ? 100 : m100 > 30 ? 500 : 1000, Lp = len * this.s;
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(24, innerHeight - 34, Lp, 3);
+    g.font = '600 12px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'bottom';
+    g.fillText(len >= 1000 ? `${len / 1000} km` : `${len} m`, 24, innerHeight - 40);
+  }
+}
