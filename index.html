@@ -8,12 +8,19 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#1b2430" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
   <title>Grand Theft Mira</title>
   <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
   <canvas id="game"></canvas>
   <div id="hud"></div>
+  <div id="loading">
+    <img class="ld-logo" src="./logo.webp" alt="Grand Theft Mira" />
+    <div class="ld-bar"><i></i></div>
+    <div class="ld-text">Caricamento di Mira…</div>
+    <div class="ld-demo"><b>DEMO</b><span>Versione dimostrativa: il gioco è incompleto e ancora in sviluppo.</span></div>
+  </div>
   <div id="rotate"><div class="rotate-icon">📱</div><div>Ruota il telefono in orizzontale</div></div>
   <div id="osm-credit">© OpenStreetMap contributors</div>
   <script type="module" src="./src/main.ts"></script>

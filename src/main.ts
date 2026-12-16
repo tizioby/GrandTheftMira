@@ -82,7 +82,20 @@ Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santia
 
 const car = new Car();
 scene.add(car.root);
-await Promise.all([mapData.load(), world.init(), santiago.load(), car.load(), props.loadCar(import.meta.env.BASE_URL + 'assets/models/sedan.glb', 1.75)]);
+// schermata di caricamento: la barra avanza a ogni pezzo pronto e sparisce quando Mira è disegnata
+const loading = document.getElementById('loading');
+const loadBar = loading?.querySelector<HTMLElement>('.ld-bar i');
+const loadSteps = [mapData.load(), world.init(), santiago.load(), car.load(), props.loadCar(import.meta.env.BASE_URL + 'assets/models/sedan.glb', 1.75)];
+let loadDone = 0;
+for (const p of loadSteps) p.then(() => { loadDone++; if (loadBar) loadBar.style.width = `${10 + (80 * loadDone) / loadSteps.length}%`; }, () => {});
+await Promise.all(loadSteps);
+function hideLoading() {
+  if (!loading || loading.classList.contains('off')) return;
+  if (loadBar) loadBar.style.width = '100%';
+  loading.classList.add('off');
+  setTimeout(() => loading.remove(), 700);
+}
+setTimeout(hideLoading, 8000); // non resta mai appesa
 santiago.place(0, 0, Math.PI);
 follow.yaw = santiago.heading + Math.PI;
 
@@ -233,6 +246,7 @@ renderer.setAnimationLoop(() => {
   minimap.update(dt, mp.x, mp.z, Math.atan2(camDir.x, camDir.z), driving ? car.heading : santiago.heading, driving ? Math.abs(car.speed) : 0, driving || !carPlaced ? null : car.pos);
   minimap.setStatus(santiago.health / 100, santiago.stamina / 100, santiago.tired);
   fps.tick();
+  if (debug.frames >= 8 && debug.chunks > 0) hideLoading(); // i primi blocchi della città ci sono
   debug.frames++; debug.fps = fps.value; debug.chunks = world.chunkCount; debug.inside = inside; debug.driving = insideCar;
   debug.calls = renderer.info.render.calls; debug.tris = renderer.info.render.triangles;
 });

@@ -14,7 +14,7 @@ Rispondi sempre in italiano.
 - `node tools/textures.ts <cartella>` → ridimensiona le texture ambientCG scaricate (colore 1024, normal/roughness 512)
 - `node tools/build-character.ts` → Santiago da Universal Base Characters (pacchetto estratto in `.downloads/ubc/x/`, non versionato): animazioni da `data/ual-animazioni.glb` trasferite sulle ossa nuove, viso del modello reso liscio (naso, labbra e orbite spianati per la foto), pelle intonata alla foto `data/santiago-volto.jpg` (copiata in `public/assets/tex/`), capigliature in `hair.glb`
 - `npx gltf-transform meshopt in.glb public/assets/models/out.glb` → comprime un modello
-- `node tools/icons.ts` → icone della PWA
+- `node tools/icons.ts` → icone della PWA e logo della schermata di caricamento, da `data/logo.jpg`
 - `npm run build` → controllo tipi + build in `dist/` (con service worker per l'offline)
 - `npm test` → Playwright: build, preview e controllo che il gioco si apra senza errori in console
   (progetti `desktop` e `iphone`, Chromium con SwiftShader; WebKit non gira su questo Windows)
