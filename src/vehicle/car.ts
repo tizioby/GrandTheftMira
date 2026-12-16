@@ -9,9 +9,10 @@ import { resolveCircle } from '../world/collide';
 const SCALE = 1.75;
 const WHEELBASE = 1.32 * SCALE;
 const WHEEL_R = 0.3 * SCALE;
-const MAX_FWD = 24; // m/s (circa 86 km/h)
-const MAX_REV = 6;
-const ACCEL = 7.5, BRAKE = 16, DRAG = 0.22, ROLL = 1.2;
+// in piano arriva a circa 39 m/s (140 km/h); da 0 a 100 km/h in circa 3 secondi
+const MAX_FWD = 45; // m/s: la spinta del motore si annulla qui
+const MAX_REV = 8;
+const ACCEL = 14, BRAKE = 20, DRAG = 0.06, ROLL = 1.2;
 const GRIP = 9, GRIP_HANDBRAKE = 1.4;
 const CIRCLES = [1.25, 0, -1.25]; // centri dei cerchi di collisione lungo l'asse
 const CAR_R = 0.92;
@@ -64,7 +65,7 @@ export class Car {
     const hb = input?.handbrake ?? !input;
 
     // motore, freno, retromarcia
-    if (th > 0) vf += (vf < -0.3 ? BRAKE : ACCEL * (1 - Math.max(0, vf) / MAX_FWD)) * th * dt;
+    if (th > 0) vf += (vf < -0.3 ? BRAKE : ACCEL * (1 - (Math.max(0, vf) / MAX_FWD) ** 2)) * th * dt;
     else if (th < 0) vf += (vf > 0.3 ? -BRAKE : -ACCEL * 0.6 * (1 - Math.max(0, -vf) / MAX_REV)) * -th * dt;
     vf -= vf * DRAG * dt + Math.sign(vf) * Math.min(Math.abs(vf), ROLL * dt);
     if (hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (input ? 5 : 12) * dt);
