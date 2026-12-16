@@ -81,3 +81,15 @@ test('Santiago cammina con la tastiera', async ({ page, isMobile }) => {
   const end = await page.evaluate(() => (window as any).__gtm.three.santiago.pos.clone());
   expect(Math.hypot(end.x - start.x, end.z - start.z)).toBeGreaterThan(1);
 });
+
+test('funziona offline dopo il primo avvio (PWA)', async ({ page, context, isMobile }) => {
+  test.skip(isMobile, 'solo PC');
+  await page.goto('./');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => (window as any).__gtm?.frames > 10);
+  await context.setOffline(true);
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__gtm?.frames > 10, null, { timeout: 20_000 });
+  expect(await page.evaluate(() => (window as any).__gtm.chunks)).toBeGreaterThan(0);
+  await context.setOffline(false);
+});

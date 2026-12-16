@@ -11,20 +11,28 @@ Rispondi sempre in italiano.
 ## Comandi
 - `npm run dev` → server di sviluppo (http://localhost:5173, anche in rete locale per l'iPhone)
 - `npm run map` → rigenera i blocchi della mappa da `data/mira.osm.gz` in `public/map/`
-- `npm run build` → controllo tipi + build in `dist/`
+- `node tools/textures.ts <cartella>` → ridimensiona le texture ambientCG scaricate (colore 1024, normal/roughness 512)
+- `node tools/build-character.ts <file.gltf>` → Santiago provvisorio (animazioni usate + Meshopt)
+- `npx gltf-transform meshopt in.glb public/assets/models/out.glb` → comprime un modello
+- `node tools/icons.ts` → icone della PWA
+- `npm run build` → controllo tipi + build in `dist/` (con service worker per l'offline)
 - `npm test` → Playwright: build, preview e controllo che il gioco si apra senza errori in console
   (progetti `desktop` e `iphone`, Chromium con SwiftShader; WebKit non gira su questo Windows)
 
 ## Cartelle
 - `data/` dati sorgente: mira.osm.gz e mira-poi.json (negozi da Overpass); ODbL, citare "© OpenStreetMap contributors"
-- `tools/` script offline (OSM → blocchi)
+- `tools/` script offline (OSM → blocchi, texture, modelli, icone)
+- `.github/workflows/deploy.yml` pubblicazione automatica su GitHub Pages a ogni push su main
 - `public/map/` blocchi generati (JSON per blocco da 100 m)
 - `public/assets/` modelli GLB e texture (solo CC0, elencati in CREDITS.md)
 - `src/` codice del gioco
   - `world/` caricamento blocchi, edifici, strade, acqua, cielo
   - `player/` Santiago, controlli, nuoto
   - `vehicle/` auto e fisica arcade
-  - `ui/` HUD, FPS, joystick, menu Grafica
+  - `ui/` contatore FPS e menu Grafica
+  - `input.ts` tastiera/mouse e joystick touch; `camera.ts` telecamera in terza persona
+  - `world/interior.ts` interni dei negozi (scena separata)
+- Debug: `window.__gtm` (fps, draw call, triangoli; `__gtm.three` per i test)
 - `tests/` test Playwright
 
 ## Limiti per iPhone (vincoli, non suggerimenti)
