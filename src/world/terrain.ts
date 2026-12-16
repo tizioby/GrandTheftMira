@@ -74,32 +74,74 @@ export function waterPoly(surf: GeoBuilder, banks: GeoBuilder, w: PolyData, box:
 }
 const v2 = (p: P2) => new THREE.Vector2(p[0], p[1]);
 
-/** maschera dell'acqua per bucare il suolo (alphaMap); null se il blocco non ha acqua */
-export function waterMask(water: (PolyData | LineData)[], x0: number, z0: number, size: number): THREE.CanvasTexture | null {
-  if (!water.length) return null;
-  const R = 512, c = document.createElement('canvas');
+/** risoluzione della mappa del suolo: 256 px per 100 m (39 cm per pixel) */
+export const SPLAT_RES = 256;
+
+/**
+ * Mappa del suolo di un blocco (canvas RGBA, SPLAT_RES px per lato):
+ *   R = lastricato (piazze, cortili attorno alle case nelle zone residenziali, sotto strade e marciapiedi)
+ *   G = cemento (zone industriali e commerciali)
+ *   B = terra (campi, vigneti, frutteti)
+ *   nessun canale = prato
+ *   A = 0 dove c'è acqua (buco nel suolo)
+ * La stessa mappa serve alla fisica: si nuota solo dove il suolo è bucato, quindi grafica e collisioni coincidono.
+ */
+export function groundSplat(d: { water: (PolyData | LineData)[]; areas: PolyData[]; roads: LineData[]; rails: LineData[]; buildings: { p: number[] }[] }, x0: number, z0: number, size: number) {
+  const R = SPLAT_RES, c = document.createElement('canvas');
   c.width = c.height = R;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#fff'; g.fillRect(0, 0, R, R);
-  g.fillStyle = '#000'; g.strokeStyle = '#000'; g.lineJoin = 'round'; g.lineCap = 'butt';
-  const X = (x: number) => ((x - x0) / size) * R, Z = (z: number) => ((z - z0) / size) * R;
-  for (const w of water) {
-    if ('o' in w) {
-      g.beginPath();
-      for (const ring of [w.o, ...w.h]) { for (let i = 0; i < ring.length; i += 2) (i ? g.lineTo : g.moveTo).call(g, X(ring[i]), Z(ring[i + 1])); g.closePath(); }
-      g.fill('evenodd');
-    } else {
-      g.lineWidth = (w.w / size) * R;
-      g.beginPath();
-      for (let i = 0; i < w.p.length; i += 2) (i ? g.lineTo : g.moveTo).call(g, X(w.p[i]), Z(w.p[i + 1]));
-      g.stroke();
-    }
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  const X = (x: number) => ((x - x0) / size) * R, Z = (z: number) => ((z - z0) / size) * R, M = R / size;
+  const polyPath = (p: PolyData) => {
+    g.beginPath();
+    for (const ring of [p.o, ...p.h]) { for (let i = 0; i < ring.length; i += 2) (i ? g.lineTo : g.moveTo).call(g, X(ring[i]), Z(ring[i + 1])); g.closePath(); }
+  };
+  const linePath = (p: number[]) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) (i ? g.lineTo : g.moveTo).call(g, X(p[i]), Z(p[i + 1])); };
+  g.lineJoin = 'round'; g.lineCap = 'round';
+
+  // 1. prato ovunque
+  g.fillStyle = 'rgb(0,0,0)'; g.fillRect(0, 0, R, R);
+  // 2. campi e zone industriali
+  for (const a of d.areas) {
+    if (a.t === 'farm') g.fillStyle = 'rgb(0,0,150)'; // campi: metà terra e metà erba (colture)
+    else if (a.t === 'ind') g.fillStyle = 'rgb(0,255,0)';
+    else continue;
+    polyPath(a); g.fill('evenodd');
   }
-  const t = new THREE.CanvasTexture(c);
-  t.channel = 1;
-  t.generateMipmaps = false;
-  t.minFilter = THREE.LinearFilter;
-  return t;
+  // 3. zone residenziali: cortili lastricati attorno alle case, il resto resta giardino
+  for (const a of d.areas) {
+    if (a.t !== 'res') continue;
+    g.save(); polyPath(a); g.clip('evenodd');
+    g.fillStyle = g.strokeStyle = 'rgb(255,0,0)'; g.lineWidth = 7 * M;
+    for (const b of d.buildings) { g.beginPath(); for (let i = 0; i < b.p.length; i += 2) (i ? g.lineTo : g.moveTo).call(g, X(b.p[i]), Z(b.p[i + 1])); g.closePath(); g.fill(); g.stroke(); }
+    g.restore();
+  }
+  // 4. parchi e prati espliciti, poi piazze
+  for (const a of d.areas) if (a.t === 'grass') { g.fillStyle = 'rgb(0,0,0)'; polyPath(a); g.fill('evenodd'); }
+  for (const a of d.areas) if (a.t === 'piazza') { g.fillStyle = 'rgb(255,0,0)'; polyPath(a); g.fill('evenodd'); }
+  // 5. acqua: buchi nel suolo
+  g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = g.strokeStyle = 'rgba(0,0,0,1)';
+  for (const w of d.water) {
+    if ('o' in w) { polyPath(w); g.fill('evenodd'); }
+    else { g.lineWidth = w.w * M; g.lineCap = 'butt'; linePath(w.p); g.stroke(); g.lineCap = 'round'; }
+  }
+  // 6. strade, marciapiedi e binari richiudono il suolo: sopra l'acqua diventano ponti
+  g.globalCompositeOperation = 'source-over';
+  g.strokeStyle = 'rgb(255,0,0)';
+  for (const r of [...d.roads, ...d.rails]) { g.lineWidth = (r.w + (r.sw ? 3.2 : 0)) * M; linePath(r.p); g.stroke(); }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.flipY = false;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  // copia della sola acqua per la fisica (1 = acqua)
+  let water: Uint8Array | null = null;
+  if (d.water.length) {
+    const px = g.getImageData(0, 0, R, R).data;
+    water = new Uint8Array(R * R);
+    for (let i = 0; i < R * R; i++) water[i] = px[i * 4 + 3] < 128 ? 1 : 0;
+  }
+  return { tex, water };
 }
 
 /** normal map procedurale per l'acqua (onde leggere) */

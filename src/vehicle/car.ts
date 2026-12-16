@@ -92,8 +92,8 @@ export class Car {
       }
     }
     // acqua e bordo mappa: muro invisibile
-    const h = world.half - 1.5;
-    let blocked = Math.abs(x) > h || Math.abs(z) > h;
+    const B = world.bounds;
+    let blocked = x < B[0] + 1.5 || x > B[2] - 1.5 || z < B[1] + 1.5 || z > B[3] - 1.5;
     for (const off of [1.6, -1.6]) if (!blocked && world.isWater(x + nfx * off, z + nfz * off)) blocked = true;
     if (blocked) { this.vel.multiplyScalar(-0.25); }
     else { this.pos.x = x; this.pos.z = z; }

@@ -93,3 +93,17 @@ test('funziona offline dopo il primo avvio (PWA)', async ({ page, context, isMob
   expect(await page.evaluate(() => (window as any).__gtm.chunks)).toBeGreaterThan(0);
   await context.setOffline(false);
 });
+
+test('su telefono in verticale chiede di ruotare e mette in pausa', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'solo telefono');
+  await page.goto('./');
+  await page.waitForFunction(() => (window as any).__gtm?.frames > 5);
+  await expect(page.locator('#rotate')).toBeHidden();
+  await page.setViewportSize({ width: 393, height: 659 });
+  await expect(page.locator('#rotate')).toBeVisible();
+  const f0 = await page.evaluate(() => (window as any).__gtm.frames);
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => (window as any).__gtm.frames)).toBe(f0);
+  await page.setViewportSize({ width: 659, height: 393 });
+  await expect(page.locator('#rotate')).toBeHidden();
+});

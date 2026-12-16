@@ -68,3 +68,10 @@ html, body {
 }
 .seg button.on { background: #e0b65b; color: #1b1b1b; border-color: #e0b65b; }
 .mclose { width: 100%; margin-top: 6px; }
+
+/* su telefono si gioca solo in orizzontale: in verticale il gioco è in pausa */
+#rotate { display: none; position: fixed; inset: 0; z-index: 100; background: #1b2430; color: #fff;
+  flex-direction: column; align-items: center; justify-content: center; gap: 18px; font: 600 18px system-ui, sans-serif; text-align: center; }
+#rotate .rotate-icon { font-size: 64px; animation: gtm-rotate 2s ease-in-out infinite; }
+@keyframes gtm-rotate { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }

@@ -34,11 +34,37 @@ export function createMaterials(renderer: THREE.WebGLRenderer) {
     roof: pbr('roof', aniso, { side: THREE.DoubleSide }),
     asphalt: pbr('asphalt', aniso, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     paving: pbr('paving', aniso, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-    grass: Object.assign(pbr('grass', aniso, { alphaTest: 0.5, color: 0xb8c4a0, normalScale: new THREE.Vector2(0.4, 0.4) }), { roughnessMap: null, roughness: 1 }),
     rail: new THREE.MeshStandardMaterial({ color: 0x5a524a, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     // finestre, porte, persiane, davanzali: un solo materiale con atlante
     facade: new THREE.MeshStandardMaterial({ map: atlas.map, roughnessMap: atlas.rough, metalness: 0, roughness: 1 }),
     bank: pbr('plaster', aniso, { color: 0x8a8070 }),
     bed: new THREE.MeshBasicMaterial({ color: 0x1d2a22 }),
+    groundTex: { grass: tex('grass_c.jpg', true, aniso), paving: tex('paving_c.jpg', true, aniso), concrete: tex('concrete_c.jpg', true, aniso), soil: tex('soil_c.jpg', true, aniso) },
   };
+}
+
+/** materiale del suolo di un blocco: mescola prato, lastricato, cemento e terra secondo la mappa del suolo */
+export function groundMaterial(t: Materials['groundTex'], splat: THREE.Texture, x0: number, z0: number, size: number) {
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, {
+      uSplat: { value: splat }, uOrigin: { value: new THREE.Vector2(x0, z0) }, uSize: { value: size },
+      uGrass: { value: t.grass }, uPaving: { value: t.paving }, uConcrete: { value: t.concrete }, uSoil: { value: t.soil },
+    });
+    sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vGW;\nuniform sampler2D uSplat, uGrass, uPaving, uConcrete, uSoil;\nuniform vec2 uOrigin;\nuniform float uSize;\n' +
+      sh.fragmentShader.replace('#include <map_fragment>', `
+        vec4 sp = texture2D(uSplat, (vGW.xz - uOrigin) / uSize);
+        if (sp.a < 0.5) discard;
+        vec2 w = vGW.xz;
+        vec3 cg = texture2D(uGrass, w / 4.0).rgb * vec3(0.72, 0.77, 0.63);
+        vec3 cp = texture2D(uPaving, w / 2.5).rgb;
+        vec3 cc = texture2D(uConcrete, w / 6.0).rgb * 0.78;
+        vec3 cs = texture2D(uSoil, w / 3.0).rgb * 1.25;
+        float wg = clamp(1.0 - sp.r - sp.g - sp.b, 0.0, 1.0);
+        diffuseColor.rgb *= (cg * wg + cp * sp.r + cc * sp.g + cs * sp.b) / max(wg + sp.r + sp.g + sp.b, 1e-3);
+      `);
+  };
+  mat.customProgramCacheKey = () => 'suolo';
+  return mat;
 }

@@ -10,7 +10,7 @@ Rispondi sempre in italiano.
 
 ## Comandi
 - `npm run dev` → server di sviluppo (http://localhost:5173, anche in rete locale per l'iPhone)
-- `npm run map` → rigenera i blocchi della mappa da `data/mira.osm.gz` in `public/map/`
+- `npm run map` → rigenera la mappa di tutta Mira da `data/mira.osm.gz` in `public/map/` (`-- --size 300` per un quadrato di prova)
 - `node tools/textures.ts <cartella>` → ridimensiona le texture ambientCG scaricate (colore 1024, normal/roughness 512)
 - `node tools/build-character.ts <file.gltf>` → Santiago provvisorio (animazioni usate + Meshopt)
 - `npx gltf-transform meshopt in.glb public/assets/models/out.glb` → comprime un modello
@@ -18,15 +18,17 @@ Rispondi sempre in italiano.
 - `npm run build` → controllo tipi + build in `dist/` (con service worker per l'offline)
 - `npm test` → Playwright: build, preview e controllo che il gioco si apra senza errori in console
   (progetti `desktop` e `iphone`, Chromium con SwiftShader; WebKit non gira su questo Windows)
+- `PERF=1 npx playwright test tests/perf.spec.ts --project=desktop` → misura il costo del caricamento dei blocchi attraversando Mira
+- rollup è installato come `@rollup/wasm-node`: Windows blocca il modulo nativo (criterio di controllo delle applicazioni)
 
 ## Cartelle
 - `data/` dati sorgente: mira.osm.gz e mira-poi.json (negozi da Overpass); ODbL, citare "© OpenStreetMap contributors"
 - `tools/` script offline (OSM → blocchi, texture, modelli, icone)
 - `.github/workflows/deploy.yml` pubblicazione automatica su GitHub Pages a ogni push su main
-- `public/map/` blocchi generati (JSON per blocco da 100 m)
+- `public/map/` mappa generata: `index.json` + regioni `r_I_J.json` da 1 km² con i blocchi da 100 m (edifici, strade, acqua, aree di suolo, binari)
 - `public/assets/` modelli GLB e texture (solo CC0, elencati in CREDITS.md)
 - `src/` codice del gioco
-  - `world/` caricamento blocchi, edifici, strade, acqua, cielo
+  - `world/` caricamento blocchi, edifici, strade, acqua, cielo; suolo misto (prato, lastricato, cemento, terra) da una mappa per blocco, che decide anche dove si nuota
   - `player/` Santiago, controlli, nuoto
   - `vehicle/` auto e fisica arcade
   - `ui/` contatore FPS e menu Grafica

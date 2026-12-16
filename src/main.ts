@@ -129,8 +129,14 @@ function toggleCar() {
 
 const timer = new THREE.Timer();
 timer.connect(document);
+// su telefono si gioca in orizzontale: in verticale il gioco resta in pausa sotto l'avviso "Ruota il telefono"
+const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
+// dove il browser lo permette (Android a schermo intero) blocca l'orientamento; Safari su iPhone lo ignora
+addEventListener('pointerdown', () => { (screen.orientation as any)?.lock?.('landscape')?.catch?.(() => {}); }, { once: true });
+
 renderer.setAnimationLoop(() => {
   timer.update();
+  if (portrait.matches) return;
   const dt = Math.min(timer.getDelta(), 0.1);
   input.update();
   const action = input.consumeAction() && !busy;

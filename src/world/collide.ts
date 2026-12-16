@@ -48,7 +48,8 @@ export function segmentHitsPoly(ax: number, az: number, bx: number, bz: number, 
 export interface Collider {
   buildingsNear(x: number, z: number, r: number, out?: number[][]): number[][];
   isWater(x: number, z: number): boolean;
-  readonly half: number;
+  /** bordo della mappa (muro invisibile): [x min, z min, x max, z max] */
+  readonly bounds: readonly [number, number, number, number];
   readonly waterLevel: number;
   /** altezza massima della telecamera (soffitto), se c'è */
   readonly ceiling?: number;

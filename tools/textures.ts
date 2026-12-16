@@ -16,7 +16,12 @@ const SET: Record<string, string> = {
   roof: 'RoofingTiles006',
   paving: 'PavingStones070',
   grass: 'Grass004',
+  concrete: 'Concrete034',
+  soil: 'Ground048',
 };
+
+// per il suolo basta il colore (il materiale del terreno mescola solo le tinte)
+const COLOR_ONLY = new Set(['grass', 'concrete', 'soil']);
 
 for (const [name, id] of Object.entries(SET)) {
   const base = `${src}/${id}/${id}_1K-JPG`;
@@ -26,6 +31,7 @@ for (const [name, id] of Object.entries(SET)) {
     ['Roughness', 'r', 512],
   ];
   for (const [map, suf, size] of jobs) {
+    if (COLOR_ONLY.has(name) && suf !== 'c') continue;
     const f = `${base}_${map}.jpg`;
     if (!existsSync(f)) { console.warn('manca', f); continue; }
     await sharp(f).resize(size, size).jpeg({ quality: suf === 'n' ? 90 : 82, mozjpeg: true }).toFile(`${OUT}/${name}_${suf}.jpg`);

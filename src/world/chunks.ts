@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import { GeoBuilder, pointInPoly } from './geo';
 import { buildBuildings, shopDoor, type BuildingData } from './buildings';
-import { ribbon, waterPoly, waterMask, WATER_Y, ROAD_Y, type LineData, type PolyData } from './terrain';
+import { ribbon, waterPoly, groundSplat, SPLAT_RES, WATER_Y, ROAD_Y, type LineData, type PolyData } from './terrain';
+import { groundMaterial } from './materials';
 import type { Materials } from './materials';
 
-interface ChunkData { buildings: BuildingData[]; roads: LineData[]; water: (PolyData | LineData)[]; green: PolyData[]; rails: LineData[] }
-interface MapIndex { chunk: number; size: number; chunks: string[] }
+interface ChunkData { buildings: BuildingData[]; roads: LineData[]; water: (PolyData | LineData)[]; areas: PolyData[]; rails: LineData[] }
+interface MapIndex { chunk: number; region: number; bounds: [number, number, number, number]; chunks: string[] }
 
 const LOD0_DIST = 140;
 export type ShopDoor = NonNullable<ReturnType<typeof shopDoor>>;
@@ -42,6 +43,10 @@ class Chunk {
   lod = -1;
   disposables: { dispose(): void }[] = [];
   shops: ShopDoor[] = [];
+  /** 1 = acqua, dalla mappa del suolo (null se il blocco non ha acqua) */
+  water: Uint8Array | null = null;
+  /** suolo, strade e acqua già costruiti */
+  based = false;
   readonly x0: number; readonly z0: number;
   constructor(public key: string, public i: number, public j: number, public size: number, public data: ChunkData) {
     this.x0 = i * size - size / 2; this.z0 = j * size - size / 2;
@@ -55,10 +60,15 @@ export class ChunkManager {
   private index: MapIndex | null = null;
   private loaded = new Map<string, Chunk>();
   private loading = new Set<string>();
+  private exists = new Set<string>();
+  /** regioni (file da 1 km²) scaricate, con il momento dell'ultimo uso */
+  private regions = new Map<string, { data: Promise<Record<string, ChunkData>>; used: number }>();
+  /** blocchi scaricati che aspettano di essere costruiti (al massimo due per frame) */
+  private baseQueue: Chunk[] = [];
   private buildQueue: Chunk[] = [];
   readonly root = new THREE.Group();
-  /** metà lato della mappa (bordo invisibile), Infinity se tutta Mira */
-  half = Infinity;
+  /** bordo della mappa (muro invisibile) */
+  bounds: [number, number, number, number] = [-Infinity, -Infinity, Infinity, Infinity];
 
   constructor(private mats: Materials, private waterMat: THREE.MeshStandardMaterial) {
     this.root.name = 'città';
@@ -67,7 +77,8 @@ export class ChunkManager {
   async init() {
     const res = await fetch(import.meta.env.BASE_URL + 'map/index.json');
     this.index = await res.json();
-    if (this.index!.size > 0) this.half = this.index!.size / 2;
+    this.bounds = this.index!.bounds;
+    this.exists = new Set(this.index!.chunks);
   }
 
   /** da chiamare ogni frame con la posizione del giocatore */
@@ -79,13 +90,14 @@ export class ChunkManager {
     const ci = Math.floor((px + S / 2) / S), cj = Math.floor((pz + S / 2) / S);
     for (let i = ci - r; i <= ci + r; i++) for (let j = cj - r; j <= cj + r; j++) {
       const key = `${i}_${j}`;
-      if (this.loaded.has(key) || this.loading.has(key) || !idx.chunks.includes(key)) continue;
+      if (this.loaded.has(key) || this.loading.has(key) || !this.exists.has(key)) continue;
       if (chunkDist(px, pz, i, j, S) > viewDist + S / 2) continue;
       this.load(key, i, j, S);
     }
     for (const c of this.loaded.values()) {
       const d = chunkDist(px, pz, c.i, c.j, S);
       if (d > viewDist + S * 1.5) { this.unload(c); continue; }
+      if (!c.based) continue;
       const want = d < LOD0_DIST ? 0 : 1;
       if (c.lod !== want && !this.buildQueue.includes(c)) {
         if (c.lods[want]) this.setLod(c, want);
@@ -93,6 +105,21 @@ export class ChunkManager {
       }
       c.group.visible = d <= viewDist + S * 0.75;
     }
+    // suolo, strade e acqua dei blocchi appena scaricati: due per frame, i più vicini prima
+    if (this.baseQueue.length) {
+      this.baseQueue.sort((a, b) => chunkDist(px, pz, a.i, a.j, S) - chunkDist(px, pz, b.i, b.j, S));
+      for (let n = 0; n < 2 && this.baseQueue.length; n++) {
+        const c = this.baseQueue.shift()!;
+        if (chunkDist(px, pz, c.i, c.j, S) > viewDist + S * 1.5) { this.loaded.delete(c.key); continue; }
+        this.buildBase(c);
+        c.based = true;
+        this.root.add(c.group);
+        this.buildQueue.push(c);
+      }
+    }
+    // regioni non usate da un minuto: si liberano
+    const now = performance.now();
+    for (const [k, r] of this.regions) if (now - r.used > 60000) this.regions.delete(k);
     // costruisce al massimo un blocco per frame (il più vicino)
     if (this.buildQueue.length) {
       this.buildQueue.sort((a, b) => chunkDist(px, pz, a.i, a.j, S) - chunkDist(px, pz, b.i, b.j, S));
@@ -105,19 +132,25 @@ export class ChunkManager {
     }
   }
 
-  get pending() { return this.loading.size + this.buildQueue.length; }
+  get pending() { return this.loading.size + this.baseQueue.length + this.buildQueue.length; }
   get chunkCount() { return this.loaded.size; }
 
   private async load(key: string, i: number, j: number, S: number) {
     this.loading.add(key);
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}map/c_${key}.json`);
-      const data: ChunkData = await res.json();
+      const R = this.index!.region, rk = `${Math.floor(i / R)}_${Math.floor(j / R)}`;
+      let reg = this.regions.get(rk);
+      if (!reg) {
+        reg = { data: fetch(`${import.meta.env.BASE_URL}map/r_${rk}.json`).then((r) => r.json()), used: 0 };
+        this.regions.set(rk, reg);
+        reg.data.catch(() => this.regions.delete(rk));
+      }
+      reg.used = performance.now();
+      const data = (await reg.data)[key];
+      if (!data) return;
       const c = new Chunk(key, i, j, S, data);
-      this.buildBase(c);
       this.loaded.set(key, c);
-      this.root.add(c.group);
-      this.buildQueue.push(c);
+      this.baseQueue.push(c);
     } finally {
       this.loading.delete(key);
     }
@@ -129,6 +162,7 @@ export class ChunkManager {
     c.disposables.forEach((d) => d.dispose());
     this.loaded.delete(c.key);
     this.buildQueue = this.buildQueue.filter((q) => q !== c);
+    this.baseQueue = this.baseQueue.filter((q) => q !== c);
   }
 
   private setLod(c: Chunk, lod: number) {
@@ -147,25 +181,20 @@ export class ChunkManager {
   /** parti comuni ai LOD: suolo, strade, acqua */
   private buildBase(c: Chunk) {
     const S = c.size, d = c.data, M = this.mats;
-    // suolo con buchi dove c'è acqua
+    // suolo: prato, lastricato, cemento, terra; buchi dove c'è acqua
     const ground = new THREE.PlaneGeometry(S, S, 1, 1);
     ground.rotateX(-Math.PI / 2);
     ground.translate(c.cx, 0, c.cz);
-    ground.setAttribute('uv1', ground.getAttribute('uv').clone());
-    const uv = ground.getAttribute('uv') as THREE.BufferAttribute;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (S / 4), uv.getY(k) * (S / 4));
-    const mask = waterMask(d.water, c.x0, c.z0, S);
-    let groundMat: THREE.Material = M.grass;
-    if (mask) {
-      const gm = M.grass.clone();
-      gm.alphaMap = mask;
-      groundMat = gm;
-      c.disposables.push(mask, gm);
+    const splat = groundSplat(d, c.x0, c.z0, S);
+    c.water = splat.water;
+    const gm = groundMaterial(M.groundTex, splat.tex, c.x0, c.z0, S);
+    c.disposables.push(splat.tex, gm);
+    if (splat.water) {
       // fondale scuro sotto i buchi
       const bed = new THREE.PlaneGeometry(S, S); bed.rotateX(-Math.PI / 2); bed.translate(c.cx, -1.6, c.cz);
       this.mesh(bed, M.bed, c.group, false, false);
     }
-    this.mesh(ground, groundMat, c.group, false, true);
+    this.mesh(ground, gm, c.group, false, true);
 
     // strade e marciapiedi
     const asphalt = new GeoBuilder(), paving = new GeoBuilder(), rails = new GeoBuilder();
@@ -237,14 +266,11 @@ export class ChunkManager {
   isWater(x: number, z: number) {
     const c = this.chunkAt(x, z);
     if (!c) return false;
-    // una strada sopra l'acqua è un ponte: si cammina
-    for (const r of c.data.roads) if (distToLine(x, z, r.p) < r.w / 2 + 0.3) return false;
-    for (const w of c.data.water) {
-      if ('o' in w) {
-        if (pointInPoly(x, z, w.o) && !w.h.some((h) => pointInPoly(x, z, h))) return true;
-      } else if (distToLine(x, z, w.p) < w.w / 2) return true;
-    }
-    return false;
+    if (!c?.water) return false;
+    // stessa mappa usata per bucare il suolo: si nuota esattamente dove si vede l'acqua
+    const i = Math.floor(((x - c.x0) / c.size) * SPLAT_RES), j = Math.floor(((z - c.z0) / c.size) * SPLAT_RES);
+    if (i < 0 || j < 0 || i >= SPLAT_RES || j >= SPLAT_RES) return false;
+    return c.water[j * SPLAT_RES + i] === 1;
   }
   get waterLevel() { return WATER_Y; }
 

@@ -10,7 +10,7 @@ const W = 8, D = 10, H = 3.2, WALL = 0.3;
 
 export class Interior implements Collider {
   readonly scene = new THREE.Scene();
-  readonly half = Infinity;
+  readonly bounds = [-Infinity, -Infinity, Infinity, Infinity] as const;
   readonly waterLevel = -10;
   readonly ceiling = H - 0.35;
   readonly door = new THREE.Vector3(0, 0, D / 2 - 0.6);

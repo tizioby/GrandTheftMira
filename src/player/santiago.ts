@@ -90,8 +90,8 @@ export class Santiago {
     const r = resolveCircle(nx, nz, RADIUS, world.buildingsNear(nx, nz, 2, this.near));
     nx = r.x; nz = r.z;
     // bordo della mappa (muro invisibile)
-    const h = world.half - 0.5;
-    nx = THREE.MathUtils.clamp(nx, -h, h); nz = THREE.MathUtils.clamp(nz, -h, h);
+    const B = world.bounds;
+    nx = THREE.MathUtils.clamp(nx, B[0] + 0.5, B[2] - 0.5); nz = THREE.MathUtils.clamp(nz, B[1] + 0.5, B[3] - 0.5);
     this.pos.x = nx; this.pos.z = nz;
 
     // acqua: nuoto

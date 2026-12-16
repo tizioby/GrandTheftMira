@@ -1,5 +1,5 @@
 // Converte data/mira.osm.gz in blocchi (chunk) JSON da 100 m in public/map/.
-// Uso: node tools/build-map.ts [--size 300]   (lato in metri del quadrato attorno all'origine; 0 = tutta la mappa)
+// Uso: node tools/build-map.ts [--size 300]   (lato in metri del quadrato attorno all'origine; senza = tutta Mira)
 // Coordinate di uscita: metri, x = est, z = sud (convenzione three.js, nord = -z).
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -8,7 +8,7 @@ const CHUNK = 100;
 const ORIGIN_NAME = 'Piazza Nove Martiri'; // centro di Mira, sul Naviglio
 const args = process.argv.slice(2);
 const sizeArg = args.indexOf('--size');
-const SIZE = sizeArg >= 0 ? Number(args[sizeArg + 1]) : 300;
+const SIZE = sizeArg >= 0 ? Number(args[sizeArg + 1]) : 0;
 
 type Tags = Record<string, string>;
 type Pt = [number, number];
@@ -59,13 +59,18 @@ const wayPts = (nds: string[]): Pt[] => nds.map(proj).filter((p): p is Pt => !!p
 console.log(`origine ${ORIGIN_NAME}: lat ${lat0.toFixed(6)} lon ${lon0.toFixed(6)}`);
 
 // ---------- regione e chunk ----------
-const half = SIZE > 0 ? SIZE / 2 : Infinity;
+// regione: quadrato attorno all'origine, oppure tutto il riquadro del file OSM
+const bm = xml.match(/<bounds minlat="([\d.]+)" minlon="([\d.]+)" maxlat="([\d.]+)" maxlon="([\d.]+)"/);
+const BOUNDS: [number, number, number, number] = SIZE > 0 || !bm
+  ? [-SIZE / 2, -SIZE / 2, SIZE / 2, SIZE / 2]
+  : [(Number(bm[2]) - lon0) * KX, -(Number(bm[3]) - lat0) * KZ, (Number(bm[4]) - lon0) * KX, -(Number(bm[1]) - lat0) * KZ];
 const ckey = (x: number, z: number) => `${Math.floor((x + CHUNK / 2) / CHUNK)}_${Math.floor((z + CHUNK / 2) / CHUNK)}`;
-const inRegion = (x: number, z: number) => Math.abs(x) < half && Math.abs(z) < half;
-type Chunk = { buildings: any[]; roads: any[]; water: any[]; green: any[]; rails: any[] };
+const inRegion = (x: number, z: number) => x > BOUNDS[0] && x < BOUNDS[2] && z > BOUNDS[1] && z < BOUNDS[3];
+type Chunk = { buildings: any[]; roads: any[]; water: any[]; areas: any[]; rails: any[] };
 const chunks = new Map<string, Chunk>();
-const getChunk = (k: string) => { let c = chunks.get(k); if (!c) chunks.set(k, (c = { buildings: [], roads: [], water: [], green: [], rails: [] })); return c; };
-const r2 = (v: number) => Math.round(v * 100) / 100;
+const getChunk = (k: string) => { let c = chunks.get(k); if (!c) chunks.set(k, (c = { buildings: [], roads: [], water: [], areas: [], rails: [] })); return c; };
+// 10 cm di precisione bastano e dimezzano i file
+const r2 = (v: number) => Math.round(v * 10) / 10;
 const flat = (pts: Pt[]) => pts.flatMap(([x, z]) => [r2(x), r2(z)]);
 
 // ---------- geometria 2D ----------
@@ -98,9 +103,8 @@ function addPolygon(outer: Ring, holes: Ring[], push: (c: Chunk, poly: any) => v
   outer = openRing(outer);
   if (outer.length < 3) return;
   const [ax, az, bx, bz] = bbox(outer);
-  const lim = SIZE > 0 ? half : Infinity;
-  const i0 = Math.floor((Math.max(ax, -lim) + CHUNK / 2) / CHUNK), i1 = Math.floor((Math.min(bx, lim - 0.01) + CHUNK / 2) / CHUNK);
-  const j0 = Math.floor((Math.max(az, -lim) + CHUNK / 2) / CHUNK), j1 = Math.floor((Math.min(bz, lim - 0.01) + CHUNK / 2) / CHUNK);
+  const i0 = Math.floor((Math.max(ax, BOUNDS[0]) + CHUNK / 2) / CHUNK), i1 = Math.floor((Math.min(bx, BOUNDS[2] - 0.01) + CHUNK / 2) / CHUNK);
+  const j0 = Math.floor((Math.max(az, BOUNDS[1]) + CHUNK / 2) / CHUNK), j1 = Math.floor((Math.min(bz, BOUNDS[3] - 0.01) + CHUNK / 2) / CHUNK);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
     const x0 = i * CHUNK - CHUNK / 2, z0 = j * CHUNK - CHUNK / 2;
     const o = clipRect(outer, x0, z0, x0 + CHUNK, z0 + CHUNK);
@@ -183,6 +187,10 @@ const ROAD_W: Record<string, number> = {
 };
 const SIDEWALK = new Set(['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street']);
 let nr = 0;
+// acqua: le aree (rive disegnate) vincono sulle linee di mezzeria dello stesso canale, altrimenti
+// la linea larga 10 m disegna argini e buchi dentro l'area e il suolo non coincide con l'acqua vera
+const waterAreas: { o: Ring; h: Ring[] }[] = [];
+const waterLines: { pts: Pt[]; w: number }[] = [];
 function addLine(pts: Pt[], push: (c: Chunk, seg: any) => void, extra: object) {
   // spezza la linea per chunk in base al punto medio di ogni segmento; aggiunge un punto "fantasma" ai capi per i raccordi
   let run: number[] = [], runKey = '';
@@ -205,7 +213,15 @@ function addLine(pts: Pt[], push: (c: Chunk, seg: any) => void, extra: object) {
 
 // ---------- scorrimento way ----------
 const WATER_W: Record<string, number> = { river: 25, canal: 10, stream: 3, ditch: 1.5, drain: 1.5 };
-const GREEN = new Set(['grass', 'meadow', 'park', 'garden', 'village_green', 'farmland', 'orchard', 'vineyard', 'forest', 'wood', 'scrub', 'grassland', 'recreation_ground', 'pitch', 'cemetery']);
+// tipo di suolo dalle aree OSM: prato, campi (terra), residenziale (cortili attorno alle case), industriale (cemento), piazza (lastricato)
+const GROUND: Record<string, string> = {
+  grass: 'grass', meadow: 'grass', park: 'grass', garden: 'grass', village_green: 'grass', forest: 'grass', wood: 'grass', scrub: 'grass',
+  grassland: 'grass', recreation_ground: 'grass', pitch: 'grass', cemetery: 'grass', greenfield: 'grass', flowerbed: 'grass', wetland: 'grass',
+  farmland: 'farm', orchard: 'farm', vineyard: 'farm', plant_nursery: 'farm', greenhouse_horticulture: 'farm', farmyard: 'farm',
+  residential: 'res', religious: 'res', education: 'res', public: 'res',
+  industrial: 'ind', commercial: 'ind', retail: 'ind', construction: 'ind', railway: 'ind', brownfield: 'ind', military: 'ind', landfill: 'ind', garages: 'ind',
+};
+const groundOf = (t: Tags) => (t.highway && t.area === 'yes') || t.place === 'square' ? 'piazza' : GROUND[t.landuse ?? ''] ?? GROUND[t.leisure ?? ''] ?? GROUND[t.natural ?? ''];
 const relWays = new Set<string>();
 for (const r of rels) for (const m of r.members) if (m.type === 'way') relWays.add(m.ref);
 
@@ -222,28 +238,49 @@ for (const [id, w] of ways) {
   }
   if (t.railway === 'rail' && !t.service) { addLine(wayPts(w.nds), (c, s) => c.rails.push(s), { w: 4 }); continue; }
   if (closed && (t.natural === 'water' || t.waterway === 'riverbank' || t.landuse === 'basin' || t.landuse === 'reservoir')) {
-    addPolygon(wayPts(w.nds), [], (c, p) => c.water.push(p)); continue;
+    waterAreas.push({ o: wayPts(w.nds), h: [] }); continue;
   }
   if (!closed && t.waterway && WATER_W[t.waterway] && !t.tunnel) {
-    addLine(wayPts(w.nds), (c, s) => c.water.push({ ...s, line: 1 }), { w: Number(t.width) || WATER_W[t.waterway] }); continue;
+    waterLines.push({ pts: wayPts(w.nds), w: Number(t.width) || WATER_W[t.waterway] }); continue;
   }
-  const g = t.landuse || t.leisure || t.natural;
-  if (closed && g && GREEN.has(g)) addPolygon(wayPts(w.nds), [], (c, p) => c.green.push(p), { t: g });
+  const gk = groundOf(t);
+  if (closed && gk) addPolygon(wayPts(w.nds), [], (c, p) => c.areas.push(p), { t: gk });
 }
 for (const r of rels) {
   const t = r.tags;
   if (t.type !== 'multipolygon') continue;
   const isWater = t.natural === 'water' || t.waterway === 'riverbank';
   const isBuilding = !!t.building;
-  const g = t.landuse || t.leisure || t.natural;
-  if (!isWater && !isBuilding && !(g && GREEN.has(g))) continue;
+  const gk = groundOf(t);
+  if (!isWater && !isBuilding && !gk) continue;
   const part = (role: string) => r.members.filter((m) => m.type === 'way' && (m.role || 'outer') === role).map((m) => ways.get(m.ref)).filter(Boolean).map((w) => wayPts(w!.nds));
   const outers = joinRings(part('outer')), inners = joinRings(part('inner'));
   for (const o of outers) {
     if (isBuilding) addBuilding(o, t, `r${o.length}${o[0][0]}`);
-    else if (isWater) addPolygon(o, inners, (c, p) => c.water.push(p));
-    else addPolygon(o, inners, (c, p) => c.green.push(p), { t: g });
+    else if (isWater) waterAreas.push({ o, h: inners });
+    else addPolygon(o, inners, (c, p) => c.areas.push(p), { t: gk });
   }
+}
+
+for (const a of waterAreas) addPolygon(a.o, a.h, (c, p) => c.water.push(p));
+{
+  const pip = (x: number, z: number, r: Ring) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, zi] = r[i], [xj, zj] = r[j]; if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c; } return c; };
+  const boxes = waterAreas.map((a) => bbox(a.o));
+  const inArea = (x: number, z: number) => waterAreas.some((a, k) => { const b = boxes[k]; return x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3] && pip(x, z, a.o) && !a.h.some((h) => pip(x, z, h)); });
+  let dropped = 0;
+  for (const l of waterLines) {
+    // tiene solo i tratti di linea che non stanno già dentro un'area d'acqua (con un punto in più per raccordarsi alla riva)
+    let run: Pt[] = [];
+    const flush = () => { if (run.length > 1) addLine(run, (c, seg) => c.water.push({ ...seg, line: 1 }), { w: l.w }); run = []; };
+    for (let i = 0; i < l.pts.length; i++) {
+      const p = l.pts[i], q = l.pts[i + 1];
+      const inside = inArea(p[0], p[1]) && (!q || inArea((p[0] + q[0]) / 2, (p[1] + q[1]) / 2));
+      if (inside) { if (run.length) { run.push(p); flush(); } else dropped++; }
+      else { if (!run.length && i > 0) run.push(l.pts[i - 1]); run.push(p); }
+    }
+    flush();
+  }
+  console.log(`linee d'acqua dentro aree già disegnate: ${dropped} punti tolti`);
 }
 
 // ---------- negozi (data/mira-poi.json, da Overpass) ----------
@@ -287,7 +324,17 @@ console.log(`negozi agganciati: ${ns}`);
 rmSync('public/map', { recursive: true, force: true });
 mkdirSync('public/map', { recursive: true });
 const keys = [...chunks.keys()].sort();
-for (const k of keys) writeFileSync(`public/map/c_${k}.json`, JSON.stringify(chunks.get(k)));
-writeFileSync('public/map/index.json', JSON.stringify({ origin: { lat: lat0, lon: lon0, name: ORIGIN_NAME }, chunk: CHUNK, size: SIZE, chunks: keys }));
+// i blocchi sono raggruppati in regioni da REGION×REGION (1 km²): pochi file, scaricati solo quando servono
+const REGION = 10;
+const regions = new Map<string, Record<string, Chunk>>();
+for (const k of keys) {
+  const [i, j] = k.split('_').map(Number);
+  const rk = `${Math.floor(i / REGION)}_${Math.floor(j / REGION)}`;
+  if (!regions.has(rk)) regions.set(rk, {});
+  regions.get(rk)![k] = chunks.get(k)!;
+}
+for (const [rk, r] of regions) writeFileSync(`public/map/r_${rk}.json`, JSON.stringify(r));
+console.log(`${regions.size} regioni`);
+writeFileSync('public/map/index.json', JSON.stringify({ origin: { lat: lat0, lon: lon0, name: ORIGIN_NAME }, chunk: CHUNK, region: REGION, bounds: BOUNDS.map((v) => Math.round(v)), chunks: keys }));
 const tot = (f: keyof Chunk) => keys.reduce((s, k) => s + chunks.get(k)![f].length, 0);
-console.log(`scritti ${keys.length} chunk: ${nb} edifici, ${nr} strade, ${tot('water')} acqua, ${tot('green')} verde, ${tot('rails')} binari`);
+console.log(`scritti ${keys.length} chunk: ${nb} edifici, ${nr} strade, ${tot('water')} acqua, ${tot('areas')} aree di suolo, ${tot('rails')} binari`);
