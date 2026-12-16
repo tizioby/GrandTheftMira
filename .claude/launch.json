@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "gioco", "runtimeExecutable": "C:\\Program Files\\nodejs\\npm.cmd", "runtimeArgs": ["run", "dev"], "port": 5173 }
+  ]
+}

@@ -1,0 +1,233 @@
+// Carica i blocchi da 100 m attorno al giocatore, costruisce le mesh (un blocco per frame),
+// sceglie il LOD in base alla distanza e scarica quelli lontani.
+import * as THREE from 'three';
+import { GeoBuilder, pointInPoly } from './geo';
+import { buildBuildings, type BuildingData } from './buildings';
+import { ribbon, waterPoly, waterMask, WATER_Y, ROAD_Y, type LineData, type PolyData } from './terrain';
+import type { Materials } from './materials';
+
+interface ChunkData { buildings: BuildingData[]; roads: LineData[]; water: (PolyData | LineData)[]; green: PolyData[]; rails: LineData[] }
+interface MapIndex { chunk: number; size: number; chunks: string[] }
+
+const LOD0_DIST = 140;
+
+class Chunk {
+  group = new THREE.Group();
+  lods: (THREE.Group | null)[] = [null, null];
+  lod = -1;
+  disposables: { dispose(): void }[] = [];
+  readonly x0: number; readonly z0: number;
+  constructor(public key: string, public i: number, public j: number, public size: number, public data: ChunkData) {
+    this.x0 = i * size - size / 2; this.z0 = j * size - size / 2;
+    this.group.name = `chunk ${key}`;
+  }
+  get cx() { return this.i * this.size; }
+  get cz() { return this.j * this.size; }
+}
+
+export class ChunkManager {
+  private index: MapIndex | null = null;
+  private loaded = new Map<string, Chunk>();
+  private loading = new Set<string>();
+  private buildQueue: Chunk[] = [];
+  readonly root = new THREE.Group();
+  /** metà lato della mappa (bordo invisibile), Infinity se tutta Mira */
+  half = Infinity;
+
+  constructor(private mats: Materials, private waterMat: THREE.MeshStandardMaterial) {
+    this.root.name = 'città';
+  }
+
+  async init() {
+    const res = await fetch(import.meta.env.BASE_URL + 'map/index.json');
+    this.index = await res.json();
+    if (this.index!.size > 0) this.half = this.index!.size / 2;
+  }
+
+  /** da chiamare ogni frame con la posizione del giocatore */
+  update(px: number, pz: number, viewDist: number) {
+    const idx = this.index;
+    if (!idx) return;
+    const S = idx.chunk;
+    const r = Math.ceil((viewDist + S / 2) / S);
+    const ci = Math.floor((px + S / 2) / S), cj = Math.floor((pz + S / 2) / S);
+    for (let i = ci - r; i <= ci + r; i++) for (let j = cj - r; j <= cj + r; j++) {
+      const key = `${i}_${j}`;
+      if (this.loaded.has(key) || this.loading.has(key) || !idx.chunks.includes(key)) continue;
+      if (chunkDist(px, pz, i, j, S) > viewDist + S / 2) continue;
+      this.load(key, i, j, S);
+    }
+    for (const c of this.loaded.values()) {
+      const d = chunkDist(px, pz, c.i, c.j, S);
+      if (d > viewDist + S * 1.5) { this.unload(c); continue; }
+      const want = d < LOD0_DIST ? 0 : 1;
+      if (c.lod !== want && !this.buildQueue.includes(c)) {
+        if (c.lods[want]) this.setLod(c, want);
+        else this.buildQueue.push(c);
+      }
+      c.group.visible = d <= viewDist + S * 0.75;
+    }
+    // costruisce al massimo un blocco per frame (il più vicino)
+    if (this.buildQueue.length) {
+      this.buildQueue.sort((a, b) => chunkDist(px, pz, a.i, a.j, S) - chunkDist(px, pz, b.i, b.j, S));
+      const c = this.buildQueue.shift()!;
+      if (this.loaded.get(c.key) === c) {
+        const want = chunkDist(px, pz, c.i, c.j, S) < LOD0_DIST ? 0 : 1;
+        if (!c.lods[want]) c.lods[want] = this.buildLod(c, want);
+        this.setLod(c, want);
+      }
+    }
+  }
+
+  get pending() { return this.loading.size + this.buildQueue.length; }
+  get chunkCount() { return this.loaded.size; }
+
+  private async load(key: string, i: number, j: number, S: number) {
+    this.loading.add(key);
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL}map/c_${key}.json`);
+      const data: ChunkData = await res.json();
+      const c = new Chunk(key, i, j, S, data);
+      this.buildBase(c);
+      this.loaded.set(key, c);
+      this.root.add(c.group);
+      this.buildQueue.push(c);
+    } finally {
+      this.loading.delete(key);
+    }
+  }
+
+  private unload(c: Chunk) {
+    this.root.remove(c.group);
+    c.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    c.disposables.forEach((d) => d.dispose());
+    this.loaded.delete(c.key);
+    this.buildQueue = this.buildQueue.filter((q) => q !== c);
+  }
+
+  private setLod(c: Chunk, lod: number) {
+    for (let k = 0; k < 2; k++) if (c.lods[k]) c.lods[k]!.visible = k === lod;
+    c.lod = lod;
+  }
+
+  private mesh(geo: THREE.BufferGeometry | null, mat: THREE.Material, parent: THREE.Object3D, cast = false, receive = true) {
+    if (!geo) return;
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = cast; m.receiveShadow = receive;
+    m.matrixAutoUpdate = false;
+    parent.add(m);
+  }
+
+  /** parti comuni ai LOD: suolo, strade, acqua */
+  private buildBase(c: Chunk) {
+    const S = c.size, d = c.data, M = this.mats;
+    // suolo con buchi dove c'è acqua
+    const ground = new THREE.PlaneGeometry(S, S, 1, 1);
+    ground.rotateX(-Math.PI / 2);
+    ground.translate(c.cx, 0, c.cz);
+    ground.setAttribute('uv1', ground.getAttribute('uv').clone());
+    const uv = ground.getAttribute('uv') as THREE.BufferAttribute;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (S / 4), uv.getY(k) * (S / 4));
+    const mask = waterMask(d.water, c.x0, c.z0, S);
+    let groundMat: THREE.Material = M.grass;
+    if (mask) {
+      const gm = M.grass.clone();
+      gm.alphaMap = mask;
+      groundMat = gm;
+      c.disposables.push(mask, gm);
+      // fondale scuro sotto i buchi
+      const bed = new THREE.PlaneGeometry(S, S); bed.rotateX(-Math.PI / 2); bed.translate(c.cx, -1.6, c.cz);
+      this.mesh(bed, M.bed, c.group, false, false);
+    }
+    this.mesh(ground, groundMat, c.group, false, true);
+
+    // strade e marciapiedi
+    const asphalt = new GeoBuilder(), paving = new GeoBuilder(), rails = new GeoBuilder();
+    const rank = (t?: string) => ['primary', 'secondary', 'tertiary'].indexOf(t ?? '') + 1;
+    for (const r of d.roads) {
+      const minor = r.t === 'footway' || r.t === 'path' || r.t === 'cycleway' || r.t === 'steps' || r.t === 'pedestrian';
+      if (minor) { ribbon(paving, r, r.w, ROAD_Y - 0.01, 2.5); continue; }
+      ribbon(asphalt, r, r.w, ROAD_Y + rank(r.t) * 0.002, 6);
+      if (r.sw) ribbon(paving, r, r.w + 3.2, ROAD_Y - 0.01, 2.5);
+    }
+    for (const r of d.rails) ribbon(rails, r, r.w, ROAD_Y - 0.02, 4);
+    this.mesh(asphalt.build(), M.asphalt, c.group);
+    this.mesh(paving.build(), M.paving, c.group);
+    this.mesh(rails.build(), M.rail, c.group);
+
+    // acqua
+    const surf = new GeoBuilder(), banks = new GeoBuilder();
+    const box: [number, number, number, number] = [c.x0, c.z0, c.x0 + S, c.z0 + S];
+    for (const w of d.water) {
+      if ('o' in w) waterPoly(surf, banks, w, box);
+      else ribbon(surf, w, w.w, WATER_Y, 8, { banks });
+    }
+    this.mesh(surf.build(), this.waterMat, c.group, false, true);
+    this.mesh(banks.build(), M.bank, c.group, false, true);
+  }
+
+  private buildLod(c: Chunk, lod: 0 | 1) {
+    const g = new THREE.Group();
+    const b = buildBuildings(c.data.buildings, lod);
+    const cast = lod === 0;
+    this.mesh(b.walls, this.mats.wall, g, cast, true);
+    this.mesh(b.roofs, this.mats.roof, g, cast, true);
+    this.mesh(b.facade, this.mats.facade, g, false, true);
+    c.group.add(g);
+    return g;
+  }
+
+  // ---------- interrogazioni per collisioni ----------
+  private chunkAt(x: number, z: number) {
+    const S = this.index?.chunk ?? 100;
+    return this.loaded.get(`${Math.floor((x + S / 2) / S)}_${Math.floor((z + S / 2) / S)}`);
+  }
+  /** edifici vicini a (x, z) entro r metri (dai blocchi caricati) */
+  buildingsNear(x: number, z: number, r: number, out: number[][] = []) {
+    out.length = 0;
+    const S = this.index?.chunk ?? 100;
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      const c = this.chunkAt(x + dx * S, z + dz * S);
+      if (!c) continue;
+      for (const b of c.data.buildings) {
+        const bb = (b as any)._bb ?? ((b as any)._bb = bboxOf(b.p));
+        if (x + r < bb[0] || x - r > bb[2] || z + r < bb[1] || z - r > bb[3]) continue;
+        out.push(b.p);
+      }
+    }
+    return out;
+  }
+  /** vero se (x, z) è sull'acqua */
+  isWater(x: number, z: number) {
+    const c = this.chunkAt(x, z);
+    if (!c) return false;
+    for (const w of c.data.water) {
+      if ('o' in w) {
+        if (pointInPoly(x, z, w.o) && !w.h.some((h) => pointInPoly(x, z, h))) return true;
+      } else if (distToLine(x, z, w.p) < w.w / 2) return true;
+    }
+    return false;
+  }
+  get waterLevel() { return WATER_Y; }
+}
+
+function chunkDist(px: number, pz: number, i: number, j: number, S: number) {
+  // distanza dal giocatore al rettangolo del blocco
+  const dx = Math.max(Math.abs(px - i * S) - S / 2, 0), dz = Math.max(Math.abs(pz - j * S) - S / 2, 0);
+  return Math.hypot(dx, dz);
+}
+function bboxOf(p: number[]) {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); }
+  return [a, b, c, d];
+}
+function distToLine(x: number, z: number, p: number[]) {
+  let best = Infinity;
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3];
+    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+    best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz));
+  }
+  return best;
+}

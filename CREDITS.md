@@ -8,3 +8,9 @@
 ## Asset
 | File | Fonte | Autore | Licenza |
 |---|---|---|---|
+| `public/assets/tex/asphalt_*` | ambientCG – Asphalt031 (https://ambientcg.com/a/Asphalt031) | ambientCG | CC0 1.0 |
+| `public/assets/tex/plaster_*` | ambientCG – Plaster002 (https://ambientcg.com/a/Plaster002) | ambientCG | CC0 1.0 |
+| `public/assets/tex/roof_*` | ambientCG – RoofingTiles006 (https://ambientcg.com/a/RoofingTiles006) | ambientCG | CC0 1.0 |
+| `public/assets/tex/paving_*` | ambientCG – PavingStones070 (https://ambientcg.com/a/PavingStones070) | ambientCG | CC0 1.0 |
+| `public/assets/tex/grass_*` | ambientCG – Grass004 (https://ambientcg.com/a/Grass004) | ambientCG | CC0 1.0 |
+| Atlante facciate, normal map dell'acqua, cielo | generati dal codice (`src/world/facade.ts`, `terrain.ts`, `sky.ts`) | progetto | — |
