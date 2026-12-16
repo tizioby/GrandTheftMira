@@ -1,11 +1,28 @@
 // Volto di Santiago: la foto (public/assets/tex/santiago_volto.jpg) proiettata da davanti sulla testa,
-// intera e senza deformazioni, come un proiettore puntato sul viso. Copre la pelle e gli occhi del modello;
-// solo il bordo dell'ovale sfuma nella pelle. Le coordinate nella foto si calcolano una volta sulla posa di riposo
-// e viaggiano con i vertici, quindi l'immagine segue le animazioni.
+// intera e senza deformazioni (una sola scala), come un proiettore puntato sul viso: il viso della foto,
+// dall'attaccatura dei capelli al mento, copre tutto il davanti della testa, occhi del modello compresi.
+// Il viso del modello è già liscio (tools/build-character.ts), quindi niente lineamenti sotto la foto.
+// Le coordinate nella foto si calcolano sulla posa di riposo e viaggiano con i vertici: l'immagine segue le animazioni.
 import * as THREE from 'three';
 
-// nella foto (pixel dell'originale 249×297): centro degli occhi e ovale del viso
-const PHOTO = { w: 249, h: 297, eyeL: [76.6, 93.8], eyeR: [162.5, 98.4], chin: 269, oval: { cx: 122, cy: 158, rx: 84, ry: 124 } };
+// nella foto (pixel dell'originale 249×297): attaccatura dei capelli, mento, centro del viso, ovale da mostrare
+const PHOTO = { w: 249, h: 297, top: 40, chin: 269, midX: 116 };
+// contorno del viso nella foto (attaccatura, tempie, guance, mascella, mento): fuori c'è sfondo, orecchie o maglia
+const OUTLINE = [[62, 38], [118, 30], [178, 40], [208, 72], [214, 112], [208, 158], [194, 200], [172, 238], [138, 264], [104, 270], [76, 254], [54, 216], [42, 168], [36, 112], [44, 70]];
+const FEATHER = 9; // pixel di sfumatura verso l'interno
+/** distanza dal bordo del contorno, positiva dentro */
+function insideOutline(x: number, y: number) {
+  let inside = false, best = Infinity;
+  for (let i = 0, j = OUTLINE.length - 1; i < OUTLINE.length; j = i++) {
+    const [xi, yi] = OUTLINE[i], [xj, yj] = OUTLINE[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    const dx = xj - xi, dy = yj - yi, t = Math.max(0, Math.min(1, ((x - xi) * dx + (y - yi) * dy) / (dx * dx + dy * dy)));
+    best = Math.min(best, Math.hypot(x - xi - t * dx, y - yi - t * dy));
+  }
+  return inside ? best : -best;
+}
+// sul modello (metri): attaccatura dei capelli sul davanti e mento
+const MODEL = { top: 1.765, chin: 1.577 };
 
 export function photoFace(model: THREE.Object3D, url: string) {
   model.updateMatrixWorld(true);
@@ -28,43 +45,18 @@ export function photoFace(model: THREE.Object3D, url: string) {
   const up = new THREE.Vector3(0, 1, 0);
   const fwd = eyeA.clone().add(eyeB).multiplyScalar(0.5).sub(headPos).setY(0).normalize();
   const right = new THREE.Vector3().crossVectors(up, fwd).normalize();
-  // la foto si adatta alla testa senza deformarsi dentro: larghezza dagli occhi, altezza dagli occhi al mento
-  const scr = (p: THREE.Vector3) => new THREE.Vector2(p.dot(right), -p.dot(up));
-  let [sl, sr] = [scr(eyeA), scr(eyeB)];
-  if (sl.x > sr.x) [sl, sr] = [sr, sl];
   const headCenter = headPos.clone().addScaledVector(up, 0.08);
-  // mento: il punto più basso della testa sul davanti, al centro
-  const body = meshes.find((m) => m !== eyes && /hero|body/i.test(m.name))!;
-  const midX = (sl.x + sr.x) / 2;
-  let chinY = -Infinity;
-  const bsi = body.geometry.getAttribute('skinIndex'), bsw = body.geometry.getAttribute('skinWeight');
-  const bHead = body.skeleton.bones.indexOf(head);
-  for (let i = 0, n = body.geometry.getAttribute('position').count; i < n; i++) {
-    let wh = 0;
-    for (let k = 0; k < 4; k++) if (bsi.getComponent(i, k) === bHead) wh += bsw.getComponent(i, k);
-    if (wh < 0.6) continue; // la testa (sul mento il peso scende verso 0,7), non il collo
-    const p = rest(body, i);
-    if (p.clone().sub(headCenter).dot(fwd) < 0.075 || p.y < headPos.y - 0.25) continue;
-    const q = scr(p);
-    if (Math.abs(q.x - midX) < 0.012 && p.y < headPos.y + 0.05) chinY = Math.max(chinY, q.y);
-  }
-  const [pl, pr] = [PHOTO.eyeL, PHOTO.eyeR];
-  const kx = (pr[0] - pl[0]) / (sr.x - sl.x);
-  const eyeYm = (sl.y + sr.y) / 2, eyeYp = (pl[1] + pr[1]) / 2;
-  const ky = (PHOTO.chin - eyeYp) / (chinY - eyeYm);
-  const tilt = (pr[1] - pl[1]) / (pr[0] - pl[0]); // la testa nella foto è un po' inclinata
-  const toPhoto = (p: THREE.Vector3) => {
-    const q = scr(p);
-    const u = pl[0] + (q.x - sl.x) * kx;
-    return new THREE.Vector2(u, eyeYp + (q.y - eyeYm) * ky + (u - (pl[0] + pr[0]) / 2) * tilt);
-  };
-  const { cx, cy, rx, ry } = PHOTO.oval;
+  // una sola scala: l'altezza del viso della foto diventa l'altezza del viso del modello
+  const k = (PHOTO.chin - PHOTO.top) / (MODEL.top - MODEL.chin);
+  const toPhoto = (p: THREE.Vector3) => new THREE.Vector2(PHOTO.midX + p.dot(right) * k, PHOTO.top + (MODEL.top - p.y) * k);
 
   const tex = new THREE.TextureLoader().load(url);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  // i bulbi oculari del modello non servono: gli occhi sono quelli della foto, e spunterebbero come righe scure
+  eyes.visible = false;
   for (const m of meshes) {
-    if (m !== eyes && !/hero|body/i.test(m.name)) continue;
+    if (!/hero|body/i.test(m.name)) continue;
     const pos = m.geometry.getAttribute('position'), n = pos.count;
     const nrm = m.geometry.getAttribute('normal');
     const si = m.geometry.getAttribute('skinIndex'), sw = m.geometry.getAttribute('skinWeight');
@@ -75,14 +67,13 @@ export function photoFace(model: THREE.Object3D, url: string) {
     for (let i = 0; i < n; i++) {
       let wh = 0;
       for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k); if (b === headIdx || b === neckIdx) wh += sw.getComponent(i, k); }
-      if (m !== eyes && wh < 0.3) continue;
+      if (wh < 0.3) continue;
       const p = rest(m, i);
       const uv = toPhoto(p);
-      const d = Math.hypot((uv.x - cx) / rx, (uv.y - cy) / ry);
       // solo la parte che guarda avanti: niente foto sulle orecchie e dietro la testa
       nv.fromBufferAttribute(nrm, i).transformDirection(m.matrixWorld);
-      const facing = m === eyes ? 1 : THREE.MathUtils.smoothstep(nv.dot(fwd), -0.15, 0.3) * THREE.MathUtils.smoothstep(p.clone().sub(headCenter).dot(fwd), 0, 0.04);
-      const w = (1 - THREE.MathUtils.smoothstep(d, 0.72, 1)) * facing * Math.min(1, wh * 1.5 + (m === eyes ? 1 : 0));
+      const facing = THREE.MathUtils.smoothstep(nv.dot(fwd), -0.3, 0.1) * THREE.MathUtils.smoothstep(p.clone().sub(headCenter).dot(fwd), -0.01, 0.03);
+      const w = THREE.MathUtils.smoothstep(insideOutline(uv.x, uv.y), 0, FEATHER) * facing * Math.min(1, wh * 1.5);
       // la texture ha l'origine in basso (flipY): la riga 0 della foto è v = 1
       attr[i * 3] = uv.x / PHOTO.w; attr[i * 3 + 1] = 1 - uv.y / PHOTO.h; attr[i * 3 + 2] = w;
     }
@@ -104,7 +95,6 @@ export function photoFace(model: THREE.Object3D, url: string) {
     };
     mat.customProgramCacheKey = () => 'face-photo';
     // gli occhi sono sfere lucide: con la foto sopra diventano pelle opaca
-    if (m === eyes) { mat.roughness = 0.6; mat.metalness = 0; }
     m.material = mat;
   }
 }

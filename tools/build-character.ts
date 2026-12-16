@@ -81,17 +81,19 @@ const buffer = root.listBuffers()[0];
 for (const n of root.listNodes()) if (n.getName() === 'Eyebrows') { n.getMesh()?.dispose(); n.dispose(); }
 
 // ---------- viso liscio ----------
-// Naso, labbra e orbite del modello litigano con la foto proiettata: nella zona del viso la superficie diventa
-// una cupola liscia (una quadrica adattata a guance, fronte e mento), e gli occhi vengono spianati su di essa.
+// Naso, labbra e orbite litigano con la foto proiettata. Il davanti della testa diventa una mappa di profondità
+// (griglia da 1,5 mm vista da davanti); un'apertura e una chiusura morfologica con un disco di 2 cm tolgono quello
+// che sporge (naso, labbra, sopracciglia) e riempiono quello che rientra (orbite), poi una sfocatura la rende liscia.
+// Restano la rotondità di fronte, guance e mento. Gli occhi vengono spianati a filo della pelle nuova.
 {
   const restB = restOf(doc);
-  const headIdxOf = (skinJoints: Node[]) => skinJoints.findIndex((j) => j.getName() === 'Head');
   const headZ = new THREE.Vector3().setFromMatrixPosition(restB.get('Head')!.world).z;
   const bodyNode = root.listNodes().find((n) => n.getName() === 'SuperHero_Male')!;
   const eyesNode = root.listNodes().find((n) => n.getName() === 'Eyes')!;
   const bodyPrim = bodyNode.getMesh()!.listPrimitives()[0], eyesPrim = eyesNode.getMesh()!.listPrimitives()[0];
-  const hIdx = headIdxOf(bodyNode.getSkin()!.listJoints());
-  const pos = bodyPrim.getAttribute('POSITION')!, joints = bodyPrim.getAttribute('JOINTS_0')!, weights = bodyPrim.getAttribute('WEIGHTS_0')!;
+  const hIdx = bodyNode.getSkin()!.listJoints().findIndex((j) => j.getName() === 'Head');
+  const pos = bodyPrim.getAttribute('POSITION')!;
+  const joints = bodyPrim.getAttribute('JOINTS_0')!, weights = bodyPrim.getAttribute('WEIGHTS_0')!;
   const n = pos.getCount(), P: number[][] = [], wHead: number[] = [];
   const j4: number[] = [], w4: number[] = [];
   for (let i = 0; i < n; i++) {
@@ -101,63 +103,123 @@ for (const n of root.listNodes()) if (n.getName() === 'Eyebrows') { n.getMesh()?
     for (let k = 0; k < 4; k++) if (j4[k] === hIdx) w += w4[k];
     wHead.push(w);
   }
-  // occhi e mento
-  const eyesPos = eyesPrim.getAttribute('POSITION')!;
-  let eyeY = 0;
-  for (let i = 0; i < eyesPos.getCount(); i++) eyeY += eyesPos.getElement(i, [])[1] / eyesPos.getCount();
-  let chinY = Infinity;
-  // mento: il punto più basso sul davanti, al centro (lì il peso della testa è già sceso verso 0,7)
-  for (let i = 0; i < n; i++) if (wHead[i] > 0.6 && P[i][2] > headZ + 0.075 && Math.abs(P[i][0]) < 0.012) chinY = Math.min(chinY, P[i][1]);
-  const cy = (eyeY + chinY) / 2 + 0.01, rx = 0.07, ry = (eyeY - chinY) / 2 + 0.055;
-  const front = (p: number[]) => p[2] > headZ + 0.015;
-  const dist = (p: number[]) => Math.hypot(p[0] / rx, (p[1] - cy) / ry);
-  // quadrica z = a + b x + c y + d x² + e x y + f y² sui punti attorno ai lineamenti
-  const terms = (x: number, y: number) => [1, x, y, x * x, x * y, y * y];
-  const AtA = Array.from({ length: 6 }, () => new Array(6).fill(0)), Atb = new Array(6).fill(0);
-  for (let i = 0; i < n; i++) {
-    const p = P[i], d = dist(p);
-    if (wHead[i] < 0.6 || !front(p) || d < 0.9 || d > 1.35) continue;
-    const t = terms(p[0], p[1] - cy);
-    for (let a = 0; a < 6; a++) { Atb[a] += t[a] * p[2]; for (let b = 0; b < 6; b++) AtA[a][b] += t[a] * t[b]; }
+  // mappa di profondità: per ogni cella la superficie più avanti (triangoli della testa rivolti in avanti)
+  const X0 = -0.1, Y0 = 1.52, C = 0.0015, GW = Math.round(0.2 / C), GH = Math.round(0.3 / C);
+  const H = new Float32Array(GW * GH).fill(NaN);
+  const idx = bodyPrim.getIndices()!.getArray()!;
+  for (let t = 0; t < idx.length; t += 3) {
+    const [A, B, Cc] = [P[idx[t]], P[idx[t + 1]], P[idx[t + 2]]];
+    if ([idx[t], idx[t + 1], idx[t + 2]].some((i) => wHead[i] < 0.3 || P[i][2] < headZ)) continue;
+    const nz = (B[0] - A[0]) * (Cc[1] - A[1]) - (B[1] - A[1]) * (Cc[0] - A[0]);
+    if (nz <= 0) continue; // rivolto all'indietro
+    const gx = (p: number[]) => (p[0] - X0) / C, gy = (p: number[]) => (p[1] - Y0) / C;
+    const minX = Math.max(0, Math.floor(Math.min(gx(A), gx(B), gx(Cc)))), maxX = Math.min(GW - 1, Math.ceil(Math.max(gx(A), gx(B), gx(Cc))));
+    const minY = Math.max(0, Math.floor(Math.min(gy(A), gy(B), gy(Cc)))), maxY = Math.min(GH - 1, Math.ceil(Math.max(gy(A), gy(B), gy(Cc))));
+    for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+      const px = X0 + x * C, py = Y0 + y * C;
+      const d = (B[1] - Cc[1]) * (A[0] - Cc[0]) + (Cc[0] - B[0]) * (A[1] - Cc[1]);
+      const l1 = ((B[1] - Cc[1]) * (px - Cc[0]) + (Cc[0] - B[0]) * (py - Cc[1])) / d;
+      const l2 = ((Cc[1] - A[1]) * (px - Cc[0]) + (A[0] - Cc[0]) * (py - Cc[1])) / d;
+      const l3 = 1 - l1 - l2;
+      if (l1 < -1e-4 || l2 < -1e-4 || l3 < -1e-4) continue;
+      const z = l1 * A[2] + l2 * B[2] + l3 * Cc[2], k = y * GW + x;
+      if (!(H[k] >= z)) H[k] = z;
+    }
   }
-  const coef = solveLinear(AtA, Atb);
-  const dome = (x: number, y: number) => terms(x, y - cy).reduce((s, t, k) => s + t * coef[k], 0);
-  let moved = 0;
+  // disco piatto: erosione/dilatazione (minimo/massimo dentro il disco), le celle vuote non contano
+  const R = Math.round(0.02 / C), disk: [number, number][] = [];
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) if (dx * dx + dy * dy <= R * R) disk.push([dx, dy]);
+  const morph = (src: Float32Array, max: boolean) => {
+    const out = new Float32Array(src.length).fill(NaN);
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+      if (Number.isNaN(src[y * GW + x])) continue;
+      let v = max ? -Infinity : Infinity;
+      for (const [dx, dy] of disk) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= GW || yy >= GH) continue;
+        const s = src[yy * GW + xx];
+        if (!Number.isNaN(s)) v = max ? Math.max(v, s) : Math.min(v, s);
+      }
+      out[y * GW + x] = v;
+    }
+    return out;
+  };
+  const blur = (src: Float32Array, sigma: number) => {
+    const r = Math.ceil(sigma * 3), ker = Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-((i - r) ** 2) / (2 * sigma * sigma)));
+    const pass = (a: Float32Array, horiz: boolean) => {
+      const out = new Float32Array(a.length).fill(NaN);
+      for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+        if (Number.isNaN(a[y * GW + x])) continue;
+        let s = 0, sw = 0;
+        for (let i = -r; i <= r; i++) {
+          const xx = horiz ? x + i : x, yy = horiz ? y : y + i;
+          if (xx < 0 || yy < 0 || xx >= GW || yy >= GH) continue;
+          const v = a[yy * GW + xx];
+          if (!Number.isNaN(v)) { s += v * ker[i + r]; sw += ker[i + r]; }
+        }
+        out[y * GW + x] = s / sw;
+      }
+      return out;
+    };
+    return pass(pass(src, true), false);
+  };
+  const opened = morph(morph(H, false), true);
+  const closed = morph(morph(opened, true), false);
+  const S = blur(closed, 0.006 / C);
+  const sample = (x: number, y: number) => {
+    const fx = (x - X0) / C, fy = (y - Y0) / C, x0 = Math.floor(fx), y0 = Math.floor(fy);
+    let s = 0, sw = 0;
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const xx = x0 + dx, yy = y0 + dy;
+      if (xx < 0 || yy < 0 || xx >= GW || yy >= GH) continue;
+      const v = S[yy * GW + xx];
+      if (Number.isNaN(v)) continue;
+      const w = (1 - Math.abs(fx - xx)) * (1 - Math.abs(fy - yy));
+      s += v * w; sw += w;
+    }
+    return sw > 0.05 ? s / sw : NaN;
+  };
+  // zona del viso: dall'attaccatura dei capelli al mento, da tempia a tempia; sfuma verso il bordo
+  const top = 1.775, chin = 1.575, cy = (top + chin) / 2, ry = (top - chin) / 2 + 0.01, rx = 0.068;
+  const dist = (p: number[]) => Math.hypot(p[0] / rx, (p[1] - cy) / ry);
+  const changed = new Set<number>();
   for (let i = 0; i < n; i++) {
     const p = P[i];
-    if (wHead[i] < 0.4 || !front(p)) continue;
-    const w = (1 - THREE.MathUtils.smoothstep(dist(p), 0.72, 1.08)) * Math.min(1, (wHead[i] - 0.4) * 4);
-    if (w <= 0) continue;
-    p[2] = p[2] * (1 - w) + dome(p[0], p[1]) * w;
+    if (wHead[i] < 0.3 || p[2] < headZ + 0.01) continue;
+    const w = (1 - THREE.MathUtils.smoothstep(dist(p), 0.75, 1.1)) * Math.min(1, wHead[i] * 2);
+    const z = sample(p[0], p[1]);
+    if (w <= 0 || Number.isNaN(z)) continue;
+    p[2] = p[2] * (1 - w) + z * w;
     pos.setElement(i, p);
-    moved++;
+    changed.add(i);
   }
-  // occhi: la parte davanti spianata a filo della cupola
+  // occhi spianati a filo della pelle nuova
+  const eyesPos = eyesPrim.getAttribute('POSITION')!;
   for (let i = 0; i < eyesPos.getCount(); i++) {
     const p = eyesPos.getElement(i, []);
-    const z = dome(p[0], p[1]);
-    if (p[2] > z - 0.02) { p[2] = z - 0.0006; eyesPos.setElement(i, p); }
+    const z = sample(p[0], p[1]);
+    if (!Number.isNaN(z) && p[2] > z - 0.02) { p[2] = z - 0.0008; eyesPos.setElement(i, p); }
   }
-  // normali di nuovo calcolate (saldate sulle cuciture) dove la forma è cambiata
+  // normali ricalcolate (saldate sulle cuciture) dove la forma è cambiata
   for (const prim of [bodyPrim, eyesPrim]) {
-    const pa = prim.getAttribute('POSITION')!, na = prim.getAttribute('NORMAL')!, idx = prim.getIndices()!.getArray()!;
+    const pa = prim.getAttribute('POSITION')!, na = prim.getAttribute('NORMAL')!, ix = prim.getIndices()!.getArray()!;
     const m = pa.getCount(), key = (p: number[]) => p.map((v) => Math.round(v * 5000)).join(',');
     const acc = new Map<string, THREE.Vector3>(), pts: number[][] = [];
     for (let i = 0; i < m; i++) pts.push(pa.getElement(i, []));
-    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
-    for (let t = 0; t < idx.length; t += 3) {
-      A.fromArray(pts[idx[t]]); B.fromArray(pts[idx[t + 1]]); C.fromArray(pts[idx[t + 2]]);
-      const fn = B.sub(A).cross(C.sub(A));
-      for (let k = 0; k < 3; k++) { const kk = key(pts[idx[t + k]]); (acc.get(kk) ?? acc.set(kk, new THREE.Vector3()).get(kk)!).add(fn); }
+    const A = new THREE.Vector3(), B = new THREE.Vector3(), Cv = new THREE.Vector3();
+    for (let t = 0; t < ix.length; t += 3) {
+      A.fromArray(pts[ix[t]]); B.fromArray(pts[ix[t + 1]]); Cv.fromArray(pts[ix[t + 2]]);
+      const fn = B.sub(A).cross(Cv.sub(A));
+      for (let k = 0; k < 3; k++) { const kk = key(pts[ix[t + k]]); (acc.get(kk) ?? acc.set(kk, new THREE.Vector3()).get(kk)!).add(fn); }
     }
     for (let i = 0; i < m; i++) {
-      const p = pts[i];
-      if (prim === bodyPrim && (wHead[i] < 0.4 || !front(p) || dist(p) > 1.12)) continue;
-      if (prim === eyesPrim && p[2] < dome(p[0], p[1]) - 0.001) continue;
-      na.setElement(i, acc.get(key(p))!.clone().normalize().toArray());
+      if (prim === bodyPrim && !changed.has(i)) continue;
+      if (prim === eyesPrim) { const z = sample(pts[i][0], pts[i][1]); if (Number.isNaN(z) || pts[i][2] < z - 0.002) continue; }
+      na.setElement(i, acc.get(key(pts[i]))!.clone().normalize().toArray());
     }
   }
-  console.log('viso liscio: vertici spostati', moved, 'mento', chinY.toFixed(3), 'occhi', eyeY.toFixed(3));
+  const prof = [1.76, 1.72, 1.7, 1.68, 1.66, 1.64, 1.62, 1.6, 1.58].map((y) => sample(0, y).toFixed(3));
+  console.log('viso liscio: vertici spostati', changed.size, 'profilo al centro', prof.join(' '));
 }
 
 // ---------- animazioni ----------
