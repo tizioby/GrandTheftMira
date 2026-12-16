@@ -49,4 +49,4 @@ Rispondi sempre in italiano.
 - Niente servizi a pagamento o chiavi API senza chiedere
 - Non aggiungere funzioni non richieste
 - Storia ("Brenta Nera"): solo dopo l'MVP; trama in STORIA.md da far approvare; missioni come JSON
-- Volto di Santiago: chiedere la foto all'utente quando serve; fino ad allora modello provvisorio
+- Protagonista: Santiago Donini. Volto: chiedere la foto all'utente quando serve; fino ad allora modello provvisorio
