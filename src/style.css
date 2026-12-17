@@ -207,6 +207,7 @@ body.paused #hud > :not(.fps), body.map-open #hud { opacity: 0; pointer-events: 
   padding: 10px 18px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   box-shadow: 0 10px 30px rgba(0,0,0,.5); animation: fade-in .15s; }
 .fm-tip b { font-size: 15px; }
+.fm-go { margin-top: 8px; padding: 8px 16px; border: 0; border-radius: 10px; background: #ff3d81; color: #fff; font: 700 13px system-ui, sans-serif; cursor: pointer; }
 .fm-tip span { font-size: 12px; opacity: .7; }
 
 /* schermata di caricamento (in index.html, visibile prima ancora del codice) */

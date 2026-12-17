@@ -4,17 +4,18 @@
 
 import { ICONS, drawIcon, icon, type IconName } from './icons';
 import { HOME, GARAGE } from '../world/places';
+import { findRoute, routeLength } from '../world/route';
 
 const BASE = import.meta.env.BASE_URL;
 
-export interface Marker { kind: 'shop' | 'mission' | 'car' | 'player' | 'place'; x: number; z: number; label?: string; sub?: string; icon?: string }
+export interface Marker { kind: 'shop' | 'mission' | 'car' | 'player' | 'place' | 'waypoint'; x: number; z: number; label?: string; sub?: string; icon?: string }
 
 const SHOP_ICON: Record<string, [string, string]> = {
   bar: ['cup', 'Bar'], ristorante: ['fork', 'Ristorante'], alimentari: ['cart', 'Alimentari'],
   farmacia: ['cross', 'Farmacia'], tabacchi: ['smoke', 'Tabacchi'], negozio: ['bag', 'Negozio'],
   vestiti: ['shirt', 'Abbigliamento'], parrucchiere: ['scissors', 'Parrucchiere'], armeria: ['target', 'Armeria'], officina: ['wrench', 'Officina'],
 };
-const KIND_COLOR: Record<Marker['kind'], string> = { place: '#49e58f', shop: '#38c6ff', mission: '#ffc23d', car: '#ff5fa2', player: '#ffffff' };
+const KIND_COLOR: Record<Marker['kind'], string> = { waypoint: '#ff3d81', place: '#49e58f', shop: '#38c6ff', mission: '#ffc23d', car: '#ff5fa2', player: '#ffffff' };
 
 /** immagini e punti d'interesse della mappa, condivisi da minimappa e mappa intera */
 export class MapData {
@@ -24,6 +25,59 @@ export class MapData {
   om: [number, number] = [1, 1];
   markers: Marker[] = [];
   private tiles = new Map<string, HTMLImageElement | null>();
+  /** segnalino scelto dal giocatore e percorso (coppie x, z) fin lì */
+  waypoint: { x: number; z: number; label: string } | null = null;
+  route: number[] | null = null;
+  /** metri di percorso da fare (0 se non c'è) */
+  routeLeft = 0;
+  onArrive: () => void = () => {};
+  private routing = false; private lastRoute = 0;
+
+  /** mette il segnalino e calcola la strada da (px, pz) */
+  async setWaypoint(x: number, z: number, label: string, px: number, pz: number) {
+    this.waypoint = { x, z, label }; this.route = null; this.routeLeft = 0;
+    await this.reroute(px, pz);
+  }
+  clearWaypoint() { this.waypoint = null; this.route = null; this.routeLeft = 0; }
+  private async reroute(px: number, pz: number) {
+    const w = this.waypoint;
+    if (!w || this.routing) return;
+    this.routing = true; this.lastRoute = performance.now();
+    try {
+      const r = await findRoute({ x: px, z: pz }, w);
+      if (this.waypoint === w) { this.route = r; this.routeLeft = r ? routeLength(r) : 0; }
+    } finally { this.routing = false; }
+  }
+  /** ogni fotogramma: toglie il tratto già fatto, ricalcola se si esce di strada, avvisa all'arrivo */
+  track(px: number, pz: number) {
+    const w = this.waypoint;
+    if (!w) return;
+    if (Math.hypot(w.x - px, w.z - pz) < 14) { this.clearWaypoint(); this.onArrive(); return; }
+    const r = this.route;
+    if (!r) { if (performance.now() - this.lastRoute > 4000) void this.reroute(px, pz); return; }
+    // punto del percorso più vicino (tra i prossimi) e distanza da quello
+    let bi = 0, bd = Infinity;
+    for (let i = 0; i < r.length; i += 2) {
+      const d = Math.hypot(r[i] - px, r[i + 1] - pz);
+      if (d < bd) { bd = d; bi = i; }
+      if (d > 600 && bi) break;
+    }
+    if (bd > 35) { if (performance.now() - this.lastRoute > 3000) void this.reroute(px, pz); return; }
+    if (bi > 0) { r.splice(0, bi, px, pz); }
+    else { r[0] = px; r[1] = pz; }
+    this.routeLeft = routeLength(r);
+  }
+  /** disegna il percorso (nello stesso sistema di drawWorld: centrato in cx, cz, s pixel per metro) */
+  drawRoute(g: CanvasRenderingContext2D, cx: number, cz: number, s: number, w: number) {
+    const r = this.route;
+    if (!r || r.length < 4) return;
+    g.save();
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    const path = () => { g.beginPath(); for (let i = 0; i < r.length; i += 2) { const x = (r[i] - cx) * s, y = (r[i + 1] - cz) * s; if (i) g.lineTo(x, y); else g.moveTo(x, y); } };
+    path(); g.strokeStyle = '#0d1219'; g.lineWidth = w + 3; g.stroke();
+    path(); g.strokeStyle = '#ff3d81'; g.lineWidth = w; g.stroke();
+    g.restore();
+  }
 
   async load() {
     const [ti, pois, mis] = await Promise.all([
@@ -157,15 +211,17 @@ export class Minimap {
     g.rotate(rot);
     g.imageSmoothingQuality = 'high';
     this.data.drawWorld(g, px, pz, s, r * 1.5);
+    this.data.drawRoute(g, px, pz, s, 3.5 * dpr);
     g.rotate(-rot);
     // segnalini: dentro il cerchio, le missioni restano sul bordo anche se lontane
     const cos = Math.cos(rot), sin = Math.sin(rot);
-    const all = car ? [...this.data.markers, { kind: 'car', x: car.x, z: car.z, icon: 'car' } as Marker] : this.data.markers;
+    const all = car ? [...this.data.markers, { kind: 'car', x: car.x, z: car.z, icon: 'car' } as Marker] : [...this.data.markers];
+    if (this.data.waypoint) all.push({ kind: 'waypoint', x: this.data.waypoint.x, z: this.data.waypoint.z, icon: 'pin' });
     for (const m of all) {
       const dx = (m.x - px) * s, dz = (m.z - pz) * s;
       let x = dx * cos - dz * sin, y = dx * sin + dz * cos;
       const d = Math.hypot(x, y), lim = r - 12 * dpr;
-      if (d > lim) { if (m.kind !== 'mission') continue; x *= lim / d; y *= lim / d; }
+      if (d > lim) { if (m.kind !== 'mission' && m.kind !== 'waypoint') continue; x *= lim / d; y *= lim / d; }
       glyph(g, m, x, y, (m.kind === 'shop' ? 7 : 9) * dpr);
     }
     // giocatore
@@ -279,18 +335,33 @@ export class FullMap {
 
   private toScreen(x: number, z: number) { return [innerWidth / 2 + (x - this.cx) * this.s, innerHeight / 2 + (z - this.cz) * this.s]; }
 
+  private fmt(d: number) { return d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'; }
+
   private pick(sx: number, sy: number) {
     let best: Marker | null = null, bd = 22;
-    for (const m of this.visible()) {
+    const w = this.data.waypoint;
+    const list = w ? [...this.visible(), { kind: 'waypoint', x: w.x, z: w.z, label: w.label, icon: 'pin' } as Marker] : this.visible();
+    for (const m of list) {
       const [x, y] = this.toScreen(m.x, m.z), d = Math.hypot(x - sx, y - sy);
       if (d < bd) { bd = d; best = m; }
     }
-    this.selected = best;
-    this.tip.hidden = !best;
-    if (best) {
-      const dist = Math.hypot(best.x - this.player.x, best.z - this.player.z);
-      this.tip.innerHTML = `<b>${best.label ?? ''}</b><span>${best.sub ? best.sub + ' · ' : ''}${dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km'}</span>`;
-    }
+    // toccando il suolo si sceglie un punto qualunque
+    this.selected = best ?? { kind: 'waypoint', x: this.cx + (sx - innerWidth / 2) / this.s, z: this.cz + (sy - innerHeight / 2) / this.s, label: 'Punto sulla mappa', icon: 'pin' };
+    this.tipFor(this.selected);
+  }
+
+  private tipFor(m: Marker) {
+    const w = this.data.waypoint, isWp = !!w && Math.hypot(m.x - w.x, m.z - w.z) < 1;
+    const dist = Math.hypot(m.x - this.player.x, m.z - this.player.z);
+    const road = isWp && this.data.routeLeft ? ` · strada ${this.fmt(this.data.routeLeft)}` : '';
+    this.tip.hidden = false;
+    this.tip.innerHTML = `<b>${m.label ?? ''}</b><span>${m.sub ? m.sub + ' · ' : ''}${this.fmt(dist)}${road}</span><button class="fm-go">${isWp ? 'Togli segnalino' : 'Segna e guidami'}</button>`;
+    this.tip.querySelector('.fm-go')!.addEventListener('click', () => {
+      if (isWp) { this.data.clearWaypoint(); this.tip.hidden = true; this.selected = null; return; }
+      const label = m.label ?? 'Segnalino';
+      this.tip.hidden = true;
+      void this.data.setWaypoint(m.x, m.z, label, this.player.x, this.player.z).then(() => { if (this.selected === m && this.open) this.tipFor(m); });
+    });
   }
 
   private draw() {
@@ -319,6 +390,17 @@ export class FullMap {
         g.fillStyle = '#fff'; g.fillText(m.label ?? '', x, y + 16);
       }
       if (m === this.selected) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 19, 0, Math.PI * 2); g.stroke(); }
+    }
+    // percorso e segnalino
+    g.save(); g.translate(innerWidth / 2, innerHeight / 2);
+    this.data.drawRoute(g, this.cx, this.cz, this.s, 4);
+    g.restore();
+    const wp = this.data.waypoint;
+    if (wp) { const [x, y] = this.toScreen(wp.x, wp.z); glyph(g, { kind: 'waypoint', x: wp.x, z: wp.z, icon: 'pin' }, x, y, 13); }
+    if (this.selected && !this.visible().includes(this.selected) && this.selected.kind === 'waypoint' && !(wp && Math.hypot(this.selected.x - wp.x, this.selected.z - wp.z) < 1)) {
+      const [x, y] = this.toScreen(this.selected.x, this.selected.z);
+      g.strokeStyle = '#ff3d81'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#ff3d81'; g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill();
     }
     const [px, py] = this.toScreen(this.player.x, this.player.z);
     const pulse = 14 + 6 * Math.sin(performance.now() / 300);

@@ -69,6 +69,7 @@ const fps = new FpsCounter(hud);
 // interfaccia: minimappa con vita e stamina, mappa intera, pausa
 const mapData = new MapData();
 const minimap = new Minimap(hud, mapData);
+mapData.onArrive = () => showToast('Sei arrivato');
 const fullMap = new FullMap(mapData);
 const pause = new PauseMenu(hud, input.touch, santiago.wardrobe);
 function openMap() {
@@ -534,6 +535,7 @@ renderer.setAnimationLoop(() => {
   const mp = inside && interior.shop ? interior.shop : car ? car.pos : santiago.pos;
   minimap.update(dt, mp.x, mp.z, Math.atan2(camDir.x, camDir.z), car ? car.heading : santiago.heading, car ? Math.abs(car.speed) : 0, car || !(ownCar ?? myCar) ? null : (ownCar ?? myCar)!.pos);
   minimap.setStatus(santiago.health / 100, santiago.stamina / 100, santiago.tired);
+  mapData.track(mp.x, mp.z);
   fps.tick();
   if (debug.frames >= 8 && debug.chunks > 0) hideLoading(); // i primi blocchi della città ci sono
   debug.frames++; debug.fps = fps.value; debug.chunks = world.chunkCount; debug.inside = inside; debug.driving = insideCar;
