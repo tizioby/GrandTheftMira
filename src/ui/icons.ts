@@ -22,6 +22,11 @@ export const ICONS = {
   burst: { d: 'M12 1l2.4 6.3L21 5l-3.3 5.9L23 14l-6.6.9L17 22l-5-4.5L7 22l.6-7.1L1 14l5.3-3.1L3 5l6.6 2.3z', fill: true },
   run: { d: 'M5 6l6 6-6 6M13 6l6 6-6 6' },
   fist: { d: 'M7 11V7.5a1.5 1.5 0 0 1 3 0V11M10 10V6.5a1.5 1.5 0 0 1 3 0V10M13 10V7a1.5 1.5 0 0 1 3 0v3M16 10V8.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5A5.5 5.5 0 0 1 6 15.5V13a2 2 0 0 1 2-2h3' },
+  home: { d: 'M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z', fill: true },
+  wrench: { d: 'M14.7 3.3a5 5 0 0 0-6.2 6.4L3 15.2V21h5.8l5.5-5.5a5 5 0 0 0 6.4-6.2l-3 3-3.4-.9-.9-3.4z', fill: true },
+  left: { d: 'M15 5l-7 7 7 7' },
+  right: { d: 'M9 5l7 7-7 7' },
+  food: { d: 'M3 12h18M4 12a8 5 0 0 1 16 0M4 15h16l-1.5 4h-13zM8 8.5h.5M12 7.5h.5M16 8.5h.5' },
   reload: { d: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7' },
 } satisfies Record<string, Icon>;
 export type IconName = keyof typeof ICONS;

@@ -281,8 +281,8 @@ function bodyGeometry(mo: CarModel) {
     const nn = [0, 0, nz];
     for (let k = 0; k < poly.length; k++) {
       const a = poly[k], b = poly[(k + 1) % poly.length];
-      if (nz > 0) out.tri(c.toArray(), b.toArray(), a.toArray(), nn, nn, nn, K.Paint);
-      else out.tri(c.toArray(), a.toArray(), b.toArray(), nn, nn, nn, K.Paint);
+      if (nz > 0) out.tri(c.toArray(), a.toArray(), b.toArray(), nn, nn, nn, K.Paint);
+      else out.tri(c.toArray(), b.toArray(), a.toArray(), nn, nn, nn, K.Paint);
     }
   }
   // dettagli davanti: mascherina, fari, targa; dietro: fanali e targa
@@ -308,20 +308,55 @@ function bodyGeometry(mo: CarModel) {
   return out.build();
 }
 
+/** disegni dei cerchi (razze: quante e quanto larghe) */
+export const RIMS = [
+  { name: 'Di serie', spokes: 5, w: 0.06 },
+  { name: 'Sport a 6 razze', spokes: 6, w: 0.035 },
+  { name: 'Multirazza', spokes: 10, w: 0.024 },
+  { name: 'Turbina', spokes: 3, w: 0.12 },
+  { name: 'Canale profondo', spokes: 8, w: 0.02, dish: true },
+  { name: 'Acciaio', spokes: 0, w: 0, steel: true },
+];
 /** ruota (asse lungo x), larga 0,22 m: gomma, cerchio con razze sulle due facce */
-function wheelGeometry(r: number) {
-  const out = new Mesh(), w = 0.22;
+function wheelGeometry(r: number, style = 0) {
+  const out = new Mesh(), w = 0.22, st = RIMS[style] ?? RIMS[0];
   out.add(new THREE.CylinderGeometry(r, r, w, 20, 1, true), K.Tire, at(0, 0, 0, 0, 0, Math.PI / 2));
   for (const s of [1, -1]) {
     out.add(new THREE.RingGeometry(r * 0.66, r, 20), K.Tire, at(s * w / 2, 0, 0, 0, s * Math.PI / 2));
-    out.add(new THREE.CircleGeometry(r * 0.66, 16), K.Rim, at(s * (w / 2 - 0.02), 0, 0, 0, s * Math.PI / 2));
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2;
-      out.add(box(0.02, r * 0.5, 0.06), K.Chrome, new THREE.Matrix4().makeRotationX(a).multiply(at(s * (w / 2 - 0.005), r * 0.3, 0)));
+    const face = (dz: number) => at(s * (w / 2 - dz), 0, 0, 0, s * Math.PI / 2);
+    if (st.steel) {
+      // disco d'acciaio con i fori e il coprimozzo
+      out.add(new THREE.CircleGeometry(r * 0.66, 18), K.Rim, face(0.02));
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; out.add(new THREE.CircleGeometry(0.03, 8), K.Tire, new THREE.Matrix4().makeRotationX(a).multiply(face(0.018)).multiply(at(0, r * 0.42, 0))); }
+    } else {
+      out.add(new THREE.CircleGeometry(r * 0.66, 16), K.Tire, face(0.045));
+      if (st.dish) out.add(new THREE.RingGeometry(r * 0.5, r * 0.66, 20), K.Chrome, face(0.006));
+      for (let k = 0; k < st.spokes; k++) {
+        const a = (k / st.spokes) * Math.PI * 2, len = st.dish ? r * 0.32 : r * 0.56;
+        out.add(box(0.025, len, st.w), K.Rim, new THREE.Matrix4().makeRotationX(a).multiply(at(s * (w / 2 - 0.012), len / 2 + 0.035, 0)));
+      }
     }
-    out.add(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 10), K.Chrome, at(s * (w / 2 - 0.005), 0, 0, 0, 0, Math.PI / 2));
+    out.add(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 10), K.Chrome, at(s * (w / 2 - 0.005), 0, 0, 0, 0, Math.PI / 2));
   }
   return out.build();
+}
+
+/** pezzi aggiunti in officina: alettone (0 niente, 1 labbro, 2 ala, 3 ala da corsa) e minigonne */
+export function carExtras(mo: CarModel, spoiler: number, skirts: boolean) {
+  const out = new Mesh(), top = curve(mo.top), hwf = curve(mo.hw);
+  const d = mo.L - 0.22, z = -mo.L / 2 + 0.22, y = top(d), hw = hwf(d);
+  if (spoiler === 1) out.add(box(hw * 1.7, 0.04, 0.12), K.Paint, at(0, y + 0.02, z + 0.04, -0.25));
+  if (spoiler >= 2) {
+    const up = spoiler === 2 ? 0.14 : 0.3, wide = spoiler === 2 ? hw * 1.75 : hw * 1.95;
+    for (const sx of [0.55, -0.55]) out.add(box(0.04, up, 0.08), spoiler === 2 ? K.Paint : K.Trim, at(sx * hw, y + up / 2, z + 0.02));
+    out.add(box(wide, 0.03, spoiler === 2 ? 0.22 : 0.3), spoiler === 2 ? K.Paint : K.Trim, at(0, y + up + 0.015, z, 0.12));
+    if (spoiler === 3) for (const sx of [1, -1]) out.add(box(0.015, 0.14, 0.34), K.Trim, at(sx * wide / 2, y + up, z));
+  }
+  if (skirts) {
+    const a0 = mo.axles[0] + mo.r + 0.12, a1 = mo.axles[1] - mo.r - 0.12, b = curve(mo.bot)((a0 + a1) / 2);
+    for (const sx of [1, -1]) out.add(box(0.06, 0.1, a1 - a0), K.Paint, at(sx * (hwf((a0 + a1) / 2) - 0.01), b + 0.05, mo.L / 2 - (a0 + a1) / 2));
+  }
+  return out.pos.length ? out.build() : null;
 }
 
 /** posizioni delle ruote in coordinate locali */
@@ -335,16 +370,17 @@ export function wheelSpots(mo: CarModel) {
 }
 
 const bodyCache = new Map<string, THREE.BufferGeometry>();
-const wheelCache = new Map<number, THREE.BufferGeometry>();
+const wheelCache = new Map<string, THREE.BufferGeometry>();
 const fullCache = new Map<string, THREE.BufferGeometry>();
 export function carBody(mo: CarModel) {
   let g = bodyCache.get(mo.id);
   if (!g) bodyCache.set(mo.id, (g = bodyGeometry(mo)));
   return g;
 }
-export function carWheel(r: number) {
-  let g = wheelCache.get(r);
-  if (!g) wheelCache.set(r, (g = wheelGeometry(r)));
+export function carWheel(r: number, style = 0) {
+  const key = `${r}|${style}`;
+  let g = wheelCache.get(key);
+  if (!g) wheelCache.set(key, (g = wheelGeometry(r, style)));
   return g;
 }
 /** carrozzeria con le ruote, in un pezzo solo (auto parcheggiate) */
@@ -362,30 +398,47 @@ export function carFull(mo: CarModel) {
  * Materiale delle auto: un solo materiale per vernice, vetri, plastiche, cromature, fari.
  * La vernice viene da uPaint (auto singola) o dal colore per istanza (auto parcheggiate).
  */
+/** aspetto modificabile in officina: finitura della vernice, strisce, vetri, fari, cerchi */
+export interface CarLook {
+  finish: THREE.Vector2; // ruvidità, metallo della vernice
+  stripe: THREE.Vector4; // colore, mezza larghezza (0 = niente)
+  tint: { value: number }; // vetri: 0 chiari, 1 neri
+  head: THREE.Color; // luce dei fari
+  rim: THREE.Color; // colore dei cerchi
+  rimInst: { value: number }; // 1: il colore dei cerchi arriva per istanza (ruote in instancing)
+}
 export function carMaterial(paint = new THREE.Color(1, 1, 1)) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.2 });
   const uPaint = { value: paint };
+  const look: CarLook = { finish: new THREE.Vector2(0.32, 0.35), stripe: new THREE.Vector4(1, 1, 1, 0), tint: { value: 0.45 }, head: new THREE.Color(0.25, 0.25, 0.22), rim: new THREE.Color(...KC[K.Rim]), rimInst: { value: 0 } };
   m.userData.paint = uPaint;
+  m.userData.look = look;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uPaint = uPaint;
+    sh.uniforms.uFinish = { value: look.finish }; sh.uniforms.uStripe = { value: look.stripe };
+    sh.uniforms.uGlass = look.tint; sh.uniforms.uHead = { value: look.head }; sh.uniforms.uRim = { value: look.rim }; sh.uniforms.uRimInst = look.rimInst;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 cb;\nvarying vec4 vCb;\nvarying vec3 vTint;')
+      .replace('#include <common>', '#include <common>\nattribute vec4 cb;\nvarying vec4 vCb;\nvarying vec3 vTint;\nvarying vec3 vLocal;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vCb = cb; vTint = vec3(1.0);
+        vCb = cb; vTint = vec3(1.0); vLocal = position;
         #ifdef USE_INSTANCING_COLOR
         vTint = instanceColor.rgb;
         #endif`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uPaint;\nvarying vec4 vCb;\nvarying vec3 vTint;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uPaint;\nuniform vec2 uFinish;\nuniform vec4 uStripe;\nuniform float uGlass;\nuniform vec3 uHead;\nuniform vec3 uRim;\nuniform float uRimInst;\nvarying vec4 vCb;\nvarying vec3 vTint;\nvarying vec3 vLocal;')
       .replace('#include <color_fragment>', `
         float kind = floor(vCb.w + 0.5);
-        diffuseColor.rgb = kind < 0.5 ? uPaint * vTint : vCb.rgb;`)
+        diffuseColor.rgb = kind < 0.5 ? uPaint * vTint : vCb.rgb;
+        // strisce doppie lungo cofano, tetto e baule
+        if (kind < 0.5 && uStripe.w > 0.0 && vLocal.y > 0.6 && abs(vLocal.x) > 0.05 && abs(vLocal.x) < 0.05 + uStripe.w) diffuseColor.rgb = uStripe.rgb;
+        if (kind > 0.5 && kind < 1.5) diffuseColor.rgb = mix(vec3(0.11, 0.14, 0.17), vec3(0.008), uGlass);
+        if (kind > 6.5 && kind < 7.5) diffuseColor.rgb = uRim * mix(vec3(1.0), vTint, uRimInst);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = kind < 0.5 ? 0.32 : kind < 1.5 ? 0.04 : kind < 2.5 ? 0.75 : kind < 3.5 ? 0.18 : kind < 5.5 ? 0.15 : kind < 6.5 ? 0.92 : kind < 7.5 ? 0.3 : 0.6;`)
+        roughnessFactor = kind < 0.5 ? uFinish.x : kind < 1.5 ? 0.04 : kind < 2.5 ? 0.75 : kind < 3.5 ? 0.18 : kind < 5.5 ? 0.15 : kind < 6.5 ? 0.92 : kind < 7.5 ? 0.3 : 0.6;`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        metalnessFactor = kind < 0.5 ? 0.35 : kind < 1.5 ? 0.5 : (kind > 2.5 && kind < 3.5) || (kind > 6.5 && kind < 7.5) ? 1.0 : 0.0;`)
+        metalnessFactor = kind < 0.5 ? uFinish.y : kind < 1.5 ? 0.5 : (kind > 2.5 && kind < 3.5) || (kind > 6.5 && kind < 7.5) ? 1.0 : 0.0;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if (kind > 3.5 && kind < 4.5) totalEmissiveRadiance += vec3(0.25, 0.25, 0.22);
+        if (kind > 3.5 && kind < 4.5) totalEmissiveRadiance += uHead;
         if (kind > 4.5 && kind < 5.5) totalEmissiveRadiance += vec3(0.3, 0.0, 0.0);`);
   };
   m.customProgramCacheKey = () => 'auto';

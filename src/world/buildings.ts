@@ -94,7 +94,10 @@ function addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: ()
         // scelta del modulo
         let mod: number = TILE.WIN;
         let ow = Math.min(1.05, bw - 0.9), oh = Math.min(1.6, fh - 1.1), oy = y0 + Math.min(0.95, fh - oh - 0.35);
-        if (industrial) { mod = TILE.IND; ow = bw - 1.2; oh = Math.min(2.2, fh * 0.4); oy = y0 + fh - oh - 1; }
+        // officina: serranda grande al piano terra; casa: portone
+        if (f === 0 && k === shopBay && industrial) { mod = TILE.SHUTTER; ow = bw - 0.6; oh = Math.min(3.4, fh - 0.5); oy = y0; }
+        else if (f === 0 && k === shopBay && b.s?.t === 'casa') { mod = TILE.DOOR; ow = Math.min(1.3, bw - 0.8); oh = Math.min(2.5, fh - 0.4); oy = y0; }
+        else if (industrial) { mod = TILE.IND; ow = bw - 1.2; oh = Math.min(2.2, fh * 0.4); oy = y0 + fh - oh - 1; }
         else if (f === 0 && k === shopBay) { mod = TILE.SHOP; ow = bw - 0.5; oh = Math.min(2.7, fh - 0.4); oy = y0; }
         else if (f === 0 && k === doorBay) { mod = TILE.DOOR; ow = Math.min(1.3, bw - 0.8); oh = Math.min(2.5, fh - 0.4); oy = y0; }
         else if (f === 0 && shops && (k % 2 === 0)) { mod = TILE.SHOP; ow = bw - 0.7; oh = Math.min(2.7, fh - 0.4); oy = y0; }

@@ -1,5 +1,5 @@
-// Interni dei negozi: una stanza generata in base al tipo (bar, ristorante, alimentari, farmacia,
-// tabacchi, negozio) in una scena separata. Coordinate locali: porta a sud (z = +D/2), si entra guardando a nord.
+// Interni: negozi (una stanza generata in base al tipo: bar, ristorante, alimentari, farmacia, tabacchi, negozio)
+// e l'appartamento di Nicolò dove vive Santiago (frigo, armadio, letto, sigarette sul tavolo), in una scena separata. Coordinate locali: porta a sud (z = +D/2), si entra guardando a nord.
 import * as THREE from 'three';
 import { GeoBuilder, type V3 } from './geo';
 import { resolveCircle, type Collider } from './collide';
@@ -18,6 +18,12 @@ export class Interior implements Collider {
   /** dove sta il negoziante (dietro il bancone) e punti liberi per i clienti */
   keeper = { x: 0, z: 0, heading: 0 };
   spots: [number, number][] = [];
+  /** appartamento: cose con cui si interagisce */
+  points: { id: 'frigo' | 'armadio' | 'letto' | 'sigarette'; x: number; z: number; label: string }[] = [];
+  /** appartamento: dove ci si sveglia (accanto al letto) */
+  bedSpot = { x: 0, z: 0, heading: 0 };
+  kind: 'shop' | 'home' = 'shop';
+  private parquet: THREE.CanvasTexture | null = null;
   private solids: number[][] = [];
   private content = new THREE.Group();
   private floorTex: THREE.CanvasTexture;
@@ -38,18 +44,25 @@ export class Interior implements Collider {
 
   /** prepara la stanza per il negozio indicato */
   build(shop: ShopDoor) {
+    if (shop.shop.t === 'casa') return this.buildHome(shop);
+    this.kind = 'shop'; this.points = [];
+    const rnd = seeded(Math.floor(shop.x * 13 + shop.z * 7));
+    this.shell(shop, this.floorTex, ['#efe2c8', '#e8d6bd', '#dfe5dc', '#f1e8da'][Math.floor(rnd() * 4)], true);
+    const hw = W / 2, hd = D / 2;
+    this.shopContent(shop, rnd, hw, hd);
+  }
+
+  /** stanza vuota: pavimento, pareti, soffitto, porta (a vetri nei negozi, in legno a casa) */
+  private shell(shop: ShopDoor, floorTex: THREE.Texture, wallColor: string, glassDoor: boolean) {
     this.shop = shop;
     this.content.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); if (o.userData.own) (o.material as THREE.Material).dispose(); } });
     this.content.clear();
     this.solids = [];
-    const rnd = seeded(Math.floor(shop.x * 13 + shop.z * 7));
-
-    // pavimento alla veneziana, pareti, soffitto
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: this.floorTex, roughness: 0.35 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: floorTex, roughness: glassDoor ? 0.35 : 0.55 }));
     floor.rotation.x = -Math.PI / 2; floor.userData.own = true;
     this.content.add(floor);
     const walls = new GeoBuilder();
-    walls.color = hex(['#efe2c8', '#e8d6bd', '#dfe5dc', '#f1e8da'][Math.floor(rnd() * 4)]);
+    walls.color = hex(wallColor);
     const hw = W / 2, hd = D / 2;
     const quad = (a: V3, b: V3, n: V3, len: number) => walls.quadUV(a, b, [b[0], H, b[2]], [a[0], H, a[2]], n, [0, 0, len / 3, H / 3]);
     quad([-hw, 0, -hd], [hw, 0, -hd], [0, 0, 1], W);
@@ -61,12 +74,17 @@ export class Interior implements Collider {
     walls.quadUV([0.9, 2.4, hd], [-0.9, 2.4, hd], [-0.9, H, hd], [0.9, H, hd], [0, 0, -1], [0, 0, 0.6, 0.27]);
     walls.quadUV([-hw, H, -hd], [hw, H, -hd], [hw, H, hd], [-hw, H, hd], [0, -1, 0], [0, 0, W / 3, D / 3]);
     this.add(walls.build(true), this.mats.wall);
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.4), new THREE.MeshStandardMaterial({ color: 0xcfe4f0, emissive: 0xbfd8ea, emissiveIntensity: 0.9, roughness: 0.1 }));
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.4), glassDoor
+      ? new THREE.MeshStandardMaterial({ color: 0xcfe4f0, emissive: 0xbfd8ea, emissiveIntensity: 0.9, roughness: 0.1 })
+      : new THREE.MeshStandardMaterial({ color: 0x6a4630, roughness: 0.55 }));
     glass.position.set(0, 1.2, hd - 0.01); glass.rotation.y = Math.PI; glass.userData.own = true;
     this.content.add(glass);
     // muri come solidi per collisioni e telecamera
     this.solids.push(rect(-hw - WALL, -hd - WALL, hw + WALL, -hd), rect(-hw - WALL, -hd, -hw, hd), rect(hw, -hd, hw + WALL, hd), rect(-hw - WALL, hd, hw + WALL, hd + WALL));
+  }
 
+  private shopContent(shop: ShopDoor, rnd: () => number, hw: number, hd: number) {
+    void hw;
     const t = shop.shop.t;
     if (t === 'bar') { this.counter(-hd + 1.6, 5.5); this.backShelf(-hd + 0.25, 6, 'bottle'); this.tables(3, rnd, 0.9); this.keeper = { x: 0.8, z: -hd + 0.85, heading: 0 }; }
     else if (t === 'ristorante') { this.counter(-hd + 1.6, 3); this.backShelf(-hd + 0.25, 3, 'bottle'); this.tables(6, rnd, 1.3); this.keeper = { x: 0, z: -hd + 0.85, heading: 0 }; }
@@ -84,6 +102,59 @@ export class Interior implements Collider {
       if (z > hd - 1.8 && Math.abs(x) < 1.5) continue; // non davanti alla porta
       if (!resolveCircle(x, z, 0.45, this.solids).hit) this.spots.push([x, z]);
     }
+  }
+
+  /** l'appartamento: cucina col frigo a sinistra, letto in fondo a destra, divano e TV, tavolo con le sigarette */
+  private buildHome(shop: ShopDoor) {
+    this.kind = 'home';
+    this.parquet ??= parquet();
+    this.shell(shop, this.parquet, '#e9e1d3', false);
+    const hw = W / 2, hd = D / 2;
+    this.keeper = { x: 0, z: 0, heading: 0 }; this.spots = [];
+    // cucina: mobili bassi lungo la parete sinistra, frigo nell'angolo
+    this.box(-hw + 0.33, 0, -hd + 2.6, 0.62, 0.9, 3.2, 0xe8e4dc);
+    this.box(-hw + 0.33, 0.9, -hd + 2.6, 0.66, 0.04, 3.25, 0x3b3b3e, false, 0.25);
+    this.box(-hw + 0.03, 1.5, -hd + 2.6, 0.32, 0.7, 3.2, 0xe8e4dc, false);
+    const fridge = this.box(-hw + 0.38, 0, -hd + 0.45, 0.72, 1.9, 0.7, 0xf1f1ef, true, 0.3);
+    void fridge;
+    this.box(-hw + 0.76, 0.75, -hd + 0.2, 0.03, 0.55, 0.04, 0x8c8c8c, false, 0.2); // maniglia
+    this.box(-hw + 0.76, 1.42, -hd + 0.2, 0.03, 0.3, 0.04, 0x8c8c8c, false, 0.2);
+    this.points.push({ id: 'frigo', x: -hw + 1.25, z: -hd + 0.6, label: 'Frigo' });
+    // tavolo con due sedie e il pacchetto di sigarette
+    this.box(-1.0, 0, 0.3, 1.2, 0.75, 0.8, 0x7b5a3c);
+    for (const dx of [-0.75, 0.75]) this.box(-1.0 + dx, 0, 0.3, 0.42, 0.46, 0.42, 0x4a3426, false);
+    this.box(-0.8, 0.75, 0.25, 0.09, 0.03, 0.055, 0xd23b2f, false, 0.5);
+    this.box(-1.2, 0.75, 0.4, 0.18, 0.02, 0.18, 0x9aa1a8, false, 0.3); // posacenere
+    this.points.push({ id: 'sigarette', x: -1.0, z: 1.05, label: 'Sigarette' });
+    // letto matrimoniale in fondo a destra, con comodino
+    this.box(hw - 1.05, 0, -hd + 1.15, 1.7, 0.42, 2.1, 0x5c4330);
+    this.box(hw - 1.05, 0.42, -hd + 1.2, 1.6, 0.18, 2.0, 0xece8e0, false, 0.9);
+    this.box(hw - 1.05, 0.6, -hd + 0.4, 1.4, 0.12, 0.4, 0xf6f4ef, false, 0.9);
+    this.box(hw - 1.05, 0.6, -hd + 1.5, 1.62, 0.04, 1.3, 0x3c5a78, false, 0.9);
+    this.box(hw - 1.05, 0, -hd + 0.05, 1.8, 1.1, 0.1, 0x5c4330, false);
+    this.box(hw - 0.2, 0, -hd + 2.5, 0.4, 0.5, 0.4, 0x5c4330);
+    this.points.push({ id: 'letto', x: hw - 2.3, z: -hd + 1.3, label: 'Letto' });
+    this.bedSpot = { x: hw - 2.3, z: -hd + 1.6, heading: Math.PI / 2 };
+    // armadio sulla parete destra
+    this.box(hw - 0.33, 0, 0.6, 0.62, 2.2, 1.8, 0x7a5638);
+    this.box(hw - 0.66, 1.0, 0.6, 0.03, 0.3, 0.03, 0xc9b27a, false, 0.2);
+    this.points.push({ id: 'armadio', x: hw - 1.2, z: 0.6, label: 'Armadio' });
+    // divano davanti alla TV
+    this.box(1.6, 0, 2.6, 2.0, 0.42, 0.85, 0x56606b);
+    this.box(1.6, 0.42, 2.98, 2.0, 0.45, 0.2, 0x56606b, false);
+    this.box(1.6, 0, 0.75, 1.4, 0.45, 0.4, 0x2a2622);
+    const tv = this.box(1.6, 0.45, 0.75, 1.1, 0.62, 0.05, 0x0c0c0e, false, 0.15);
+    (tv.material as THREE.MeshStandardMaterial).emissive.set(0x10202a);
+    // tappeto
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), new THREE.MeshStandardMaterial({ color: 0x8a3b2e, roughness: 1 }));
+    rug.rotation.x = -Math.PI / 2; rug.position.set(1.6, 0.005, 1.7); rug.userData.own = true;
+    this.content.add(rug);
+  }
+  /** la cosa dell'appartamento più vicina (entro 1,2 m) */
+  nearPoint(x: number, z: number) {
+    let best: (typeof this.points)[number] | null = null, bd = 1.2;
+    for (const p of this.points) { const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; best = p; } }
+    return best;
   }
 
   private add(geo: THREE.BufferGeometry | null, mat: THREE.Material) {
@@ -174,5 +245,29 @@ function terrazzo() {
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(W / 2, D / 2);
+  return t;
+}
+
+/** parquet a listoni procedurale */
+function parquet() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d')!;
+  const cols = ['#9a6b43', '#a77548', '#8d6039', '#b07d50', '#956642'];
+  for (let row = 0; row < 8; row++) {
+    let x = -(row % 2) * 96;
+    while (x < 512) {
+      const w = 160 + Math.random() * 120;
+      g.fillStyle = cols[Math.floor(Math.random() * cols.length)];
+      g.fillRect(x, row * 64, w, 64);
+      g.strokeStyle = 'rgba(40,25,10,.5)'; g.lineWidth = 2; g.strokeRect(x, row * 64, w, 64);
+      for (let k = 0; k < 6; k++) { g.strokeStyle = 'rgba(60,35,15,.15)'; g.beginPath(); const y = row * 64 + 8 + Math.random() * 48; g.moveTo(x, y); g.bezierCurveTo(x + w / 3, y + 4, x + w * 0.6, y - 4, x + w, y); g.stroke(); }
+      x += w;
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(W / 3, D / 3);
   return t;
 }

@@ -538,6 +538,8 @@ export class People {
     this.leaveShop();
     this.blood.clear();
     const add = (p: Person) => { this.shop.push(p); interior.scene.add(p.root); return p; };
+    this.shopSpots = interior.spots;
+    if (interior.kind === 'home') return; // a casa non c'è nessuno
     const k = add(this.create());
     k.home = interior.keeper;
     k.place(interior.keeper.x, interior.keeper.z, interior.keeper.heading);

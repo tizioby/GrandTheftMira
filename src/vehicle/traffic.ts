@@ -143,7 +143,7 @@ export class Vehicles {
     this.world.dynamic = this.cars.map((c) => c.rect);
     for (const c of [...this.cars]) {
       const d = Math.hypot(c.pos.x - px, c.pos.z - pz);
-      if (c !== driving && d > (this.ai.has(c) ? DESPAWN : 320)) { this.remove(c); continue; }
+      if (c !== driving && !c.owned && d > (this.ai.has(c) ? DESPAWN : 320)) { this.remove(c); continue; }
       const ai = this.ai.get(c);
       if (ai) this.drive(c, ai, dt, people, px, pz, d);
       else if (c !== driving) c.update(dt, null, this.world);

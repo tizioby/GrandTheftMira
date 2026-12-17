@@ -3,16 +3,17 @@
 // e una panoramica di tutta Mira per quando la mappa è rimpicciolita.
 
 import { ICONS, drawIcon, icon, type IconName } from './icons';
+import { HOME, GARAGE } from '../world/places';
 
 const BASE = import.meta.env.BASE_URL;
 
-export interface Marker { kind: 'shop' | 'mission' | 'car' | 'player'; x: number; z: number; label?: string; sub?: string; icon?: string }
+export interface Marker { kind: 'shop' | 'mission' | 'car' | 'player' | 'place'; x: number; z: number; label?: string; sub?: string; icon?: string }
 
 const SHOP_ICON: Record<string, [string, string]> = {
   bar: ['cup', 'Bar'], ristorante: ['fork', 'Ristorante'], alimentari: ['cart', 'Alimentari'],
   farmacia: ['cross', 'Farmacia'], tabacchi: ['smoke', 'Tabacchi'], negozio: ['bag', 'Negozio'],
 };
-const KIND_COLOR: Record<Marker['kind'], string> = { shop: '#38c6ff', mission: '#ffc23d', car: '#ff5fa2', player: '#ffffff' };
+const KIND_COLOR: Record<Marker['kind'], string> = { place: '#49e58f', shop: '#38c6ff', mission: '#ffc23d', car: '#ff5fa2', player: '#ffffff' };
 
 /** immagini e punti d'interesse della mappa, condivisi da minimappa e mappa intera */
 export class MapData {
@@ -37,6 +38,8 @@ export class MapData {
       const [icon, kind] = SHOP_ICON[s.t] ?? SHOP_ICON.negozio;
       this.markers.push({ kind: 'shop', x: s.x, z: s.z, label: s.n || kind, sub: kind, icon });
     }
+    this.markers.push({ kind: 'place', x: HOME.x, z: HOME.z, label: 'Casa', sub: 'Appartamento di Nicolò', icon: 'home' });
+    this.markers.push({ kind: 'place', x: GARAGE.x, z: GARAGE.z, label: 'Officina Cozzi', sub: 'Modifiche e registrazione', icon: 'wrench' });
     for (const m of mis.missioni) this.markers.push({ kind: 'mission', x: m.inizio.x, z: m.inizio.z, label: `${m.numero}. ${m.titolo}`, sub: m.inizio.luogo, icon: String(m.numero) });
   }
 
@@ -82,7 +85,7 @@ function glyph(g: CanvasRenderingContext2D, m: Marker, x: number, y: number, r: 
     g.fillStyle = '#1a1206';
   } else {
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-    g.fillStyle = m.kind === 'shop' ? '#06202b' : '#fff';
+    g.fillStyle = m.kind === 'shop' ? '#06202b' : m.kind === 'place' ? '#06261a' : '#fff';
   }
   g.font = `700 ${Math.round(r * 1.15)}px system-ui, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';

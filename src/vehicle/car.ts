@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import type { ChunkManager } from '../world/chunks';
 import { resolveCircle } from '../world/collide';
-import { carBody, carMaterial, carWheel, wheelSpots, type CarModel } from './models';
+import { carBody, carExtras, carMaterial, carWheel, wheelSpots, type CarModel, type CarLook } from './models';
+import { FINISHES, COLORS_RIM, COLORS_STRIPE, HEADS, NEONS, PAINTS, rideHeight, tuning, type Mods } from './mods';
 
 // la berlina arriva a circa 39 m/s (140 km/h); da 0 a 100 km/h in circa 3 secondi
 const MAX_FWD = 45; // m/s: la spinta del motore si annulla qui
@@ -14,26 +15,44 @@ const GRIP = 9, GRIP_HANDBRAKE = 1.4;
 export interface DriveInput { throttle: number; steer: number; handbrake: boolean }
 
 /** ruote di tutte le auto in movimento: un solo InstancedMesh per raggio */
+const DEFAULT_RIM = new THREE.Color(0.62, 0.64, 0.67);
+let neonTex: THREE.Texture | null = null;
+/** alone morbido per il neon sotto l'auto */
+function neonTexture() {
+  if (neonTex) return neonTex;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+  const g = c.getContext('2d')!;
+  const gr = g.createRadialGradient(32, 64, 4, 32, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 128);
+  return (neonTex = new THREE.CanvasTexture(c));
+}
+
 export class WheelPool {
   readonly root = new THREE.Group();
-  private meshes = new Map<number, THREE.InstancedMesh>();
-  private used = new Map<number, number>();
+  private meshes = new Map<string, THREE.InstancedMesh>();
+  private used = new Map<string, number>();
   private mat = carMaterial();
+  constructor() { const l = this.mat.userData.look as CarLook; l.rim.setRGB(1, 1, 1); l.rimInst.value = 1; }
   begin() { this.used.clear(); }
-  add(r: number, m: THREE.Matrix4) {
-    let mesh = this.meshes.get(r);
+  /** ruota di raggio r, cerchio di disegno style e colore rim */
+  add(r: number, m: THREE.Matrix4, style = 0, rim = DEFAULT_RIM) {
+    const key = `${r}|${style}`;
+    let mesh = this.meshes.get(key);
     if (!mesh) {
-      mesh = new THREE.InstancedMesh(carWheel(r), this.mat, 96);
+      mesh = new THREE.InstancedMesh(carWheel(r, style), this.mat, style ? 16 : 96);
       mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
-      this.meshes.set(r, mesh); this.root.add(mesh);
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3);
+      this.meshes.set(key, mesh); this.root.add(mesh);
     }
-    const n = this.used.get(r) ?? 0;
+    const n = this.used.get(key) ?? 0;
     if (n >= mesh.instanceMatrix.count) return;
     mesh.setMatrixAt(n, m);
-    this.used.set(r, n + 1);
+    mesh.setColorAt(n, rim);
+    this.used.set(key, n + 1);
   }
   end() {
-    for (const [r, mesh] of this.meshes) { mesh.count = this.used.get(r) ?? 0; mesh.instanceMatrix.needsUpdate = true; }
+    for (const [r, mesh] of this.meshes) { mesh.count = this.used.get(r) ?? 0; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; }
   }
 }
 
@@ -54,9 +73,20 @@ export class Car {
   /** posto di guida (coordinate locali dell'auto) */
   readonly seat: THREE.Vector3;
   readonly paint: THREE.Color;
+  /** modifiche dell'officina (null = di serie) */
+  mods: Mods | null = null;
+  /** vernice di fabbrica */
+  readonly basePaint: number;
+  /** auto di Santiago (registrata in officina) */
+  owned = false;
+  private tune = tuning(null);
+  private extras: THREE.Mesh | null = null;
+  private neon: THREE.Mesh | null = null;
+  private rimColor = DEFAULT_RIM;
 
   constructor(readonly model: CarModel, paint: number) {
     this.paint = new THREE.Color(paint);
+    this.basePaint = this.paint.getHex();
     this.body = new THREE.Mesh(carBody(model), carMaterial(this.paint));
     this.body.castShadow = true; this.body.receiveShadow = true;
     this.root.add(this.body);
@@ -82,10 +112,10 @@ export class Car {
     const th = input?.throttle ?? 0;
     const st = input?.steer ?? 0;
     const hb = input?.handbrake ?? !input;
-    const vmax = MAX_FWD * this.model.vmax, acc = ACCEL * this.model.power;
+    const t = this.tune, vmax = MAX_FWD * this.model.vmax * t.vmax, acc = ACCEL * this.model.power * t.power;
 
     // motore, freno, retromarcia
-    const brake = BRAKE * this.model.brake;
+    const brake = BRAKE * this.model.brake * t.brake;
     if (th > 0) vf += (vf < -0.3 ? brake : acc * (1 - (Math.max(0, vf) / vmax) ** 2)) * th * dt;
     else if (th < 0) vf += (vf > 0.3 ? -brake : -ACCEL * 0.6 * (1 - Math.max(0, -vf) / MAX_REV)) * -th * dt;
     vf -= vf * DRAG * dt + Math.sign(vf) * Math.min(Math.abs(vf), ROLL * dt);
@@ -93,12 +123,12 @@ export class Car {
 
     // sterzo: meno angolo alle alte velocità
     const wb = this.model.axles[1] - this.model.axles[0];
-    const maxSteer = (0.62 * this.model.steerK) / (1 + Math.abs(vf) / (14 * this.model.grip));
+    const maxSteer = (0.62 * this.model.steerK) / (1 + Math.abs(vf) / (14 * this.model.grip * t.grip));
     this.steer += (-st * maxSteer - this.steer) * Math.min(1, dt * 7);
     this.heading += (vf / wb) * Math.tan(this.steer) * dt;
 
     // aderenza laterale (con il freno a mano si scivola)
-    vl *= Math.exp(-(hb && input ? GRIP_HANDBRAKE : GRIP) * this.model.grip * dt);
+    vl *= Math.exp(-(hb && input ? GRIP_HANDBRAKE : GRIP) * this.model.grip * t.grip * dt);
     const nfx = Math.sin(this.heading), nfz = Math.cos(this.heading);
     const nrx = nfz, nrz = -nfx;
     this.vel.set(nfx * vf + nrx * vl, nfz * vf + nrz * vl);
@@ -152,7 +182,7 @@ export class Car {
     for (const w of this.wheels) {
       Car.e.set(w.x < 0 ? -this.spin : this.spin, (w.front ? this.steer : 0) + (w.x < 0 ? Math.PI : 0), 0);
       Car.m.compose(Car.p.set(w.x, this.model.r, w.z), Car.q.setFromEuler(Car.e), Car.one).premultiply(this.root.matrixWorld);
-      pool.add(this.model.r, Car.m);
+      pool.add(this.model.r, Car.m, this.mods?.rim ?? 0, this.rimColor);
     }
   }
 
@@ -162,7 +192,34 @@ export class Car {
     return { x: this.pos.x + lx * d, z: this.pos.z + lz * d };
   }
 
-  dispose() { (this.body.material as THREE.Material).dispose(); this.root.removeFromParent(); }
+  /** applica le modifiche: colori e materiali, pezzi aggiunti, assetto, neon, fisica */
+  applyMods(m: Mods | null) {
+    this.mods = m ? { ...m } : null;
+    this.tune = tuning(m);
+    const look = (this.body.material as THREE.Material).userData.look as CarLook;
+    if (this.extras) { this.extras.geometry.dispose(); this.extras.removeFromParent(); this.extras = null; }
+    if (this.neon) { (this.neon.material as THREE.Material).dispose(); this.neon.geometry.dispose(); this.neon.removeFromParent(); this.neon = null; }
+    this.body.position.y = rideHeight(m);
+    this.rimColor = m ? new THREE.Color(COLORS_RIM[m.rimColor].c) : DEFAULT_RIM;
+    look.rim.copy(this.rimColor);
+    this.paint.setHex(m ? PAINTS[m.paint]?.c ?? this.basePaint : this.basePaint);
+    if (!m) { look.finish.set(0.32, 0.35); look.stripe.w = 0; look.tint.value = 0.45; look.head.setRGB(0.25, 0.25, 0.22); return; }
+    const fin = FINISHES[m.finish];
+    look.finish.set(fin.r, fin.m);
+    look.stripe.set(...new THREE.Color(COLORS_STRIPE[m.stripeColor].c).toArray() as [number, number, number], [0, 0.07, 0.16][m.stripe]);
+    look.tint.value = [0.45, 0.7, 0.88, 1][m.tint];
+    look.head.setRGB(...(HEADS[m.head].c as [number, number, number]));
+    const ex = carExtras(this.model, m.spoiler, m.skirts > 0);
+    if (ex) { this.extras = new THREE.Mesh(ex, this.body.material); this.extras.castShadow = true; this.body.add(this.extras); }
+    if (m.neon) {
+      this.neon = new THREE.Mesh(new THREE.PlaneGeometry(this.model.W + 1.2, this.model.L + 1.4).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ map: neonTexture(), color: NEONS[m.neon].c, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      this.neon.position.y = 0.04; this.neon.renderOrder = 1;
+      this.root.add(this.neon);
+    }
+  }
+
+  dispose() { (this.body.material as THREE.Material).dispose(); this.neon?.geometry.dispose(); this.root.removeFromParent(); }
 }
 
 /** dati del modello misurati con la stessa fisica: velocità massima, da 0 a 100, frenata da 100 a 0 */

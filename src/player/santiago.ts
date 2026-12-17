@@ -38,6 +38,12 @@ export class Santiago {
   addMoney(n: number) { this.money += n; localStorage.setItem('gtm-money', String(this.money)); }
   /** in mira: direzione in cui punta l'arma (null = braccia libere) */
   aimDir: THREE.Vector3 | null = null;
+  /** mano destra alla bocca (0..1: mangiare, bere, fumare) */
+  useArm = 0;
+  /** secondi in cui lo scatto non consuma stamina (caffè) */
+  boost = 0;
+  /** testa (per il fumo) */
+  head!: THREE.Object3D;
   /** ossa delle braccia: braccio, avambraccio, mano (destra poi sinistra) */
   private arms: THREE.Object3D[] = [];
   /** mano destra (per l'arma) */
@@ -59,6 +65,7 @@ export class Santiago {
     this.root.add(model);
     this.arms = ['upperarm_r', 'lowerarm_r', 'hand_r', 'upperarm_l', 'lowerarm_l', 'hand_l'].map((n) => model.getObjectByName(n)!);
     this.hand = this.arms[2];
+    this.head = model.getObjectByName('Head')!;
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));
     this.play('Idle_Loop');
@@ -93,7 +100,7 @@ export class Santiago {
 
     // scatto e nuoto veloce consumano stamina; si ricarica dopo un attimo di riposo
     const sprinting = input.run && mag > 0.08 && !this.tired;
-    if (sprinting) { this.stamina = Math.max(0, this.stamina - dt * (this.swimming ? 14 : 11)); this.restTime = 0; }
+    if (sprinting) { if (this.boost <= 0) this.stamina = Math.max(0, this.stamina - dt * (this.swimming ? 14 : 11)); this.restTime = 0; }
     else { this.restTime += dt; if (this.restTime > 0.8) this.stamina = Math.min(100, this.stamina + dt * (mag > 0.08 ? 9 : 16)); }
     if (this.stamina <= 0) this.tired = true;
     if (this.tired && this.stamina >= 30) this.tired = false;
@@ -155,10 +162,18 @@ export class Santiago {
   /** braccia tese verso il bersaglio, la sinistra regge l'arma */
   private pose() {
     const d = this.aimDir;
+    const right = new THREE.Vector3(-Math.cos(this.heading), 0, Math.sin(this.heading));
+    const [ur, lr, hr, ul, ll, hl] = this.arms;
+    if (!d && this.useArm > 0.01) {
+      // gomito avanti e in basso, mano davanti alla bocca
+      this.root.updateMatrixWorld(true);
+      const fwd = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
+      pointBone(ur, lr, fwd.clone().multiplyScalar(0.55).add(new THREE.Vector3(0, -0.7, 0)).addScaledVector(right, 0.12).normalize(), this.useArm);
+      pointBone(lr, hr, new THREE.Vector3(0, 1, 0).addScaledVector(fwd, 0.22).addScaledVector(right, -0.5).normalize(), this.useArm);
+      return;
+    }
     if (!d) return;
     this.root.updateMatrixWorld(true);
-    const [ur, lr, hr, ul, ll, hl] = this.arms;
-    const right = new THREE.Vector3(-Math.cos(this.heading), 0, Math.sin(this.heading));
     pointBone(ur, lr, d);
     pointBone(lr, hr, d);
     pointBone(ul, ll, d.clone().addScaledVector(right, 0.9).normalize());
@@ -168,8 +183,10 @@ export class Santiago {
   /** solo animazione (es. seduto in auto); intanto la stamina si ricarica */
   animate(dt: number) { this.mixer.update(dt); this.stamina = Math.min(100, this.stamina + dt * 16); if (this.stamina >= 30) this.tired = false; }
 
-  /** danni (per ora nessuna fonte: arriveranno con armi e nemici) */
+  /** danni: incidenti, investimenti, annegamento */
   damage(n: number) { this.health = Math.max(0, this.health - n); }
+  /** morto: a terra, finché non si risveglia a casa */
+  dead = false;
 
   sync() {
     this.root.position.copy(this.pos);

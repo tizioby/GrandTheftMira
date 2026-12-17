@@ -44,6 +44,8 @@ export class PauseMenu {
           <dt>Scatto</dt><dd>corsa veloce, consuma la stamina</dd>
           <dt>Entra / Esci</dt><dd>auto e negozi</dd>
           <dt>In auto</dt><dd>volante a sinistra, acceleratore e freno a destra (tieni il freno per la retro)</dd>
+          <dt>Arma in alto a destra</dt><dd>apre la ruota: tocca o trascina su armi e oggetti</dd>
+          <dt>Usa</dt><dd>mangia, bevi o fuma l'oggetto in mano</dd>
           <dt>Minimappa</dt><dd>toccala per aprire la mappa intera</dd>
         </dl>` : `
         <dl>
@@ -52,6 +54,8 @@ export class PauseMenu {
           <dt>Shift</dt><dd>scatto (consuma la stamina)</dd>
           <dt>E / F / Invio</dt><dd>entra ed esci da auto e negozi</dd>
           <dt>Spazio</dt><dd>freno a mano</dd>
+          <dt>Tab (tieni premuto)</dt><dd>ruota di armi e oggetti: mouse per scegliere, rotella per cambiare</dd>
+          <dt>Clic sinistro</dt><dd>spara, o usa l'oggetto in mano</dd>
           <dt>M</dt><dd>mappa intera</dd>
           <dt>Esc / P</dt><dd>pausa</dd>
         </dl>`}</div>`;
@@ -124,6 +128,9 @@ export class PauseMenu {
     this.el.querySelectorAll<HTMLElement>('.p-panel').forEach((p) => (p.hidden = p.dataset.pane !== name));
     this.el.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => b.classList.toggle('sel', b.dataset.go === name));
   }
+
+  /** apre direttamente il guardaroba (dall'armadio di casa) */
+  openWardrobe() { this.toggle(true); this.pane('wardrobe'); }
 
   toggle(open: boolean) {
     if (open === this.open) return;

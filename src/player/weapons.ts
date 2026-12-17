@@ -1,7 +1,7 @@
 // Armi di Santiago, divise per categoria, ognuna con le sue statistiche (danno, cadenza, precisione, gittata,
 // caricatore, ricarica, ingrandimento del mirino). I modelli sono costruiti dal codice con pezzi semplici
 // (castello, canna, impugnatura, caricatore, calcio, cannocchiale) e dagli stessi pezzi si disegna la sagoma nel menu.
-// Comandi: arsenale in alto a destra (su PC anche 1-6 per categoria, 0 mani, Q arma dopo, R ricarica),
+// Comandi: ruota delle armi (ui/wheel.ts) dal pulsante in alto a destra o tenendo Tab (su PC anche 1-6 per categoria, 0 mani, Q arma dopo, R ricarica),
 // Mira e Spara su telefono, tasto destro e sinistro del mouse su PC. In mira: telecamera sopra la spalla e mirino.
 // Lo sparo è un raggio: colpisce passanti, auto, edifici o il suolo; si vedono lampo e traccia.
 import * as THREE from 'three';
@@ -134,6 +134,8 @@ export const WEAPONS: Weapon[] = [
   W('rullo', 'Rullo', 'pesanti', 'Leggera, caricatore a tamburo da 75.', { dmg: 32, rps: 13, auto: true, spread: 0.034, range: 80, mag: 75, reload: 3.8 }, { len: 0.38, h: 0.08, bar: 0.34, br: 0.013, mag: 'drum', magL: 0.26, stock: 'wood', stockL: 0.3, guard: 0.16, guardM: 'wood' }),
 ];
 const BUILT = new Map(WEAPONS.slice(1).map((w) => { const p = parts(w.spec); return [w.id, { ...p, svg: silhouette(p.list) }]; }));
+/** sagoma dell'arma per l'interfaccia */
+export const gunSvg = (id: string) => BUILT.get(id)?.svg ?? '';
 
 /** barre del menu: nome, valore da 0 a 1, testo */
 export function weaponBars(w: Weapon) {
@@ -171,12 +173,19 @@ export class Weapons {
   private flashT = 0;
   private tracers: { line: THREE.Line; t: number }[] = [];
   private baseFov = 0;
-  private cat = 'pistole';
-  private ui: { sel: HTMLElement; panel: HTMLElement; tabs: HTMLElement; list: HTMLElement; aim?: HTMLElement; fire?: HTMLElement; cross: HTMLElement; money: HTMLElement; gain: HTMLElement };
+  private ui: { sel: HTMLElement; aim?: HTMLElement; fire?: HTMLElement; cross: HTMLElement; money: HTMLElement; gain: HTMLElement };
+  /** pulsante in alto a destra toccato: apre la ruota */
+  onSelect?: () => void;
+  /** oggetto in mano (nome, quanti, icona): il pulsante Spara diventa Usa */
+  item: { name: string; count: number; icon: string } | null = null;
+  /** Usa premuto in questo frame (con un oggetto in mano) */
+  usePressed = false;
+  /** ruota aperta: niente mira e niente spari */
+  blocked = false;
 
   get weapon() { return WEAPONS[this.index]; }
   get armed() { return this.index > 0; }
-  get menuOpen() { return this.ui.panel.classList.contains('open'); }
+  ammoOf(id: string) { return this.ammo.get(id) ?? 0; }
 
   constructor(hud: HTMLElement, canvas: HTMLCanvasElement, touch: boolean) {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.45 });
@@ -201,23 +210,9 @@ export class Weapons {
     const money = el('money', '€ 0');
     const gain = el('money-gain', '');
     const sel = el('weapon-sel', '', 'button');
-    const panel = el('arsenal');
-    const box = el('ars-box', '', 'div', panel);
-    const head = el('ars-head', '<b>Arsenale</b>', 'div', box);
-    const close = el('ars-close', icon('close'), 'button', head);
-    const tabs = el('ars-tabs', '', 'div', box);
-    const list = el('ars-list', '', 'div', box);
-    for (const c of CATEGORIES) {
-      const t = el('', c.name, 'button', tabs);
-      t.dataset.cat = c.id;
-      t.addEventListener('pointerdown', (e) => { stop(e); this.cat = c.id; this.renderList(); });
-    }
-    sel.addEventListener('pointerdown', (e) => { stop(e); this.openMenu(!this.menuOpen); });
-    close.addEventListener('pointerdown', (e) => { stop(e); this.openMenu(false); });
-    panel.addEventListener('pointerdown', (e) => { if (e.target === panel) { stop(e); this.openMenu(false); } });
-    box.addEventListener('pointerdown', (e) => e.stopPropagation());
+    sel.addEventListener('pointerdown', (e) => { stop(e); this.onSelect?.(); });
     const cross = el('crosshair');
-    this.ui = { sel, panel, tabs, list, cross, money, gain };
+    this.ui = { sel, cross, money, gain };
     if (touch) {
       const aim = el('tbtn b-aim', `<span class="ic">${icon('target')}</span><span>Mira</span>`, 'button');
       const fire = el('tbtn b-fire', `<span class="ic">${icon('burst')}</span><span>Spara</span>`, 'button');
@@ -239,7 +234,6 @@ export class Weapons {
       }
       if (e.code === 'KeyQ') this.select((this.index + 1) % WEAPONS.length);
       if (e.code === 'KeyR') this.startReload();
-      if (e.code === 'Escape' && this.menuOpen) this.openMenu(false);
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('mousedown', (e) => {
@@ -250,26 +244,6 @@ export class Weapons {
     this.select(0);
   }
 
-  private openMenu(on: boolean) {
-    if (on) { this.cat = this.weapon.cat === 'mani' ? 'pistole' : this.weapon.cat; this.renderList(); }
-    this.ui.panel.classList.toggle('open', on);
-    document.body.classList.toggle('arsenal-open', on);
-  }
-  private renderList() {
-    this.ui.tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.cat === this.cat));
-    this.ui.list.innerHTML = '';
-    WEAPONS.forEach((w, i) => {
-      if (w.cat !== this.cat) return;
-      const card = document.createElement('button');
-      card.className = 'ars-card' + (i === this.index ? ' on' : '');
-      const bars = i === 0 ? '' : weaponBars(w).map(([n, v, t]) => `<div class="bar"><span>${n}</span><i><u style="width:${Math.round(v * 100)}%"></u></i><em>${t}</em></div>`).join('');
-      const pic = i === 0 ? `<div class="gun-sil fist">${icon('fist')}</div>` : BUILT.get(w.id)!.svg;
-      card.innerHTML = `${pic}<div class="ars-info"><b>${w.name}</b><small>${w.desc}${w.auto ? ' Automatica.' : ''}</small>${bars}</div>`;
-      card.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.select(i); this.openMenu(false); });
-      this.ui.list.appendChild(card);
-    });
-  }
-
   select(i: number) {
     if (i !== this.index) this.reloadT = 0;
     this.index = i;
@@ -277,8 +251,13 @@ export class Weapons {
     this.refresh(true);
     this.updateSel();
   }
-  private updateSel() {
+  updateSel() {
     const w = this.weapon;
+    if (!this.armed && this.item) {
+      this.ui.sel.innerHTML = `<span class="gun-sil fist">${this.item.icon}</span><span class="ws-txt"><b>${this.item.name}</b><em>× ${this.item.count}</em></span>`;
+      this.refresh();
+      return;
+    }
     const pic = this.armed ? BUILT.get(w.id)!.svg : `<span class="gun-sil fist">${icon('fist')}</span>`;
     const ammo = !this.armed ? '' : this.reloadT > 0 ? `<em class="reloading">${icon('reload')} Ricarica</em>` : `<em>${this.ammo.get(w.id)} / ${w.mag}</em>`;
     this.ui.sel.innerHTML = `${pic}<span class="ws-txt"><b>${w.name}</b>${ammo}</span>`;
@@ -295,15 +274,20 @@ export class Weapons {
   refresh(enabled = this.enabled) {
     this.enabled = enabled;
     const show = enabled && this.armed;
-    for (const b of [this.ui.aim, this.ui.fire]) if (b) b.style.display = show ? '' : 'none';
+    if (this.ui.aim) this.ui.aim.style.display = show ? '' : 'none';
+    if (this.ui.fire) {
+      this.ui.fire.style.display = show || (enabled && this.item) ? '' : 'none';
+      const label = this.armed ? 'Spara' : 'Usa';
+      if (this.ui.fire.dataset.label !== label) { this.ui.fire.dataset.label = label; this.ui.fire.innerHTML = `<span class="ic">${icon(this.armed ? 'burst' : 'food')}</span><span>${label}</span>`; }
+    }
     this.ui.sel.style.display = enabled ? '' : 'none';
-    if (!enabled && this.menuOpen) this.openMenu(false);
   }
 
   setMoney(n: number, gained = 0) {
     this.ui.money.textContent = `€ ${n.toLocaleString('it-IT')}`;
     if (gained) {
-      this.ui.gain.textContent = `+ € ${gained}`;
+      this.ui.gain.textContent = `${gained > 0 ? '+' : '−'} € ${Math.abs(gained).toLocaleString('it-IT')}`;
+      this.ui.gain.classList.toggle('spent', gained < 0);
       this.ui.gain.classList.remove('on'); void this.ui.gain.offsetWidth; this.ui.gain.classList.add('on');
     }
   }
@@ -317,7 +301,7 @@ export class Weapons {
     this.kick = 0;
     if (enabled !== this.enabled) this.refresh(enabled);
     const w = this.weapon;
-    this.aiming = enabled && this.armed && !this.menuOpen && (this.aimHeld || this.aimToggle);
+    this.aiming = enabled && this.armed && !this.blocked && (this.aimHeld || this.aimToggle);
     this.ui.cross.classList.toggle('on', this.aiming);
     this.ui.cross.classList.toggle('scope', this.aiming && w.zoom > 2);
     this.ui.aim?.classList.toggle('on', this.aiming);
@@ -338,8 +322,9 @@ export class Weapons {
       (t.line.material as THREE.LineBasicMaterial).opacity = Math.max(0, t.t / 0.08);
       if (t.t <= 0) { this.fx.remove(t.line); t.line.geometry.dispose(); (t.line.material as THREE.Material).dispose(); this.tracers.splice(i, 1); }
     }
-    const pressed = this.firePressed;
+    const pressed = this.firePressed && !this.blocked;
     this.firePressed = false;
+    this.usePressed = enabled && !this.armed && pressed;
     if (!enabled || !this.armed) return;
 
     // l'arma in mano: in mira punta al centro dello schermo, altrimenti verso il basso davanti
@@ -354,7 +339,7 @@ export class Weapons {
     gun.position.copy(handPos).addScaledVector(dir, 0.04);
     gun.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), dir, new THREE.Vector3(0, 1, 0)).multiply(new THREE.Matrix4().makeRotationY(Math.PI)));
 
-    const want = w.auto ? this.fireHeld : pressed;
+    const want = !this.blocked && (w.auto ? this.fireHeld : pressed);
     if (!want || this.cooldown > 0 || this.reloadT > 0) return;
     const left = this.ammo.get(w.id)!;
     if (left <= 0) { this.startReload(); return; }

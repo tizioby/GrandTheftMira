@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GeoBuilder, pointInPoly } from './geo';
 import { buildBuildings, shopDoor, type BuildingData } from './buildings';
+import { tagPlaces } from './places';
 import { ribbon, waterPoly, groundSplat, SPLAT_RES, WATER_Y, ROAD_Y, type LineData, type PolyData } from './terrain';
 import { groundMaterial } from './materials';
 import type { Materials } from './materials';
@@ -13,8 +14,8 @@ interface MapIndex { chunk: number; region: number; bounds: [number, number, num
 
 const LOD0_DIST = 140;
 export type ShopDoor = NonNullable<ReturnType<typeof shopDoor>>;
-const SHOP_LABEL: Record<string, string> = { bar: 'BAR', ristorante: 'RISTORANTE', alimentari: 'ALIMENTARI', farmacia: 'FARMACIA', tabacchi: 'TABACCHI', negozio: 'NEGOZIO' };
-const SHOP_COLOR: Record<string, string> = { bar: '#5b1f1f', ristorante: '#2f3b22', alimentari: '#1f3b5b', farmacia: '#1d6b3a', tabacchi: '#22262b', negozio: '#3b2a4a' };
+const SHOP_LABEL: Record<string, string> = { casa: 'N. COZZI', officina: 'OFFICINA COZZI', bar: 'BAR', ristorante: 'RISTORANTE', alimentari: 'ALIMENTARI', farmacia: 'FARMACIA', tabacchi: 'TABACCHI', negozio: 'NEGOZIO' };
+const SHOP_COLOR: Record<string, string> = { casa: '#c9b27a', officina: '#1d3f6e', bar: '#5b1f1f', ristorante: '#2f3b22', alimentari: '#1f3b5b', farmacia: '#1d6b3a', tabacchi: '#22262b', negozio: '#3b2a4a' };
 
 /** insegna del negozio disegnata su canvas */
 function signMesh(d: ShopDoor) {
@@ -30,10 +31,13 @@ function signMesh(d: ShopDoor) {
   g.fillText(text, 256, 50);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const w = Math.min(d.width - 0.3, 3.2);
+  // a casa una targhetta accanto alla porta, non un'insegna
+  const w = d.shop.t === 'casa' ? 0.5 : Math.min(d.width - 0.3, d.shop.t === 'officina' ? 4.2 : 3.2);
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 96 / 512), mat);
-  m.position.set(d.x + d.nx * 0.06, Math.min(d.floorH, 3.2) - 0.05 - (w * 96 / 512) / 2 + 0.02, d.z + d.nz * 0.06);
+  const y = d.shop.t === 'casa' ? 1.6 : d.shop.t === 'officina' ? 3.9 : Math.min(d.floorH, 3.2) - 0.05 - (w * 96 / 512) / 2 + 0.02;
+  const side = d.shop.t === 'casa' ? 0.95 : 0;
+  m.position.set(d.x + d.nx * 0.06 - d.nz * side, y, d.z + d.nz * 0.06 + d.nx * side);
   m.rotation.y = Math.atan2(d.nx, d.nz);
   return { m, tex, mat };
 }
@@ -151,6 +155,7 @@ export class ChunkManager {
       reg.used = performance.now();
       const data = (await reg.data)[key];
       if (!data) return;
+      tagPlaces(data.buildings);
       const c = new Chunk(key, i, j, S, data);
       this.loaded.set(key, c);
       this.baseQueue.push(c);
