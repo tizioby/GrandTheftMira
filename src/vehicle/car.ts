@@ -85,19 +85,20 @@ export class Car {
     const vmax = MAX_FWD * this.model.vmax, acc = ACCEL * this.model.power;
 
     // motore, freno, retromarcia
-    if (th > 0) vf += (vf < -0.3 ? BRAKE : acc * (1 - (Math.max(0, vf) / vmax) ** 2)) * th * dt;
-    else if (th < 0) vf += (vf > 0.3 ? -BRAKE : -ACCEL * 0.6 * (1 - Math.max(0, -vf) / MAX_REV)) * -th * dt;
+    const brake = BRAKE * this.model.brake;
+    if (th > 0) vf += (vf < -0.3 ? brake : acc * (1 - (Math.max(0, vf) / vmax) ** 2)) * th * dt;
+    else if (th < 0) vf += (vf > 0.3 ? -brake : -ACCEL * 0.6 * (1 - Math.max(0, -vf) / MAX_REV)) * -th * dt;
     vf -= vf * DRAG * dt + Math.sign(vf) * Math.min(Math.abs(vf), ROLL * dt);
     if (hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (input ? 5 : 12) * dt);
 
     // sterzo: meno angolo alle alte velocità
     const wb = this.model.axles[1] - this.model.axles[0];
-    const maxSteer = 0.62 / (1 + Math.abs(vf) / 14);
+    const maxSteer = (0.62 * this.model.steerK) / (1 + Math.abs(vf) / (14 * this.model.grip));
     this.steer += (-st * maxSteer - this.steer) * Math.min(1, dt * 7);
     this.heading += (vf / wb) * Math.tan(this.steer) * dt;
 
     // aderenza laterale (con il freno a mano si scivola)
-    vl *= Math.exp(-(hb && input ? GRIP_HANDBRAKE : GRIP) * dt);
+    vl *= Math.exp(-(hb && input ? GRIP_HANDBRAKE : GRIP) * this.model.grip * dt);
     const nfx = Math.sin(this.heading), nfz = Math.cos(this.heading);
     const nrx = nfz, nrz = -nfx;
     this.vel.set(nfx * vf + nrx * vl, nfz * vf + nrz * vl);
@@ -113,7 +114,7 @@ export class Car {
       if (r.hit) {
         x += r.x - cx; z += r.z - cz;
         const into = this.vel.x * r.nx + this.vel.y * r.nz;
-        if (into < 0) { this.vel.x -= r.nx * into * 1.35; this.vel.y -= r.nz * into * 1.35; this.vel.multiplyScalar(0.8); this.hits += -into; }
+        if (into < 0) { this.vel.x -= r.nx * into * 1.35; this.vel.y -= r.nz * into * 1.35; this.vel.multiplyScalar(THREE.MathUtils.clamp(0.68 + this.model.mass / 12000, 0.7, 0.9)); this.hits += -into; }
       }
     }
     // acqua e bordo mappa: muro invisibile
@@ -162,4 +163,21 @@ export class Car {
   }
 
   dispose() { (this.body.material as THREE.Material).dispose(); this.root.removeFromParent(); }
+}
+
+/** dati del modello misurati con la stessa fisica: velocità massima, da 0 a 100, frenata da 100 a 0 */
+export function carSpecs(m: CarModel) {
+  const dt = 1 / 120, vmax = MAX_FWD * m.vmax, acc = ACCEL * m.power;
+  let v = 0, t = 0, t100 = 0;
+  while (t < 60) {
+    const before = v;
+    v += acc * (1 - (v / vmax) ** 2) * dt;
+    v -= v * DRAG * dt + ROLL * dt;
+    t += dt;
+    if (!t100 && v >= 100 / 3.6) t100 = t;
+    if (Math.abs(v - before) < 1e-5) break;
+  }
+  let s = 0, u = 100 / 3.6;
+  while (u > 0) { u -= (BRAKE * m.brake + u * DRAG + ROLL) * dt; s += Math.max(0, u) * dt; }
+  return { top: Math.round(v * 3.6), t100: t100 || null, stop: Math.round(s), handling: m.grip * m.steerK, mass: m.mass };
 }

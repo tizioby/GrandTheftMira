@@ -1,0 +1,48 @@
+// Icone disegnate (niente emoji): tracciati SVG 24×24, usati nell'interfaccia HTML e sui canvas delle mappe.
+type Icon = { d: string; fill?: boolean };
+export const ICONS = {
+  heart: { d: 'M12 21s-7.5-4.6-9.5-9.2C1 8.1 3.2 4.5 6.8 4.5c2.1 0 3.6 1.2 5.2 3.1 1.6-1.9 3.1-3.1 5.2-3.1 3.6 0 5.8 3.6 4.3 7.3C19.5 16.4 12 21 12 21z', fill: true },
+  bolt: { d: 'M13 2 4 14h6l-1 8 9-12h-6l1-8z', fill: true },
+  play: { d: 'M7 4v16l13-8z', fill: true },
+  map: { d: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14' },
+  gear: { d: 'M8.5 12a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1' },
+  keys: { d: 'M2 6h20v12H2zM6 10h1M10 10h1M14 10h1M18 10h1M7 14h10' },
+  scissors: { d: 'M3 6a3 3 0 1 0 6 0 3 3 0 1 0-6 0M3 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0M8.1 8.1 20 20M8.1 15.9 20 4' },
+  phone: { d: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2' },
+  car: { d: 'M4 11 6 6.5C6.4 5.6 7.2 5 8.2 5h7.6c1 0 1.8.6 2.2 1.5L20 11a2 2 0 0 1 1 1.7V17h-2v2h-3v-2H8v2H5v-2H3v-4.3A2 2 0 0 1 4 11zM6.3 10.5h11.4l-1.4-3.3a.8.8 0 0 0-.7-.5H8.4a.8.8 0 0 0-.7.5z', fill: true },
+  cup: { d: 'M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M7 3v3M11 3v3' },
+  fork: { d: 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-2 1-3 4-3 8h3' },
+  cart: { d: 'M3 4h2l2.5 11h10L20 7H6.2M8.5 19.5a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 1 0-2.6 0M15.5 19.5a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 1 0-2.6 0' },
+  cross: { d: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z', fill: true },
+  smoke: { d: 'M2 15h15v3H2zM19 15v3M21.5 15v3M18 4c0 2 2 2 2 4s-2 2-2 4' },
+  bag: { d: 'M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2' },
+  close: { d: 'M6 6l12 12M18 6 6 18' },
+  target: { d: 'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M9.5 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M12 1v4M12 19v4M1 12h4M19 12h4' },
+  center: { d: 'M5 12a7 7 0 1 0 14 0 7 7 0 1 0-14 0M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0' },
+  burst: { d: 'M12 1l2.4 6.3L21 5l-3.3 5.9L23 14l-6.6.9L17 22l-5-4.5L7 22l.6-7.1L1 14l5.3-3.1L3 5l6.6 2.3z', fill: true },
+  run: { d: 'M5 6l6 6-6 6M13 6l6 6-6 6' },
+  fist: { d: 'M7 11V7.5a1.5 1.5 0 0 1 3 0V11M10 10V6.5a1.5 1.5 0 0 1 3 0V10M13 10V7a1.5 1.5 0 0 1 3 0v3M16 10V8.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5A5.5 5.5 0 0 1 6 15.5V13a2 2 0 0 1 2-2h3' },
+  reload: { d: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7' },
+} satisfies Record<string, Icon>;
+export type IconName = keyof typeof ICONS;
+
+/** icona SVG da mettere nell'HTML (prende il colore del testo, grande 1em) */
+export function icon(name: IconName, cls = '') {
+  const i: Icon = ICONS[name];
+  const paint = i.fill ? 'fill="currentColor" fill-rule="evenodd"' : 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
+  return `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${i.d}" ${paint}/></svg>`;
+}
+
+const paths = new Map<string, Path2D>();
+/** la stessa icona su un canvas, centrata in (x, y), grande size pixel, con il fillStyle attuale */
+export function drawIcon(g: CanvasRenderingContext2D, name: IconName, x: number, y: number, size: number) {
+  const i: Icon = ICONS[name];
+  let p = paths.get(name);
+  if (!p) { p = new Path2D(i.d); paths.set(name, p); }
+  g.save();
+  g.translate(x - size / 2, y - size / 2);
+  g.scale(size / 24, size / 24);
+  if (i.fill) g.fill(p, 'evenodd');
+  else { g.strokeStyle = g.fillStyle; g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(p); }
+  g.restore();
+}

@@ -17,6 +17,8 @@ export class FollowCamera {
   private snapNext = false;
   /** in mira: telecamera vicina, sopra la spalla destra (0..1 per la transizione) */
   aim = false;
+  /** sensibilità in mira (più bassa col cannocchiale) */
+  aimSens = 0.55;
   private aimT = 0;
   private wasAim = false;
   constructor(public camera: THREE.PerspectiveCamera) {}
@@ -37,7 +39,7 @@ export class FollowCamera {
    */
   update(dt: number, focus: THREE.Vector3, heading: number, moving: number, look: { x: number; y: number }, world: Collider) {
     if (look.x || look.y) {
-      const k = this.aim ? 0.55 : 1; // in mira la visuale gira più piano, per prendere la mira
+      const k = this.aim ? this.aimSens : 1; // in mira la visuale gira più piano, per prendere la mira
       this.yaw -= look.x * 0.004 * k;
       this.pitch = THREE.MathUtils.clamp(this.pitch + look.y * 0.003 * k, this.aim ? -0.6 : -0.15, 1.1);
       this.idle = 0;

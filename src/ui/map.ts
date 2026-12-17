@@ -2,13 +2,15 @@
 // Le immagini vengono da public/map/tiles (generate da tools/build-minimap.ts): tasselli da 1024 m a 1 px/m
 // e una panoramica di tutta Mira per quando la mappa è rimpicciolita.
 
+import { ICONS, drawIcon, icon, type IconName } from './icons';
+
 const BASE = import.meta.env.BASE_URL;
 
 export interface Marker { kind: 'shop' | 'mission' | 'car' | 'player'; x: number; z: number; label?: string; sub?: string; icon?: string }
 
 const SHOP_ICON: Record<string, [string, string]> = {
-  bar: ['☕', 'Bar'], ristorante: ['🍝', 'Ristorante'], alimentari: ['🛒', 'Alimentari'],
-  farmacia: ['✚', 'Farmacia'], tabacchi: ['🚬', 'Tabacchi'], negozio: ['🛍', 'Negozio'],
+  bar: ['cup', 'Bar'], ristorante: ['fork', 'Ristorante'], alimentari: ['cart', 'Alimentari'],
+  farmacia: ['cross', 'Farmacia'], tabacchi: ['smoke', 'Tabacchi'], negozio: ['bag', 'Negozio'],
 };
 const KIND_COLOR: Record<Marker['kind'], string> = { shop: '#38c6ff', mission: '#ffc23d', car: '#ff5fa2', player: '#ffffff' };
 
@@ -84,7 +86,8 @@ function glyph(g: CanvasRenderingContext2D, m: Marker, x: number, y: number, r: 
   }
   g.font = `700 ${Math.round(r * 1.15)}px system-ui, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(m.icon ?? '•', x, y + r * 0.06);
+  if (m.icon && m.icon in ICONS) drawIcon(g, m.icon as IconName, x, y, r * 1.3);
+  else g.fillText(m.icon ?? '', x, y + r * 0.06);
   g.restore();
 }
 
@@ -113,7 +116,7 @@ export class Minimap {
       <circle class="mm-hp" cx="50" cy="50" r="47"/>
       <circle class="mm-st" cx="50" cy="50" r="47"/>
     </svg>`;
-    this.el.innerHTML = ring + '<div class="mm-ico mm-ico-hp">♥</div><div class="mm-ico mm-ico-st">⚡</div>';
+    this.el.innerHTML = ring + `<div class="mm-ico mm-ico-hp">${icon('heart')}</div><div class="mm-ico mm-ico-st">${icon('bolt')}</div>`;
     this.el.prepend(this.cv);
     this.hp = this.el.querySelector('.mm-hp')!; this.st = this.el.querySelector('.mm-st')!;
     hud.appendChild(this.el);
@@ -153,7 +156,7 @@ export class Minimap {
     g.rotate(-rot);
     // segnalini: dentro il cerchio, le missioni restano sul bordo anche se lontane
     const cos = Math.cos(rot), sin = Math.sin(rot);
-    const all = car ? [...this.data.markers, { kind: 'car', x: car.x, z: car.z, icon: '🚗' } as Marker] : this.data.markers;
+    const all = car ? [...this.data.markers, { kind: 'car', x: car.x, z: car.z, icon: 'car' } as Marker] : this.data.markers;
     for (const m of all) {
       const dx = (m.x - px) * s, dz = (m.z - pz) * s;
       let x = dx * cos - dz * sin, y = dx * sin + dz * cos;
@@ -199,9 +202,9 @@ export class FullMap {
           <button data-k="shop" class="chip on"><i style="background:${KIND_COLOR.shop}"></i>Negozi</button>
           <button data-k="car" class="chip on"><i style="background:${KIND_COLOR.car}"></i>Auto</button>
         </div>
-        <button class="fm-close" aria-label="Chiudi">✕</button>
+        <button class="fm-close" aria-label="Chiudi">${icon('close')}</button>
       </div>
-      <div class="fm-zoom"><button data-z="1.5">+</button><button data-z="0.67">−</button><button data-c="1" aria-label="Centra">◎</button></div>`;
+      <div class="fm-zoom"><button data-z="1.5">+</button><button data-z="0.67">−</button><button data-c="1" aria-label="Centra">${icon('center')}</button></div>`;
     this.el.prepend(this.cv);
     this.tip.className = 'fm-tip'; this.tip.hidden = true;
     this.el.appendChild(this.tip);
@@ -240,7 +243,7 @@ export class FullMap {
 
   private visible() {
     const list = this.data.markers.filter((m) => this.show[m.kind as 'shop' | 'mission']);
-    if (this.car && this.show.car) list.push({ kind: 'car', x: this.car.x, z: this.car.z, label: 'La tua auto', icon: '🚗' });
+    if (this.car && this.show.car) list.push({ kind: 'car', x: this.car.x, z: this.car.z, label: 'La tua auto', icon: 'car' });
     return list;
   }
 

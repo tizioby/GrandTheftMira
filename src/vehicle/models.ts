@@ -27,6 +27,8 @@ export interface CarModel {
   seat: [number, number, number];
   /** colori tipici */
   paints: number[];
+  /** guida: aderenza, sterzo e freni rispetto alla berlina; peso in kg */
+  grip: number; steerK: number; brake: number; mass: number;
 }
 
 /** forma di base di una carrozzeria (misure in metri, distanze dal muso) */
@@ -73,8 +75,20 @@ const WORK = [0xf2f2f0, 0xf2f2f0, 0xd5d8dc, 0x2e86c1, 0xb03a2e, 0x7f8c8d];
  * Un modello: forma di base allungata (sL), alzata (sH), allargata (sW), con eventuali ritocchi.
  * power e vmax sono rispetto alla berlina.
  */
-function model(id: string, name: string, base: Shape, power: number, vmax: number, paints: number[], m: { sL?: number; sH?: number; sW?: number } & Partial<Shape> = {}): CarModel {
-  const { sL = 1, sH = 1, sW = 1, ...over } = m;
+/** come si guida ogni tipo di carrozzeria (i modelli possono cambiarlo) */
+interface Feel { grip: number; steerK: number; brake: number; mass: number }
+const FEEL = new Map<Shape, Feel>([
+  [CITY, { grip: 1.0, steerK: 1.2, brake: 0.9, mass: 950 }],
+  [HATCH, { grip: 1.05, steerK: 1.1, brake: 1.0, mass: 1200 }],
+  [SEDAN, { grip: 1.0, steerK: 1.0, brake: 1.05, mass: 1450 }],
+  [WAGON, { grip: 0.97, steerK: 0.95, brake: 1.0, mass: 1550 }],
+  [SUV, { grip: 0.85, steerK: 0.85, brake: 0.95, mass: 1900 }],
+  [COUPE, { grip: 1.3, steerK: 1.1, brake: 1.3, mass: 1350 }],
+  [MPV, { grip: 0.88, steerK: 0.88, brake: 0.9, mass: 1700 }],
+  [VAN, { grip: 0.78, steerK: 0.8, brake: 0.8, mass: 2200 }],
+]);
+function model(id: string, name: string, base: Shape, power: number, vmax: number, paints: number[], m: { sL?: number; sH?: number; sW?: number; feel?: Partial<Feel> } & Partial<Shape> = {}): CarModel {
+  const { sL = 1, sH = 1, sW = 1, feel, ...over } = m;
   const s: Shape = { ...base };
   const d = (v: number) => v * sL, h = (v: number) => v * sH;
   Object.assign(s, {
@@ -84,45 +98,45 @@ function model(id: string, name: string, base: Shape, power: number, vmax: numbe
   }, over);
   // la testa di Santiago seduto deve restare sotto il tetto
   s.seat = [s.seat[0], Math.min(s.seat[1], s.H - 1.42), s.seat[2]];
-  return { id, name, power, vmax, paints, ...body(s) };
+  return { id, name, power, vmax, paints, ...FEEL.get(base)!, ...feel, ...body(s) };
 }
 
 export const MODELS: CarModel[] = [
   // utilitarie
-  model('pulce', 'Ardea Pulce', CITY, 0.8, 0.82, BRIGHT),
-  model('pulce-x', 'Ardea Pulce Cross', CITY, 0.82, 0.82, BRIGHT, { sH: 1.06, clear: 0.2, r: 0.32 }),
-  model('gemma', 'Velia Gemma', CITY, 0.85, 0.85, BRIGHT, { sL: 1.05, sH: 0.96, sW: 1.02 }),
-  model('grillo', 'Nembo Grillo', CITY, 0.75, 0.8, BRIGHT, { sL: 0.93, sH: 1.04, sW: 0.97 }),
+  model('pulce', 'Ardea Pulce', CITY, 0.8, 0.82, BRIGHT, { feel: { mass: 900 } }),
+  model('pulce-x', 'Ardea Pulce Cross', CITY, 0.82, 0.82, BRIGHT, { sH: 1.06, clear: 0.2, r: 0.32, feel: { grip: 0.92, mass: 1000 } }),
+  model('gemma', 'Velia Gemma', CITY, 0.85, 0.85, BRIGHT, { sL: 1.05, sH: 0.96, sW: 1.02, feel: { brake: 0.95 } }),
+  model('grillo', 'Nembo Grillo', CITY, 0.75, 0.8, BRIGHT, { sL: 0.93, sH: 1.04, sW: 0.97, feel: { mass: 880, steerK: 1.25 } }),
   // compatte
-  model('onda', 'Velia Onda', HATCH, 0.95, 0.95, SOBER),
+  model('onda', 'Velia Onda', HATCH, 0.95, 0.95, SOBER, { feel: { mass: 1150 } }),
   model('vento', 'Ardea Vento', HATCH, 1, 0.97, BRIGHT, { sL: 0.97, sH: 0.98 }),
-  model('lampo', 'Nembo Lampo', HATCH, 1.25, 1.1, SPORT, { sH: 0.95, sW: 1.03, r: 0.33 }),
-  model('rondine', 'Brenta Rondine', HATCH, 0.95, 0.95, SOBER, { sL: 1.03, sH: 1.02 }),
+  model('lampo', 'Nembo Lampo', HATCH, 1.25, 1.1, SPORT, { sH: 0.95, sW: 1.03, r: 0.33, feel: { grip: 1.2, brake: 1.15, mass: 1250 } }),
+  model('rondine', 'Brenta Rondine', HATCH, 0.95, 0.95, SOBER, { sL: 1.03, sH: 1.02, feel: { grip: 1.0, mass: 1180 } }),
   // berline
   model('corsa', 'Ardea Corsa', SEDAN, 1, 1, SOBER),
-  model('aurea', 'Velia Aurea', SEDAN, 1.1, 1.05, SOBER, { sL: 1.04, sH: 0.98, sW: 1.02 }),
-  model('console', 'Torva Console', SEDAN, 1.05, 1.02, SOBER, { sL: 1.07, sH: 1.02, sW: 1.03 }),
-  model('prefetto', 'Nembo Prefetto', SEDAN, 1.2, 1.1, [0x111111, 0x1c1d21, 0x9aa1a8, 0x2b2b3a], { sL: 1.12, sH: 1.03, sW: 1.05, r: 0.34 }),
-  model('doge', 'Brenta Doge', SEDAN, 1.3, 1.15, SPORT, { sL: 1.02, sH: 0.94, sW: 1.04, r: 0.34 }),
+  model('aurea', 'Velia Aurea', SEDAN, 1.1, 1.05, SOBER, { sL: 1.04, sH: 0.98, sW: 1.02, feel: { grip: 1.05, mass: 1500 } }),
+  model('console', 'Torva Console', SEDAN, 1.05, 1.02, SOBER, { sL: 1.07, sH: 1.02, sW: 1.03, feel: { mass: 1520, steerK: 0.95 } }),
+  model('prefetto', 'Nembo Prefetto', SEDAN, 1.2, 1.1, [0x111111, 0x1c1d21, 0x9aa1a8, 0x2b2b3a], { sL: 1.12, sH: 1.03, sW: 1.05, r: 0.34, feel: { grip: 1.05, brake: 1.15, mass: 1750 } }),
+  model('doge', 'Brenta Doge', SEDAN, 1.3, 1.15, SPORT, { sL: 1.02, sH: 0.94, sW: 1.04, r: 0.34, feel: { grip: 1.15, brake: 1.2, mass: 1480 } }),
   // station wagon
   model('sirio', 'Velia Sirio Station', WAGON, 0.95, 0.95, SOBER),
-  model('viaggio', 'Ardea Viaggio', WAGON, 0.95, 0.95, SOBER, { sL: 0.96, sH: 1.02 }),
-  model('carovana', 'Torva Carovana', WAGON, 1, 0.97, SOBER, { sL: 1.04, sW: 1.03 }),
+  model('viaggio', 'Ardea Viaggio', WAGON, 0.95, 0.95, SOBER, { sL: 0.96, sH: 1.02, feel: { mass: 1500 } }),
+  model('carovana', 'Torva Carovana', WAGON, 1, 0.97, SOBER, { sL: 1.04, sW: 1.03, feel: { mass: 1600, steerK: 0.92 } }),
   // fuoristrada
   model('lince', 'Torva Lince', SUV, 1.05, 0.92, SOBER),
-  model('orso', 'Nembo Orso', SUV, 1.1, 0.92, SOBER, { sL: 1.1, sH: 1.06, sW: 1.05, r: 0.38 }),
-  model('volpe', 'Velia Volpe', SUV, 0.95, 0.9, BRIGHT, { sL: 0.92, sH: 0.94, sW: 0.97, r: 0.34 }),
-  model('lupo', 'Brenta Lupo', SUV, 1.3, 1.05, SPORT, { sL: 1.04, sH: 0.95, sW: 1.05, r: 0.37 }),
+  model('orso', 'Nembo Orso', SUV, 1.1, 0.92, SOBER, { sL: 1.1, sH: 1.06, sW: 1.05, r: 0.38, feel: { grip: 0.8, mass: 2300, steerK: 0.8 } }),
+  model('volpe', 'Velia Volpe', SUV, 0.95, 0.9, BRIGHT, { sL: 0.92, sH: 0.94, sW: 0.97, r: 0.34, feel: { grip: 0.9, mass: 1600, steerK: 0.95 } }),
+  model('lupo', 'Brenta Lupo', SUV, 1.3, 1.05, SPORT, { sL: 1.04, sH: 0.95, sW: 1.05, r: 0.37, feel: { grip: 1.0, brake: 1.15, mass: 2050 } }),
   // sportive
   model('saetta', 'Brenta Saetta', COUPE, 1.45, 1.25, SPORT),
-  model('fulmine', 'Brenta Fulmine', COUPE, 1.6, 1.35, SPORT, { sL: 1.03, sH: 0.92, sW: 1.04 }),
-  model('stella', 'Velia Stella', COUPE, 1.3, 1.18, SPORT, { sL: 0.95, sH: 1.03 }),
+  model('fulmine', 'Brenta Fulmine', COUPE, 1.6, 1.35, SPORT, { sL: 1.03, sH: 0.92, sW: 1.04, feel: { grip: 1.42, brake: 1.4, mass: 1400 } }),
+  model('stella', 'Velia Stella', COUPE, 1.3, 1.18, SPORT, { sL: 0.95, sH: 1.03, feel: { grip: 1.22, steerK: 1.18, mass: 1250 } }),
   // monovolume
   model('nido', 'Ardea Nido', MPV, 0.85, 0.88, SOBER),
-  model('tribu', 'Nembo Tribù', MPV, 0.9, 0.9, SOBER, { sL: 1.06, sH: 1.03, sW: 1.02 }),
+  model('tribu', 'Nembo Tribù', MPV, 0.9, 0.9, SOBER, { sL: 1.06, sH: 1.03, sW: 1.02, feel: { mass: 1800 } }),
   // furgoni
   model('mulo', 'Torva Mulo', VAN, 0.75, 0.75, WORK),
-  model('facchino', 'Nembo Facchino', VAN, 0.72, 0.72, WORK, { sL: 0.92, sH: 0.97 }),
+  model('facchino', 'Nembo Facchino', VAN, 0.72, 0.72, WORK, { sL: 0.92, sH: 0.97, feel: { mass: 2000, steerK: 0.85 } }),
 ];
 
 // ---------- profili ----------

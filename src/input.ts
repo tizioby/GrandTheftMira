@@ -1,5 +1,6 @@
 // Ingressi unificati: tastiera + mouse su PC, joystick virtuale e pulsanti su iPhone.
 import { isMobile } from './settings';
+import { icon } from './ui/icons';
 
 export class Input {
   /** direzione di movimento: x = destra, y = avanti, lunghezza 0..1 */
@@ -74,7 +75,7 @@ export class Input {
     // a piedi: joystick dinamico, Scatto, Azione
     const base = el('joy-base', '<div class="joy-ring"></div><div class="joy-knob"></div>');
     const knob = base.querySelector<HTMLElement>('.joy-knob')!;
-    const run = el('tbtn b-run', '<span class="ic">»</span><span>Scatto</span>', 'button') as HTMLButtonElement;
+    const run = el('tbtn b-run', `<span class="ic">${icon('run')}</span><span>Scatto</span>`, 'button') as HTMLButtonElement;
     this.actionButton = el('tbtn b-act', 'Entra', 'button') as HTMLButtonElement;
     this.footUi = [base, run];
     // in auto: volante a sinistra, freno e acceleratore a destra

@@ -16,6 +16,7 @@ import { MODELS } from './vehicle/models';
 import { pickModel } from './world/props';
 import { People, type Person } from './npc/people';
 import { Weapons } from './player/weapons';
+import { CarCard } from './ui/carcard';
 import type { Collider } from './world/collide';
 import { Interior } from './world/interior';
 import { PropRenderer } from './world/props';
@@ -96,7 +97,7 @@ const people = new People(world);
 scene.add(people.root);
 // armi e soldi
 const weapons = new Weapons(hud, canvas, input.touch);
-scene.add(weapons.fx);
+scene.add(weapons.fx, people.fx);
 weapons.setMoney(santiago.money);
 people.onMoney = (n) => { santiago.addMoney(n); weapons.setMoney(santiago.money, n); };
 const aimTmp = new THREE.Vector3();
@@ -108,8 +109,12 @@ function combat(dt: number, collider: Collider, list: Person[], rects: number[][
   if (!onFoot) return;
   const sx = santiago.pos.x, sz = santiago.pos.z;
   if (weapons.shots.length) {
-    for (const sh of weapons.shots) { const h = people.pick(sh.from, sh.dir, sh.from.distanceTo(sh.to), list); if (h) h.person.knockDown(sx, sz); }
+    for (const sh of weapons.shots) {
+      const h = people.pick(sh.from, sh.dir, sh.from.distanceTo(sh.to), list, 0, true);
+      if (h) people.shoot(h.person, sh.from.clone().addScaledVector(sh.dir, h.t), sh.dir, sh.dmg);
+    }
     people.scare(sx, sz, 45, list);
+    follow.pitch -= weapons.kick;
   }
   if (weapons.armed) people.seeGun(sx, sz, list);
   const target = weapons.aiming ? people.pick(camera.position, camera.getWorldDirection(aimTmp), 35, list, 0.03)?.person ?? null : null;
@@ -118,6 +123,7 @@ function combat(dt: number, collider: Collider, list: Person[], rects: number[][
 /** prima di muovere Santiago: in mira guarda dove punta la telecamera */
 function aimSetup() {
   follow.aim = weapons.aiming;
+  follow.aimSens = 0.55 / weapons.weapon.zoom;
   santiago.aimDir = weapons.aiming ? camera.getWorldDirection(new THREE.Vector3()) : null;
   return weapons.aiming ? follow.yaw + Math.PI : null;
 }
@@ -176,7 +182,7 @@ function enterShop(shop: ShopDoor) {
     people.enterShop(interior);
     inside = true;
     interior.scene.add(santiago.root);
-    interior.scene.add(weapons.fx);
+    interior.scene.add(weapons.fx, people.fx);
     santiago.place(interior.door.x, interior.door.z - 0.6, Math.PI);
     follow.yaw = 0; follow.snap();
     showToast(shop.shop.n || SHOP_NAME[shop.shop.t] || 'Negozio');
@@ -188,12 +194,13 @@ function exitShop() {
     inside = false;
     people.leaveShop();
     scene.add(santiago.root);
-    scene.add(weapons.fx);
+    scene.add(weapons.fx, people.fx);
     santiago.place(s.x + s.nx * 1.4, s.z + s.nz * 1.4, Math.atan2(s.nx, s.nz));
     follow.yaw = santiago.heading + Math.PI; follow.snap();
   });
 }
 
+const carCard = new CarCard(hud);
 function toggleCar(target?: Car) {
   if (!driving && target) {
     driving = true;
@@ -201,11 +208,12 @@ function toggleCar(target?: Car) {
     vehicles.takeOver(target);
     car.root.add(santiago.root);
     santiago.root.position.copy(car.seat);
-    showToast(car.model.name);
+    carCard.show(car.model);
     santiago.root.rotation.set(0, 0, 0);
     santiago.play('Driving_Loop', 0.15);
   } else {
     driving = false;
+    carCard.hide();
     const c = car!;
     car = null;
     // si scende dal lato del guidatore, o dall'altro se lì c'è un muro
@@ -296,7 +304,7 @@ renderer.setAnimationLoop(() => {
       // chi viene investito cade
       if (Math.abs(car.speed) > 4) for (const p of people.street) if (p.alive && Math.hypot(p.pos.x - car.pos.x, p.pos.z - car.pos.z) < car.model.L / 2) {
         const lx = (p.pos.x - car.pos.x) * Math.cos(car.heading) - (p.pos.z - car.pos.z) * Math.sin(car.heading);
-        if (Math.abs(lx) < car.model.W / 2 + 0.3) p.knockDown(car.pos.x, car.pos.z);
+        if (Math.abs(lx) < car.model.W / 2 + 0.3) p.knockDown(car.pos.x, car.pos.z, Math.abs(car.speed));
       }
       santiago.animate(dt);
       focus.copy(car.pos);

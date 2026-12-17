@@ -1,5 +1,6 @@
 // Pulsante di pausa e menu: Riprendi, Mappa, Impostazioni, Comandi e (provvisorio) Guardaroba per provare capelli e vestiti.
 import { settingsRows } from './hud';
+import { icon } from './icons';
 import { HAIRS, TOPS, LEGS, SHOES, COLORS, type Look, type Wardrobe } from '../player/outfit';
 
 export class PauseMenu {
@@ -26,11 +27,11 @@ export class PauseMenu {
       <div class="p-side">
         <div class="p-logo"><span>GRAND THEFT</span><b>MIRA</b><small>Brenta Nera</small></div>
         <nav>
-          <button data-go="resume" class="p-item primary"><em>▶</em>Riprendi</button>
-          <button data-go="map" class="p-item"><em>◈</em>Mappa</button>
-          <button data-go="settings" class="p-item"><em>⚙</em>Impostazioni</button>
-          <button data-go="controls" class="p-item"><em>⌨</em>Comandi</button>
-          <button data-go="wardrobe" class="p-item test"><em>✂</em>Guardaroba <small>prova</small></button>
+          <button data-go="resume" class="p-item primary"><em>${icon('play')}</em>Riprendi</button>
+          <button data-go="map" class="p-item"><em>${icon('map')}</em>Mappa</button>
+          <button data-go="settings" class="p-item"><em>${icon('gear')}</em>Impostazioni</button>
+          <button data-go="controls" class="p-item"><em>${icon('keys')}</em>Comandi</button>
+          <button data-go="wardrobe" class="p-item test"><em>${icon('scissors')}</em>Guardaroba <small>prova</small></button>
         </nav>
         <div class="p-foot">© OpenStreetMap contributors</div>
       </div>
