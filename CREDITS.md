@@ -21,6 +21,6 @@
 | Animazioni di Santiago (`data/ual-animazioni.glb`) | Quaternius – Universal Animation Library, versione Standard (https://quaternius.itch.io/universal-animation-library), copia glTF da https://github.com/J-Ponzo/gltf-universal-animation-library | Quaternius | CC0 1.0 |
 | Volto di Santiago (`public/assets/tex/santiago_volto.jpg`) | foto fornita dall'autore del gioco (`data/santiago-volto.jpg`), proiettata sulla testa da `src/player/face.ts` | autore del gioco | uso nel gioco |
 | Stoffe dei vestiti (jersey, felpa, nylon, jeans, tela, rete, pelle) | generate dal codice (`src/player/outfit.ts`) | progetto | — |
-| Alberi, cespugli, foglie, lampioni, panchine, cestini, barche, nuvole | generati dal codice (`src/world/props.ts`, `sky.ts`); le auto parcheggiate riusano `sedan.glb` (Kenney, CC0) | progetto | — |
+| Alberi, cespugli, foglie, lampioni, panchine, cestini, barche, nuvole | generati dal codice (`src/world/props.ts`, `sky.ts`) | progetto | — |
+| Auto (27 modelli, marche e nomi inventati) | generate dal codice (`src/vehicle/models.ts`) | progetto | — |
 | `public/map/tiles/*`, `public/map/pois.json` | disegnati da `tools/build-minimap.ts` a partire da `data/mira.osm.gz` | © OpenStreetMap contributors | ODbL 1.0 |
-| `public/assets/models/sedan.glb` (provvisorio) | Kenney – Car Kit 3.1, `sedan.glb` (https://kenney.nl/assets/car-kit), copia da https://github.com/Arslan12216775/kenney_car-kit | Kenney | CC0 1.0 |

@@ -163,9 +163,12 @@ export class ChunkManager {
   version = 0;
   get chunks() { return this.loaded.values(); }
 
-  /** edifici e ostacoli piccoli delle decorazioni */
+  /** ingombri che si muovono (auto vere), aggiornati ogni frame */
+  dynamic: number[][] = [];
+  /** edifici, ostacoli piccoli delle decorazioni e auto */
   obstaclesNear(x: number, z: number, r: number, out: number[][] = []) {
     this.buildingsNear(x, z, r, out);
+    for (const p of this.dynamic) if (Math.abs(p[0] - x) < r + 6 && Math.abs(p[1] - z) < r + 6) out.push(p);
     const S = this.index?.chunk ?? 100;
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
       const c = this.chunkAt(x + dx * S, z + dz * S);

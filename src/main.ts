@@ -11,9 +11,13 @@ import { Input } from './input';
 import { Santiago } from './player/santiago';
 import { FollowCamera } from './camera';
 import { Car } from './vehicle/car';
+import { Vehicles } from './vehicle/traffic';
+import { MODELS } from './vehicle/models';
+import { pickModel } from './world/props';
 import { Interior } from './world/interior';
 import { PropRenderer } from './world/props';
 import type { ShopDoor } from './world/chunks';
+import { pointInPoly as insidePoly } from './world/geo';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const hud = document.getElementById('hud') as HTMLElement;
@@ -57,8 +61,8 @@ const fullMap = new FullMap(mapData);
 const pause = new PauseMenu(hud, input.touch, santiago.wardrobe);
 function openMap() {
   if (fullMap.open || inside) return;
-  const p = driving ? car.pos : santiago.pos;
-  fullMap.show_(p.x, p.z, driving ? car.heading : santiago.heading, driving ? null : { x: car.pos.x, z: car.pos.z });
+  const p = car ? car.pos : santiago.pos;
+  fullMap.show_(p.x, p.z, car ? car.heading : santiago.heading, car || !myCar ? null : { x: myCar.pos.x, z: myCar.pos.z });
   document.body.classList.add('map-open');
 }
 fullMap.onClose = () => document.body.classList.remove('map-open');
@@ -78,14 +82,18 @@ onSettingsChange(() => {
 
 const debug = { frames: 0, chunks: 0, calls: 0, tris: 0, inside: false, driving: false, fps: 0 };
 (window as any).__gtm = debug;
-Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santiago, world, props, input, get car() { return car; }, get interior() { return interior; } }, enumerable: false });
+Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get interior() { return interior; } }, enumerable: false });
 
-const car = new Car();
-scene.add(car.root);
+// auto: quella guidata (car), l'ultima guidata (myCar, segnata sulla minimappa), traffico e parcheggiate
+const vehicles = new Vehicles(world, props);
+scene.add(vehicles.root);
+props.loadCars();
+let car: Car | null = null;
+let myCar: Car | null = null;
 // schermata di caricamento: la barra avanza a ogni pezzo pronto e sparisce quando Mira è disegnata
 const loading = document.getElementById('loading');
 const loadBar = loading?.querySelector<HTMLElement>('.ld-bar i');
-const loadSteps = [mapData.load(), world.init(), santiago.load(), car.load(), props.loadCar(import.meta.env.BASE_URL + 'assets/models/sedan.glb', 1.75)];
+const loadSteps = [mapData.load(), world.init(), santiago.load()];
 let loadDone = 0;
 for (const p of loadSteps) p.then(() => { loadDone++; if (loadBar) loadBar.style.width = `${10 + (80 * loadDone) / loadSteps.length}%`; }, () => {});
 await Promise.all(loadSteps);
@@ -102,7 +110,7 @@ follow.yaw = santiago.heading + Math.PI;
 // l'auto viene posata sulla strada più vicina appena il blocco è caricato
 let carPlaced = false;
 let driving = false;
-const ENTER_DIST = 3.2;
+const ENTER_DIST = 1.6; // dal fianco dell'auto
 const focus = new THREE.Vector3();
 
 // negozi: interno in una scena separata
@@ -145,18 +153,25 @@ function exitShop() {
   });
 }
 
-function toggleCar() {
-  if (!driving) {
+function toggleCar(target?: Car) {
+  if (!driving && target) {
     driving = true;
+    car = myCar = target;
+    vehicles.takeOver(target);
     car.root.add(santiago.root);
     santiago.root.position.copy(car.seat);
+    showToast(car.model.name);
     santiago.root.rotation.set(0, 0, 0);
     santiago.play('Driving_Loop', 0.15);
   } else {
     driving = false;
-    const p = car.exitPoint();
+    const c = car!;
+    car = null;
+    // si scende dal lato del guidatore, o dall'altro se lì c'è un muro
+    let p = c.exitPoint(1);
+    if (world.obstaclesNear(p.x, p.z, 0.4).some((o) => o !== c.rect && insidePoly(p.x, p.z, o))) p = c.exitPoint(-1);
     scene.add(santiago.root);
-    santiago.place(p.x, p.z, car.heading);
+    santiago.place(p.x, p.z, c.heading);
   }
   follow.setMode(driving);
 }
@@ -204,32 +219,40 @@ renderer.setAnimationLoop(() => {
     if (action && atDoor) exitShop();
     renderer.render(interior.scene, camera);
   } else {
-    const here = driving ? car.pos : santiago.pos;
+    const here = car ? car.pos : santiago.pos;
     world.update(here.x, here.z, settings.viewDistance);
     if (!carPlaced) {
       const spot = world.findRoadSpot(santiago.pos.x, santiago.pos.z);
-      if (spot) { car.place(spot.x, spot.z, spot.heading); carPlaced = true; }
+      if (spot) {
+        const mo = MODELS[pickModel(Math.random())];
+        myCar = vehicles.add(new Car(mo, mo.paints[Math.floor(Math.random() * mo.paints.length)]));
+        myCar.place(spot.x, spot.z, spot.heading); carPlaced = true;
+      }
     }
-    // cosa si può fare qui: salire/scendere dall'auto o entrare in un negozio
-    const carDist = carPlaced ? santiago.pos.distanceTo(car.pos) : Infinity;
-    const shop = !driving && !santiago.swimming ? world.nearestShop(santiago.pos.x, santiago.pos.z, 2.2) : null;
-    const nearCar = !driving && !santiago.swimming && carDist < ENTER_DIST;
-    const shopFirst = shop && (!nearCar || Math.hypot(santiago.pos.x - shop.x, santiago.pos.z - shop.z) < carDist - 1);
-    if (driving) input.setContext(true, Math.abs(car.speed) <= 3, 'Esci');
+    // cosa si può fare qui: salire/scendere da un'auto (vera o parcheggiata) o entrare in un negozio
+    const sx = santiago.pos.x, sz = santiago.pos.z, onFoot = !driving && !santiago.swimming;
+    const real = onFoot ? vehicles.nearestCar(sx, sz, ENTER_DIST) : null;
+    const parked = onFoot ? vehicles.nearestParked(sx, sz, ENTER_DIST) : null;
+    const carDist = Math.min(real?.d ?? Infinity, parked?.d ?? Infinity);
+    const shop = onFoot ? world.nearestShop(sx, sz, 2.2) : null;
+    const nearCar = carDist < ENTER_DIST;
+    const shopFirst = shop && (!nearCar || Math.hypot(sx - shop.x, sz - shop.z) < carDist + 0.5);
+    if (car) input.setContext(true, Math.abs(car.speed) <= 3, 'Esci');
     else input.setContext(false, nearCar || !!shop, 'Entra');
     if (action) {
-      if (driving) { if (Math.abs(car.speed) <= 3) toggleCar(); }
+      if (car) { if (Math.abs(car.speed) <= 3) toggleCar(); }
       else if (shopFirst && shop) enterShop(shop);
-      else if (nearCar) toggleCar();
+      else if (real && real.d <= carDist) toggleCar(real.car);
+      else if (parked) toggleCar(vehicles.takeParked(parked.props, parked.i));
     }
     insideCar = driving;
-    if (driving) {
+    vehicles.update(dt, here.x, here.z, car, []);
+    if (car) {
       car.update(dt, { throttle: input.move.y, steer: input.move.x, handbrake: input.brake }, world);
       santiago.animate(dt);
       focus.copy(car.pos);
       follow.update(dt, focus, car.heading, Math.abs(car.speed), input.consumeLook(), world);
     } else {
-      car.update(dt, null, world);
       santiago.update(dt, input, follow.yaw, world);
       focus.copy(santiago.pos);
       if (santiago.swimming) focus.y = world.waterLevel - 1;
@@ -242,8 +265,8 @@ renderer.setAnimationLoop(() => {
   }
   // minimappa: la direzione della telecamera è in alto
   camera.getWorldDirection(camDir);
-  const mp = inside && interior.shop ? interior.shop : driving ? car.pos : santiago.pos;
-  minimap.update(dt, mp.x, mp.z, Math.atan2(camDir.x, camDir.z), driving ? car.heading : santiago.heading, driving ? Math.abs(car.speed) : 0, driving || !carPlaced ? null : car.pos);
+  const mp = inside && interior.shop ? interior.shop : car ? car.pos : santiago.pos;
+  minimap.update(dt, mp.x, mp.z, Math.atan2(camDir.x, camDir.z), car ? car.heading : santiago.heading, car ? Math.abs(car.speed) : 0, car || !myCar ? null : myCar.pos);
   minimap.setStatus(santiago.health / 100, santiago.stamina / 100, santiago.tired);
   fps.tick();
   if (debug.frames >= 8 && debug.chunks > 0) hideLoading(); // i primi blocchi della città ci sono

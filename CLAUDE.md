@@ -31,7 +31,7 @@ Rispondi sempre in italiano.
 - `src/` codice del gioco
   - `world/` caricamento blocchi, edifici, strade, acqua, cielo; suolo misto (prato, lastricato, cemento, terra) da una mappa per blocco, che decide anche dove si nuota
   - `player/` Santiago, controlli, nuoto; `face.ts` la foto del volto proiettata da davanti sulla testa (intera, non mescolata col viso del modello); `outfit.ts` guardaroba: capelli appesi all'osso Head e vestiti come gusci del corpo (nel menu pausa c'è il Guardaroba di prova); `clothes.ts` dettagli in rilievo di ogni capo (colletti, cerniere, tasche, cinture, lacci, suole) costruiti con `garments.ts`
-  - `vehicle/` auto e fisica arcade
+  - `vehicle/` auto e fisica arcade (`car.ts`); `models.ts` 27 modelli costruiti dal codice con nomi inventati; `traffic.ts` traffico su un grafo delle strade carrabili (non quelle strette, segnate `nr` in `props.ts`), auto parcheggiate che diventano vere quando si rubano
   - `ui/` minimappa con vita e stamina, mappa intera (`map.ts`), menu di pausa con impostazioni (`pause.ts`), FPS
   - `input.ts` tastiera/mouse; touch: joystick e Scatto a piedi, volante e pedali in auto; `camera.ts` telecamera in terza persona
   - `world/interior.ts` interni dei negozi (scena separata)

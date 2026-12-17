@@ -1,23 +1,41 @@
 // Auto con fisica arcade 2D (modello a bicicletta con aderenza laterale).
-// Modello provvisorio: Kenney Car Kit "sedan" (CC0), scalato a dimensioni reali.
+// Il modello (carrozzeria e ruote) viene da models.ts; le ruote di tutte le auto si disegnano insieme (WheelPool).
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { ChunkManager } from '../world/chunks';
 import { resolveCircle } from '../world/collide';
+import { carBody, carMaterial, carWheel, wheelSpots, type CarModel } from './models';
 
-const SCALE = 1.75;
-const WHEELBASE = 1.32 * SCALE;
-const WHEEL_R = 0.3 * SCALE;
-// in piano arriva a circa 39 m/s (140 km/h); da 0 a 100 km/h in circa 3 secondi
+// la berlina arriva a circa 39 m/s (140 km/h); da 0 a 100 km/h in circa 3 secondi
 const MAX_FWD = 45; // m/s: la spinta del motore si annulla qui
 const MAX_REV = 8;
 const ACCEL = 14, BRAKE = 20, DRAG = 0.06, ROLL = 1.2;
 const GRIP = 9, GRIP_HANDBRAKE = 1.4;
-const CIRCLES = [1.25, 0, -1.25]; // centri dei cerchi di collisione lungo l'asse
-const CAR_R = 0.92;
 
 export interface DriveInput { throttle: number; steer: number; handbrake: boolean }
+
+/** ruote di tutte le auto in movimento: un solo InstancedMesh per raggio */
+export class WheelPool {
+  readonly root = new THREE.Group();
+  private meshes = new Map<number, THREE.InstancedMesh>();
+  private used = new Map<number, number>();
+  private mat = carMaterial();
+  begin() { this.used.clear(); }
+  add(r: number, m: THREE.Matrix4) {
+    let mesh = this.meshes.get(r);
+    if (!mesh) {
+      mesh = new THREE.InstancedMesh(carWheel(r), this.mat, 96);
+      mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+      this.meshes.set(r, mesh); this.root.add(mesh);
+    }
+    const n = this.used.get(r) ?? 0;
+    if (n >= mesh.instanceMatrix.count) return;
+    mesh.setMatrixAt(n, m);
+    this.used.set(r, n + 1);
+  }
+  end() {
+    for (const [r, mesh] of this.meshes) { mesh.count = this.used.get(r) ?? 0; mesh.instanceMatrix.needsUpdate = true; }
+  }
+}
 
 export class Car {
   readonly root = new THREE.Group();
@@ -25,27 +43,28 @@ export class Car {
   heading = 0;
   readonly vel = new THREE.Vector2(); // x, z
   steer = 0;
-  private body!: THREE.Object3D;
-  private wheels: { node: THREE.Object3D; front: boolean }[] = [];
+  private body: THREE.Mesh;
   private spin = 0;
   private near: number[][] = [];
+  private wheels: { x: number; z: number; front: boolean }[];
+  private circles: number[];
+  private radius: number;
+  /** ingombro attuale (rettangolo in pianta) per le collisioni degli altri */
+  readonly rect: number[] = [0, 0, 0, 0, 0, 0, 0, 0];
   /** posto di guida (coordinate locali dell'auto) */
-  readonly seat = new THREE.Vector3(0.36, 0.25, -0.15);
+  readonly seat: THREE.Vector3;
+  readonly paint: THREE.Color;
 
-  async load() {
-    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(import.meta.env.BASE_URL + 'assets/models/sedan.glb');
-    const model = gltf.scene;
-    model.scale.setScalar(SCALE);
-    model.traverse((o) => {
-      if (o instanceof THREE.Mesh) {
-        o.castShadow = true; o.receiveShadow = true;
-        const m = o.material as THREE.MeshStandardMaterial;
-        m.roughness = 0.45; m.metalness = 0.15;
-      }
-      if (o.name.startsWith('wheel-')) this.wheels.push({ node: o, front: o.name.includes('front') });
-      if (o.name === 'body') this.body = o;
-    });
-    this.root.add(model);
+  constructor(readonly model: CarModel, paint: number) {
+    this.paint = new THREE.Color(paint);
+    this.body = new THREE.Mesh(carBody(model), carMaterial(this.paint));
+    this.body.castShadow = true; this.body.receiveShadow = true;
+    this.root.add(this.body);
+    this.wheels = wheelSpots(model);
+    this.radius = model.W / 2 - 0.08;
+    const off = model.L / 2 - this.radius;
+    this.circles = [off, 0, -off];
+    this.seat = new THREE.Vector3(...model.seat);
   }
 
   place(x: number, z: number, heading: number) {
@@ -63,17 +82,19 @@ export class Car {
     const th = input?.throttle ?? 0;
     const st = input?.steer ?? 0;
     const hb = input?.handbrake ?? !input;
+    const vmax = MAX_FWD * this.model.vmax, acc = ACCEL * this.model.power;
 
     // motore, freno, retromarcia
-    if (th > 0) vf += (vf < -0.3 ? BRAKE : ACCEL * (1 - (Math.max(0, vf) / MAX_FWD) ** 2)) * th * dt;
+    if (th > 0) vf += (vf < -0.3 ? BRAKE : acc * (1 - (Math.max(0, vf) / vmax) ** 2)) * th * dt;
     else if (th < 0) vf += (vf > 0.3 ? -BRAKE : -ACCEL * 0.6 * (1 - Math.max(0, -vf) / MAX_REV)) * -th * dt;
     vf -= vf * DRAG * dt + Math.sign(vf) * Math.min(Math.abs(vf), ROLL * dt);
     if (hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (input ? 5 : 12) * dt);
 
     // sterzo: meno angolo alle alte velocità
+    const wb = this.model.axles[1] - this.model.axles[0];
     const maxSteer = 0.62 / (1 + Math.abs(vf) / 14);
     this.steer += (-st * maxSteer - this.steer) * Math.min(1, dt * 7);
-    this.heading += (vf / WHEELBASE) * Math.tan(this.steer) * dt;
+    this.heading += (vf / wb) * Math.tan(this.steer) * dt;
 
     // aderenza laterale (con il freno a mano si scivola)
     vl *= Math.exp(-(hb && input ? GRIP_HANDBRAKE : GRIP) * dt);
@@ -81,44 +102,64 @@ export class Car {
     const nrx = nfz, nrz = -nfx;
     this.vel.set(nfx * vf + nrx * vl, nfz * vf + nrz * vl);
 
-    // movimento e collisioni con gli edifici
+    // movimento e collisioni con edifici, decorazioni e altre auto (non con sé stessa)
     let x = this.pos.x + this.vel.x * dt, z = this.pos.z + this.vel.y * dt;
-    for (const off of CIRCLES) {
+    for (const off of this.circles) {
       const cx = x + nfx * off, cz = z + nfz * off;
-      const r = resolveCircle(cx, cz, CAR_R, world.obstaclesNear(cx, cz, 3, this.near));
+      const obs = world.obstaclesNear(cx, cz, 3, this.near);
+      const own = obs.indexOf(this.rect);
+      if (own >= 0) obs.splice(own, 1);
+      const r = resolveCircle(cx, cz, this.radius, obs);
       if (r.hit) {
         x += r.x - cx; z += r.z - cz;
         const into = this.vel.x * r.nx + this.vel.y * r.nz;
-        if (into < 0) { this.vel.x -= r.nx * into * 1.35; this.vel.y -= r.nz * into * 1.35; this.vel.multiplyScalar(0.8); }
+        if (into < 0) { this.vel.x -= r.nx * into * 1.35; this.vel.y -= r.nz * into * 1.35; this.vel.multiplyScalar(0.8); this.hits += -into; }
       }
     }
     // acqua e bordo mappa: muro invisibile
-    const B = world.bounds;
+    const B = world.bounds, h = this.model.L / 2 - 0.6;
     let blocked = x < B[0] + 1.5 || x > B[2] - 1.5 || z < B[1] + 1.5 || z > B[3] - 1.5;
-    for (const off of [1.6, -1.6]) if (!blocked && world.isWater(x + nfx * off, z + nfz * off)) blocked = true;
+    for (const off of [h, -h]) if (!blocked && world.isWater(x + nfx * off, z + nfz * off)) blocked = true;
     if (blocked) { this.vel.multiplyScalar(-0.25); }
     else { this.pos.x = x; this.pos.z = z; }
     this.sync(dt);
   }
+  /** somma delle velocità d'urto (per i passanti e i danni futuri) */
+  hits = 0;
 
   private sync(dt: number) {
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.heading;
-    const vf = this.speed;
-    this.spin += (vf / WHEEL_R) * dt;
+    this.spin += (this.speed / this.model.r) * dt;
+    // leggero rollio della carrozzeria
+    const lat = this.vel.x * Math.cos(this.heading) - this.vel.y * Math.sin(this.heading);
+    this.body.rotation.z = THREE.MathUtils.clamp(-lat * this.steer * 0.02, -0.05, 0.05);
+    // ingombro
+    const s = Math.sin(this.heading), c = Math.cos(this.heading), hw = this.model.W / 2, hl = this.model.L / 2;
+    let k = 0;
+    for (const [a, b] of [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]]) { this.rect[k++] = this.pos.x + a * c + b * s; this.rect[k++] = this.pos.z - a * s + b * c; }
+  }
+
+  private static m = new THREE.Matrix4();
+  private static q = new THREE.Quaternion();
+  private static e = new THREE.Euler(0, 0, 0, 'YXZ');
+  private static p = new THREE.Vector3();
+  private static one = new THREE.Vector3(1, 1, 1);
+  /** mette le quattro ruote nel disegno comune */
+  drawWheels(pool: WheelPool) {
+    this.root.updateMatrixWorld();
     for (const w of this.wheels) {
-      w.node.rotation.set(this.spin, w.front ? this.steer : 0, 0, 'YXZ');
-    }
-    // leggero beccheggio e rollio della carrozzeria
-    if (this.body) {
-      const lat = this.vel.x * Math.cos(this.heading) - this.vel.y * Math.sin(this.heading);
-      this.body.rotation.z = THREE.MathUtils.clamp(-lat * this.steer * 0.02, -0.05, 0.05);
+      Car.e.set(w.x < 0 ? -this.spin : this.spin, (w.front ? this.steer : 0) + (w.x < 0 ? Math.PI : 0), 0);
+      Car.m.compose(Car.p.set(w.x, this.model.r, w.z), Car.q.setFromEuler(Car.e), Car.one).premultiply(this.root.matrixWorld);
+      pool.add(this.model.r, Car.m);
     }
   }
 
-  /** punto dove scendere: accanto alla portiera del guidatore */
-  exitPoint() {
-    const lx = Math.cos(this.heading), lz = -Math.sin(this.heading);
-    return { x: this.pos.x + lx * 1.9, z: this.pos.z + lz * 1.9 };
+  /** punto dove scendere: accanto alla portiera del guidatore (o dall'altra parte) */
+  exitPoint(side = 1) {
+    const lx = Math.cos(this.heading) * side, lz = -Math.sin(this.heading) * side, d = this.model.W / 2 + 0.75;
+    return { x: this.pos.x + lx * d, z: this.pos.z + lz * d };
   }
+
+  dispose() { (this.body.material as THREE.Material).dispose(); this.root.removeFromParent(); }
 }

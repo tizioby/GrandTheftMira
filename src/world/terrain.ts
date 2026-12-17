@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GeoBuilder, type V3, type P2, toPts, ccw } from './geo';
 
-export interface LineData { p: number[]; g: [number, number]; w: number; t?: string; sw?: number; b?: number; line?: number }
+export interface LineData { p: number[]; g: [number, number]; w: number; t?: string; sw?: number; b?: number; line?: number; /** strada stretta (calcolato dalle decorazioni): niente auto */ nr?: number }
 export interface PolyData { o: number[]; h: number[][]; t?: string }
 
 export const WATER_Y = -0.65;

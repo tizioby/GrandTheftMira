@@ -4,10 +4,9 @@
 // Si disegnano con InstancedMesh: pochi draw call per tutta la città, solo entro una certa distanza.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { pointInPoly } from './geo';
 import { WATER_Y, type LineData, type PolyData } from './terrain';
+import { MODELS, carFull, carMaterial } from '../vehicle/models';
 
 export interface Props {
   /** x, z, rotazione, scala, variante */
@@ -16,8 +15,10 @@ export interface Props {
   bushes: number[];
   /** x, z, rotazione */
   lamps: number[]; benches: number[]; bins: number[];
-  /** x, z, rotazione, colore */
+  /** x, z, rotazione, colore, modello */
   cars: number[];
+  /** ingombro di ogni auto parcheggiata (stesso ordine di cars), per toglierlo quando la si ruba */
+  carSolids: number[][];
   /** x, z, rotazione, colore */
   boats: number[];
   /** ingombri per le collisioni (tronchi, pali, auto) */
@@ -49,7 +50,13 @@ function rect(x: number, z: number, rot: number, hw: number, hl: number) {
   return out;
 }
 
-const CAR_ROADS = new Set(['residential', 'living_street', 'unclassified', 'tertiary', 'secondary']);
+const CAR_ROADS = new Set(['residential', 'unclassified', 'tertiary', 'secondary']);
+/** strade dove gira il traffico (se non sono strette) */
+export const TRAFFIC_ROADS = new Set(['residential', 'unclassified', 'tertiary', 'secondary', 'primary', 'tertiary_link', 'secondary_link', 'primary_link', 'motorway', 'motorway_link']);
+// modelli più comuni in strada: sportive e furgoni sono rari
+const CAR_WEIGHTS = MODELS.map((m) => (m.power >= 1.3 ? 0.35 : m.vmax < 0.8 && m.L > 4.6 ? 0.5 : 1));
+const CAR_TOTAL = CAR_WEIGHTS.reduce((a, b) => a + b, 0);
+export function pickModel(r: number) { let x = r * CAR_TOTAL; for (let i = 0; i < CAR_WEIGHTS.length; i++) { x -= CAR_WEIGHTS[i]; if (x <= 0) return i; } return 0; }
 const PATHS = new Set(['footway', 'path', 'pedestrian', 'cycleway']);
 const NO_LAMP = new Set(['track', 'steps', 'path', 'footway', 'cycleway', 'motorway', 'trunk']);
 
@@ -59,7 +66,7 @@ const NO_LAMP = new Set(['track', 'steps', 'path', 'footway', 'cycleway', 'motor
  */
 export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: number, size: number, px: Uint8ClampedArray, res: number): Props {
   const rnd = mulberry(i * 73856093 ^ j * 19349663);
-  const P: Props = { trees: [], bushes: [], lamps: [], benches: [], bins: [], cars: [], boats: [], solids: [] };
+  const P: Props = { trees: [], bushes: [], lamps: [], benches: [], bins: [], cars: [], carSolids: [], boats: [], solids: [] };
   const idx = (x: number, z: number) => {
     const a = Math.floor(((x - x0) / size) * res), b = Math.floor(((z - z0) / size) * res);
     return a < 0 || b < 0 || a >= res || b >= res ? -1 : (b * res + a) * 4;
@@ -110,7 +117,23 @@ export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: 
     const t = road.t ?? '';
     const lampEvery = road.sw ? 26 : 36, lampOff = road.w / 2 + (road.sw ? 1.0 : 0.6);
     const lamps = !NO_LAMP.has(t) && road.w >= 4;
-    const cars = CAR_ROADS.has(t) && road.w >= 5.5 && !road.b;
+    // strada stretta: edifici vicini su entrambi i lati per buona parte del percorso
+    if (TRAFFIC_ROADS.has(t)) {
+      let n = 0, narrow = 0;
+      for (let k = s; k < e; k++) {
+        const ax = p[2 * k], az = p[2 * k + 1], ex = p[2 * k + 2] - ax, ez = p[2 * k + 3] - az, L = Math.hypot(ex, ez);
+        if (L < 0.01) continue;
+        const nx = -ez / L, nz = ex / L;
+        for (let u = 2; u < L; u += 10) {
+          const x = ax + (ex / L) * u, z = az + (ez / L) * u;
+          const free = (sd: number) => { for (let o = road.w / 2; o < road.w / 2 + 6; o += 0.75) if (nearBuilding(x + nx * o * sd, z + nz * o * sd, 0.3)) return o - road.w / 2; return 6; };
+          n++;
+          if (free(1) + free(-1) < 4.5) narrow++;
+        }
+      }
+      if (road.w < 5.5 || (n && narrow / n >= 0.4)) road.nr = 1;
+    }
+    const cars = CAR_ROADS.has(t) && road.w >= 5.5 && !road.b && !road.nr;
     const benches = PATHS.has(t);
     // lunghezza totale e distanza dai capi veri (incroci)
     let total = 0;
@@ -137,11 +160,12 @@ export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: 
         if ((!road.g[0] && gk < 10) || (!road.g[1] && gk > total - 10)) continue; // non sugli incroci
         if (rnd() > 0.55 * smooth(0.25, 0.7, noise(ax / 40 + 9, az / 40))) continue;
         const sd = noise(ax / 30, az / 30 + 5) < 0.5 ? 1 : -1;
-        const [x, z] = at(u, (road.w / 2 - 1.05) * sd);
+        const [x, z] = at(u, (road.w / 2 - 0.15) * sd); // mezzo sul marciapiede, come si fa in paese
         if (!inside(x, z) || water(x, z) || nearBuilding(x, z, 1.2)) continue;
-        const r = rot + (rnd() < 0.5 ? 0 : Math.PI);
-        P.cars.push(x, z, r, Math.floor(rnd() * 8));
-        P.solids.push(rect(x, z, r, 0.95, 2.15));
+        const r = rot + (rnd() < 0.5 ? 0 : Math.PI), mi = pickModel(rnd()), mo = MODELS[mi];
+        P.cars.push(x, z, r, Math.floor(rnd() * mo.paints.length), mi);
+        const solid = rect(x, z, r, mo.W / 2, mo.L / 2);
+        P.solids.push(solid); P.carSolids.push(solid);
       }
       while (benches && nextBench <= along + L) {
         const u = nextBench - along; nextBench += 30 + rnd() * 25;
@@ -305,8 +329,6 @@ export class PropRenderer {
   private last = new THREE.Vector2(1e9, 1e9);
   private version = -1;
   private time = { value: 0 };
-  private carGeo: THREE.BufferGeometry | null = null;
-  private carMat: THREE.Material | null = null;
 
   constructor() {
     this.root.name = 'decorazioni';
@@ -374,51 +396,20 @@ export class PropRenderer {
     });
   }
 
-  /** auto parcheggiate: stesso modello dell'auto del giocatore, con altri colori */
-  async loadCar(url: string, scale: number) {
-    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
-    gltf.scene.scale.setScalar(scale);
-    gltf.scene.updateMatrixWorld(true);
-    const parts: THREE.BufferGeometry[] = [];
-    let mat: THREE.MeshStandardMaterial | null = null;
-    gltf.scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      // il file è compresso (coordinate quantizzate): si convertono in float prima di trasformarle
-      const src = m.geometry, g = new THREE.BufferGeometry();
-      for (const k of ['position', 'normal', 'uv']) {
-        const at = src.getAttribute(k);
-        if (!at) continue;
-        const out = new Float32Array(at.count * at.itemSize);
-        for (let v = 0; v < at.count; v++) for (let c = 0; c < at.itemSize; c++) out[v * at.itemSize + c] = at.getComponent(v, c);
-        g.setAttribute(k, new THREE.BufferAttribute(out, at.itemSize));
-      }
-      if (src.index) g.setIndex(Array.from(src.index.array as ArrayLike<number>));
-      g.applyMatrix4(m.matrixWorld);
-      parts.push(g.index ? g.toNonIndexed() : g);
-      mat ??= (m.material as THREE.MeshStandardMaterial).clone();
+  /** auto parcheggiate: un InstancedMesh per modello, colore per istanza dalla tavolozza del modello */
+  private carsReady = false;
+  loadCars() {
+    if (this.carsReady) return;
+    this.carsReady = true;
+    const mat = carMaterial();
+    MODELS.forEach((mo, i) => {
+      this.kind([this.inst(carFull(mo), mat, true)], { range: 150, stride: 5, list: (p) => p.cars, variant: i, colors: mo.paints.map((c) => new THREE.Color(c)), bigShadow: true });
     });
-    if (!mat) return;
-    const cm = mat as THREE.MeshStandardMaterial;
-    cm.side = THREE.FrontSide;
-    // ricolora solo la carrozzeria (i texel rossi della tavolozza), non vetri, gomme e fari
-    cm.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '').replace('#include <map_fragment>', `
-        #include <map_fragment>
-        #ifdef USE_COLOR // nel fragment shader il colore per istanza arriva come USE_COLOR
-        float body = step(diffuseColor.g * 1.6 + 0.05, diffuseColor.r) * step(diffuseColor.b * 1.6 + 0.05, diffuseColor.r);
-        float lum = dot(diffuseColor.rgb, vec3(0.6, 0.3, 0.1)) * 1.9;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vColor.rgb * lum, body);
-        #endif`);
-    };
-    cm.customProgramCacheKey = () => 'auto-parcheggiata';
-    this.carGeo = merge(parts);
-    this.carMat = cm;
-    const paint = [0xf2f2f0, 0x1c1d21, 0x9aa1a8, 0x2c4a78, 0x7a1f22, 0xd9d0bd, 0x3d5a40, 0x5b6470].map((c) => new THREE.Color(c));
-    this.kind([this.inst(this.carGeo, this.carMat, true)], { range: 150, stride: 4, list: (p) => p.cars, colors: paint, bigShadow: true });
     this.setShadows(this.shadowLevel);
     this.version = -1;
   }
+  /** rifà le istanze al prossimo update (es. un'auto parcheggiata è stata rubata) */
+  invalidate() { this.version = -1; }
 
   /** ombre delle decorazioni secondo il menu Grafica: alte = tutte, basse = solo alberi e auto */
   setShadows(level: 'off' | 'low' | 'high') {
@@ -486,6 +477,7 @@ export class PropRenderer {
           }
         }
         mesh.count = w;
+        mesh.visible = w > 0;
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         mesh.computeBoundingSphere();
