@@ -15,7 +15,7 @@ import { Vehicles } from './vehicle/traffic';
 import { MODELS } from './vehicle/models';
 import { pickModel } from './world/props';
 import { People, type Person } from './npc/people';
-import { Weapons } from './player/weapons';
+import { Weapons, WEAPONS } from './player/weapons';
 import { CarCard } from './ui/carcard';
 import type { Collider } from './world/collide';
 import { Interior } from './world/interior';
@@ -305,6 +305,32 @@ garage.onClose = () => {
 // negozi con il menu: armeria, abbigliamento, parrucchiere
 const store = new StoreMenu(hud, { get money() { return santiago.money; }, addMoney: (n: number) => { santiago.addMoney(n); weapons.setMoney(santiago.money, n); } });
 store.onClose = () => syncItem();
+/** trucchi del menu pausa */
+const cheat = { god: false, stamina: false };
+function teleport(x: number, z: number, heading: number) {
+  if (inside) { showToast('Esci prima dal negozio'); return; }
+  pause.toggle(false);
+  if (car) car.place(x, z, heading); else santiago.place(x, z, heading);
+  follow.yaw = heading + Math.PI; follow.snap();
+}
+pause.setCheats([
+  { label: '+ € 10.000', run: () => { santiago.addMoney(10000); weapons.setMoney(santiago.money, 10000); } },
+  { label: 'Cura e riposa', sub: 'vita e stamina al massimo', run: () => { santiago.health = 100; santiago.stamina = 100; santiago.tired = false; } },
+  { label: 'Invincibile', sub: 'la vita non scende', on: () => cheat.god, run: () => { cheat.god = !cheat.god; } },
+  { label: 'Stamina infinita', on: () => cheat.stamina, run: () => { cheat.stamina = !cheat.stamina; } },
+  { label: 'Tutte le armi', run: () => { for (const w of WEAPONS) weapons.own(w.id); showToast('Armi sbloccate'); } },
+  { label: 'Tutti gli oggetti', sub: '+10 di ognuno', run: () => { for (const it of ITEMS) items.add(it.id, 10); showToast('Oggetti aggiunti'); } },
+  { label: 'Auto qui davanti', sub: 'un modello a caso', run: () => {
+    if (inside || car) { showToast(inside ? 'Esci prima dal negozio' : 'Scendi dall\'auto'); return; }
+    const mo = MODELS[pickModel(Math.random())], c = vehicles.add(new Car(mo, mo.paints[Math.floor(Math.random() * mo.paints.length)]));
+    c.place(santiago.pos.x + Math.sin(santiago.heading) * 6, santiago.pos.z + Math.cos(santiago.heading) * 6, santiago.heading + Math.PI / 2);
+    pause.toggle(false);
+  } },
+  { label: 'Vai a casa di Nicolò', run: () => teleport(homeDoor.x + homeDoor.nx * 2.5, homeDoor.z + homeDoor.nz * 2.5, Math.atan2(-homeDoor.nx, -homeDoor.nz)) },
+  { label: 'Vai all\'Officina Cozzi', run: () => { const g = garageSpot(garageDoor); teleport(g.x, g.z, g.h + Math.PI); } },
+  { label: 'Vai in piazza', sub: 'Piazza Nove Martiri', run: () => teleport(0, 0, 0) },
+  { label: 'Azzera le rapine', sub: 'le casse tornano piene', run: () => { for (const k of Object.keys(robbed)) delete robbed[k]; localStorage.removeItem('gtm-rapine'); showToast('Casse riempite'); } },
+]);
 /** cose con cui si interagisce negli interni */
 function usePoint(id: string) {
   const name = interior.shop?.shop.n || SHOP_NAME[interior.shop?.shop.t ?? ''] || '';
@@ -352,14 +378,14 @@ function wakeAtHome() {
   });
 }
 const deathEl = document.createElement('div'); deathEl.className = 'death'; deathEl.innerHTML = '<b>Morto</b>'; hud.appendChild(deathEl);
-let deadT = 0, hurtCool = 0, lastHits = 0;
-/** danni: incidenti in auto, investito dal traffico, annegamento */
+let deadT = 0, hurtCool = 0;
+/** danni: investito dal traffico, annegamento */
 function hazards(dt: number) {
   hurtCool = Math.max(0, hurtCool - dt);
-  if (car) {
-    const hit = car.hits - lastHits;
-    if (hit > 9) santiago.damage((hit - 9) * 3);
-  } else if (!inside) {
+  if (cheat.god) { santiago.health = 100; }
+  if (cheat.stamina) { santiago.stamina = 100; santiago.tired = false; }
+  // gli schianti in auto non fanno più male a Santiago
+  if (!car && !inside) {
     if (santiago.swimming && santiago.tired) santiago.damage(dt * 9);
     if (hurtCool <= 0) for (const c of vehicles.cars) {
       const sp = Math.abs(c.speed);
@@ -370,7 +396,6 @@ function hazards(dt: number) {
       break;
     }
   }
-  if (car) lastHits = car.hits;
   if (santiago.health <= 0 && !santiago.dead) {
     santiago.dead = true; deadT = 0;
     deathEl.classList.add('on');
@@ -387,7 +412,6 @@ function dying(dt: number) {
 const carCard = new CarCard(hud);
 function toggleCar(target?: Car) {
   if (!driving && target) {
-    lastHits = target.hits;
     driving = true;
     car = myCar = target;
     vehicles.takeOver(target);

@@ -36,13 +36,13 @@ Rispondi sempre in italiano.
   - `vehicle/` auto e fisica arcade (`car.ts`); `models.ts` 27 modelli costruiti dal codice con nomi inventati; `traffic.ts` traffico su un grafo delle strade carrabili (non quelle strette, segnate `nr` in `props.ts`), auto parcheggiate che diventano vere quando si rubano
   - `npc/people.ts` passanti (marciapiedi, negozi): aspetto a caso vestito dal guardaroba di Santiago (`Wardrobe.dress`), fuga, mani alzate, caduta; `world/roadgraph.ts` grafo delle strade per traffico e passanti
   - `world/places.ts` posti fissi di Oriago: casa di Nicolò (appartamento in `interior.ts`: frigo, armadio, letto, sigarette; ci si risveglia da morti) e Officina Cozzi (`ui/garage.ts`: modifiche dell'auto da `vehicle/mods.ts` e registrazione, auto salvata in `gtm-mycar`); le altre officine di Mira modificano ma non registrano
-  - danni a Santiago: incidenti in auto, investito, annegamento; a vita zero "Morto" e risveglio a casa
+  - danni a Santiago: investito, annegamento (gli schianti in auto non fanno male); a vita zero "Morto" e risveglio a casa
   - `player/items.ts` oggetti (cibo, bevande, sigarette) in `gtm-items`; si usano con E o col tasto Usa (al posto di Spara); `ui/wheel.ts` ruota di armi e oggetti stile GTA (Tab o tocco sull'arma, rallentatore)
   - `player/weapons.ts` 17 armi in 6 categorie con statistiche (danno, cadenza, precisione, gittata, caricatore, ricarica, zoom), modelli e sagome fatti dal codice; si parte con la sola Vespa 9, le altre si comprano in armeria (`gtm-armi`); a mani nude pugni; scelta dalla ruota, Mira e Spara su telefono, 1-6/0/Q/R e mouse su PC; soldi in `gtm-money`; `bones.ts` pose fatte a mano
   - passanti: solo su marciapiedi e sentieri (al massimo 8), scappano se vedono un'arma entro 8 m, consegnano i soldi con un gesto se li punti, cadono con sangue (schizzi e pozze)
   - `ui/icons.ts` icone SVG (niente emoji nell'interfaccia); `ui/carcard.ts` scheda con le statistiche dell'auto quando si sale (aderenza, sterzo, freni e peso per modello in `models.ts`)
   - `world/route.ts` percorso A* sulle strade fino al segnalino messo toccando la mappa intera (scarica le regioni lungo il tragitto); linea rosa su minimappa e mappa, "Sei arrivato" all'arrivo
-  - `ui/` minimappa con vita e stamina, mappa intera (`map.ts`), menu di pausa con impostazioni (`pause.ts`), FPS
+  - `ui/` minimappa con vita e stamina, mappa intera (`map.ts`), menu di pausa con impostazioni e Cheat (`pause.ts`, i trucchi sono definiti in `main.ts`), FPS
   - `input.ts` tastiera/mouse; touch: joystick e Scatto a piedi, volante e pedali in auto; `camera.ts` telecamera in terza persona
   - `world/interior.ts` interni (scena separata): mobili da `furniture.glb` uniti per materiale, stanza diversa per tipo; cassa col cassetto: se punti il negoziante apre la cassa e ti dà l'incasso (rapina, poi vuota per 15 min, `gtm-rapine`)
   - `ui/store.ts` menu dei negozi, `ui/shops.ts` armeria, abbigliamento e parrucchiere (prova prima di comprare)

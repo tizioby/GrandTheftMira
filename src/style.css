@@ -178,6 +178,13 @@ body.paused #hud > :not(.fps), body.map-open #hud { opacity: 0; pointer-events: 
 .pause.dressing .p-panel { margin-left: calc(16px + var(--sl)); width: min(400px, 48vw); max-height: calc(100vh - 24px); padding: 12px 16px; }
 .pause.dressing .mrow { margin: 7px 0; }
 .w-back { width: 30px; height: 30px; margin-right: 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--glass-hi); color: #fff; font: 900 18px system-ui; }
+.c-rows { display: flex; flex-direction: column; gap: 6px; }
+.c-btn { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 0; border-radius: 12px; background: rgba(0,0,0,.3); color: #fff; text-align: left; font: 700 14px system-ui; }
+.c-btn small { font-weight: 500; opacity: .6; font-size: 12px; margin-left: auto; }
+.c-btn i { width: 34px; height: 18px; border-radius: 9px; background: rgba(255,255,255,.2); position: relative; margin-left: auto; flex: none; }
+.c-btn i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.c-btn.on i { background: var(--pink); }
+.c-btn.on i::after { transform: translateX(16px); }
 .p-panel dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0; font-size: 13px; }
 .p-panel dt { font-weight: 800; color: var(--gold); white-space: nowrap; }
 .p-panel dd { margin: 0; opacity: .85; }

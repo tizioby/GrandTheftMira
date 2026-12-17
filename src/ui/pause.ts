@@ -3,6 +3,9 @@ import { settingsRows } from './hud';
 import { icon } from './icons';
 import { HAIRS, TOPS, LEGS, SHOES, COLORS, type Look, type Wardrobe } from '../player/outfit';
 
+/** trucco: tasto singolo; on() dice se è acceso (per quelli che si accendono e spengono) */
+export interface Cheat { label: string; sub?: string; run: () => void; on?: () => boolean }
+
 export class PauseMenu {
   readonly button = document.createElement('button');
   readonly el = document.createElement('div');
@@ -31,11 +34,13 @@ export class PauseMenu {
           <button data-go="map" class="p-item"><em>${icon('map')}</em>Mappa</button>
           <button data-go="settings" class="p-item"><em>${icon('gear')}</em>Impostazioni</button>
           <button data-go="controls" class="p-item"><em>${icon('keys')}</em>Comandi</button>
+          <button data-go="cheat" class="p-item test"><em>${icon('bolt')}</em>Cheat <small>prova</small></button>
           <button data-go="wardrobe" class="p-item test"><em>${icon('scissors')}</em>Guardaroba <small>prova</small></button>
         </nav>
         <div class="p-foot">© OpenStreetMap contributors</div>
       </div>
       <div class="p-panel" data-pane="settings" hidden><h2>Impostazioni <span>grafica</span></h2><div class="p-rows"></div></div>
+      <div class="p-panel" data-pane="cheat" hidden><h2>Cheat <span>prova</span></h2><div class="c-rows"></div></div>
       <div class="p-panel wardrobe" data-pane="wardrobe" hidden><h2><button class="w-back" aria-label="Indietro">‹</button>Guardaroba <span>prova</span></h2><div class="w-rows"></div></div>
       <div class="p-panel" data-pane="controls" hidden><h2>Comandi</h2>${touch ? `
         <dl>
@@ -74,6 +79,20 @@ export class PauseMenu {
     addEventListener('keydown', (e) => {
       if (e.code === 'Escape' || e.code === 'KeyP') this.toggle(!this.open);
     });
+  }
+
+  /** riempie il menu dei trucchi */
+  setCheats(list: Cheat[]) {
+    const box = this.el.querySelector<HTMLElement>('.c-rows')!;
+    box.innerHTML = '';
+    const paint = () => box.querySelectorAll<HTMLButtonElement>('button').forEach((b, i) => b.classList.toggle('on', !!list[i].on?.()));
+    for (const c of list) {
+      const b = document.createElement('button'); b.className = 'c-btn';
+      b.innerHTML = `<b>${c.label}</b>${c.sub ? `<small>${c.sub}</small>` : ''}${c.on ? '<i></i>' : ''}`;
+      b.addEventListener('click', () => { c.run(); paint(); });
+      box.appendChild(b);
+    }
+    paint();
   }
 
   private wardrobeRows(panel: HTMLElement) {

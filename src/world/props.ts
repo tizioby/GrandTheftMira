@@ -88,6 +88,20 @@ export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: 
     return false;
   };
 
+  // sulla carreggiata di una strada (tranne quella di cui fa parte la decorazione, e i ponti): niente decorazioni in mezzo alla strada
+  const onRoad = (x: number, z: number, pad: number, skip?: LineData) => {
+    for (const r of d.roads) {
+      if (r === skip || r.b) continue;
+      const p = r.p, lim = r.w / 2 + pad;
+      for (let k = 0; k + 3 < p.length; k += 2) {
+        const ax = p[k], az = p[k + 1], bx = p[k + 2], bz = p[k + 3];
+        if (x < Math.min(ax, bx) - lim || x > Math.max(ax, bx) + lim || z < Math.min(az, bz) - lim || z > Math.max(az, bz) + lim) continue;
+        if (segDist(x, z, ax, az, bx, bz) < lim) return true;
+      }
+    }
+    return false;
+  };
+
   // --- alberi: boschetti e prati alberati (densità che varia con un rumore a grande scala) ---
   const STEP = 6.5;
   for (let gx = 0; gx < size; gx += STEP) for (let gz = 0; gz < size; gz += STEP) {
@@ -95,7 +109,7 @@ export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: 
     const dens = noise(x / 70, z / 70);
     if (r > 0.04 + 0.42 * smooth(0.4, 0.85, dens)) continue;
     if (!grass(x, z) || !grass(x + 2.5, z) || !grass(x - 2.5, z) || !grass(x, z + 2.5) || !grass(x, z - 2.5)) continue;
-    if (nearBuilding(x, z, 3)) continue;
+    if (nearBuilding(x, z, 3) || onRoad(x, z, 1.2)) continue;
     const v = rnd(), variant = v < 0.2 ? 1 : v < 0.32 ? 2 : 0; // 0 platano/tiglio, 1 pioppo cipressino, 2 pino domestico
     P.trees.push(x, z, rnd() * Math.PI * 2, 0.8 + rnd() * 0.45, variant);
     P.solids.push(square(x, z, 0.28));
@@ -105,7 +119,7 @@ export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: 
     const x = x0 + gx + rnd() * 3.5, z = z0 + gz + rnd() * 3.5, r = rnd();
     if (r > 0.33 || !grass(x, z)) continue;
     if (!(paved(x + 2.2, z) || paved(x - 2.2, z) || paved(x, z + 2.2) || paved(x, z - 2.2))) continue;
-    if (water(x + 2, z) || water(x - 2, z) || water(x, z + 2) || water(x, z - 2) || nearBuilding(x, z, 0.9)) continue;
+    if (water(x + 2, z) || water(x - 2, z) || water(x, z + 2) || water(x, z - 2) || nearBuilding(x, z, 0.9) || onRoad(x, z, 0.6)) continue;
     P.bushes.push(x, z, rnd() * Math.PI * 2, 0.7 + rnd() * 0.6);
   }
 
@@ -149,7 +163,7 @@ export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: 
       while (lamps && nextLamp <= along + L) {
         const u = nextLamp - along; nextLamp += lampEvery; side = -side;
         const [x, z] = at(u, lampOff * side);
-        if (!inside(x, z) || water(x, z) || nearBuilding(x, z, 0.4)) continue;
+        if (!inside(x, z) || water(x, z) || nearBuilding(x, z, 0.4) || onRoad(x, z, 0.3, road)) continue;
         P.lamps.push(x, z, Math.atan2(nz * side, -nx * side));
         P.solids.push(square(x, z, 0.12));
       }
@@ -161,7 +175,7 @@ export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: 
         if (rnd() > 0.55 * smooth(0.25, 0.7, noise(ax / 40 + 9, az / 40))) continue;
         const sd = noise(ax / 30, az / 30 + 5) < 0.5 ? 1 : -1;
         const [x, z] = at(u, (road.w / 2 - 0.15) * sd); // mezzo sul marciapiede, come si fa in paese
-        if (!inside(x, z) || water(x, z) || nearBuilding(x, z, 1.2)) continue;
+        if (!inside(x, z) || water(x, z) || nearBuilding(x, z, 1.2) || onRoad(x, z, 1.1, road)) continue;
         const r = rot + (rnd() < 0.5 ? 0 : Math.PI), mi = pickModel(rnd()), mo = MODELS[mi];
         P.cars.push(x, z, r, Math.floor(rnd() * mo.paints.length), mi);
         const solid = rect(x, z, r, mo.W / 2, mo.L / 2);
@@ -172,11 +186,11 @@ export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: 
         if (rnd() > 0.6) continue;
         const sd = rnd() < 0.5 ? 1 : -1;
         const [x, z] = at(u, (road.w / 2 + 0.75) * sd);
-        if (!inside(x, z) || water(x, z) || water(x + nx * sd * 1.2, z + nz * sd * 1.2) || nearBuilding(x, z, 1)) continue;
+        if (!inside(x, z) || water(x, z) || water(x + nx * sd * 1.2, z + nz * sd * 1.2) || nearBuilding(x, z, 1) || onRoad(x, z, 0.8, road)) continue;
         P.benches.push(x, z, Math.atan2(-nx * sd, -nz * sd));
         P.solids.push(rect(x, z, Math.atan2(-nx * sd, -nz * sd), 0.95, 0.35));
         const [bx2, bz2] = at(u + 1.5, (road.w / 2 + 0.5) * sd);
-        if (!water(bx2, bz2)) P.bins.push(bx2, bz2, rot);
+        if (!water(bx2, bz2) && !onRoad(bx2, bz2, 0.4, road)) P.bins.push(bx2, bz2, rot);
       }
       along += L;
     }
