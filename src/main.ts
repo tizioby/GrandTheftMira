@@ -14,6 +14,7 @@ import { Car } from './vehicle/car';
 import { Vehicles } from './vehicle/traffic';
 import { MODELS } from './vehicle/models';
 import { pickModel } from './world/props';
+import { People } from './npc/people';
 import { Interior } from './world/interior';
 import { PropRenderer } from './world/props';
 import type { ShopDoor } from './world/chunks';
@@ -82,18 +83,25 @@ onSettingsChange(() => {
 
 const debug = { frames: 0, chunks: 0, calls: 0, tris: 0, inside: false, driving: false, fps: 0 };
 (window as any).__gtm = debug;
-Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get interior() { return interior; } }, enumerable: false });
+Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get interior() { return interior; } }, enumerable: false });
 
 // auto: quella guidata (car), l'ultima guidata (myCar, segnata sulla minimappa), traffico e parcheggiate
 const vehicles = new Vehicles(world, props);
 scene.add(vehicles.root);
 props.loadCars();
+// passanti
+const people = new People(world);
+scene.add(people.root);
+vehicles.onDriverOut = (c) => {
+  const p = c.exitPoint(1);
+  people.driverOut(p.x, p.z, c.heading + Math.PI / 2, santiago.pos.x, santiago.pos.z);
+};
 let car: Car | null = null;
 let myCar: Car | null = null;
 // schermata di caricamento: la barra avanza a ogni pezzo pronto e sparisce quando Mira è disegnata
 const loading = document.getElementById('loading');
 const loadBar = loading?.querySelector<HTMLElement>('.ld-bar i');
-const loadSteps = [mapData.load(), world.init(), santiago.load()];
+const loadSteps = [mapData.load(), world.init(), santiago.load(), people.load()];
 let loadDone = 0;
 for (const p of loadSteps) p.then(() => { loadDone++; if (loadBar) loadBar.style.width = `${10 + (80 * loadDone) / loadSteps.length}%`; }, () => {});
 await Promise.all(loadSteps);
@@ -136,6 +144,7 @@ const SHOP_NAME: Record<string, string> = { bar: 'Bar', ristorante: 'Ristorante'
 function enterShop(shop: ShopDoor) {
   transition(() => {
     interior.build(shop);
+    people.enterShop(interior);
     inside = true;
     interior.scene.add(santiago.root);
     santiago.place(interior.door.x, interior.door.z - 0.6, Math.PI);
@@ -147,6 +156,7 @@ function exitShop() {
   const s = interior.shop!;
   transition(() => {
     inside = false;
+    people.leaveShop();
     scene.add(santiago.root);
     santiago.place(s.x + s.nx * 1.4, s.z + s.nz * 1.4, Math.atan2(s.nx, s.nz));
     follow.yaw = santiago.heading + Math.PI; follow.snap();
@@ -212,6 +222,7 @@ renderer.setAnimationLoop(() => {
 
   if (inside) {
     santiago.update(dt, input, follow.yaw, interior);
+    people.update(dt, santiago.pos.x, santiago.pos.z, interior);
     focus.copy(santiago.pos);
     follow.update(dt, focus, santiago.heading, santiago.speed, input.consumeLook(), interior);
     const atDoor = interior.nearDoor(santiago.pos.x, santiago.pos.z);
@@ -246,9 +257,15 @@ renderer.setAnimationLoop(() => {
       else if (parked) toggleCar(vehicles.takeParked(parked.props, parked.i));
     }
     insideCar = driving;
-    vehicles.update(dt, here.x, here.z, car, []);
+    people.update(dt, here.x, here.z, null);
+    vehicles.update(dt, here.x, here.z, car, people.positions());
     if (car) {
       car.update(dt, { throttle: input.move.y, steer: input.move.x, handbrake: input.brake }, world);
+      // chi viene investito cade
+      if (Math.abs(car.speed) > 4) for (const p of people.street) if (p.alive && Math.hypot(p.pos.x - car.pos.x, p.pos.z - car.pos.z) < car.model.L / 2) {
+        const lx = (p.pos.x - car.pos.x) * Math.cos(car.heading) - (p.pos.z - car.pos.z) * Math.sin(car.heading);
+        if (Math.abs(lx) < car.model.W / 2 + 0.3) p.knockDown(car.pos.x, car.pos.z);
+      }
       santiago.animate(dt);
       focus.copy(car.pos);
       follow.update(dt, focus, car.heading, Math.abs(car.speed), input.consumeLook(), world);

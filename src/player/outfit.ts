@@ -221,8 +221,10 @@ export class Wardrobe {
   private hairWorn: THREE.Object3D[] = [];
   private hairMats = new Map<THREE.Material, THREE.MeshStandardMaterial>();
 
-  async init(model: THREE.Object3D, hairUrl: string) {
-    try { Object.assign(this.look, JSON.parse(localStorage.getItem('gtm-look') ?? '{}')); } catch { /* look salvato rovinato */ }
+  /** persist: look salvato (Santiago); hairOffset: spostamento dei capelli (fatti per la testa di Santiago) */
+  async init(model: THREE.Object3D, hairUrl: string, opts: { persist?: boolean; hairOffset?: THREE.Vector3; hemLift?: number } = {}) {
+    this.persist = opts.persist ?? true;
+    if (this.persist) try { Object.assign(this.look, JSON.parse(localStorage.getItem('gtm-look') ?? '{}')); } catch { /* look salvato rovinato */ }
     model.updateMatrixWorld(true);
     model.traverse((o) => { const s = o as THREE.SkinnedMesh; if (s.isSkinnedMesh && (!this.body || s.geometry.getAttribute('position').count > this.body.geometry.getAttribute('position').count)) this.body = s; });
     const body = this.body, geo = body.geometry;
@@ -301,7 +303,7 @@ export class Wardrobe {
     const pelvis = bp('pelvis'), neck = bp('neck_01');
     let ground = Infinity;
     for (let i = 0; i < n; i++) ground = Math.min(ground, this.rest[i * 3 + 1]);
-    this.ref = { hem: pelvis.y - 0.03, waist: pelvis.y + 0.07, neck: neck.y, arm: 0, leg: 0, ground };
+    this.ref = { hem: pelvis.y - 0.03 + (opts.hemLift ?? 0), waist: pelvis.y + 0.07, neck: neck.y, arm: 0, leg: 0, ground };
 
     // capelli
     const hair = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(hairUrl);
@@ -312,18 +314,100 @@ export class Wardrobe {
       // il nome del modello sta sul nodo genitore se GLTFLoader ha separato le primitive
       const id = /^(Hair|Eyebrows)_/.test(m.name) ? m.name : m.parent!.name;
       m.matrix.multiplyMatrices(this.headRestInv, m.matrixWorld);
+      if (opts.hairOffset) m.matrix.premultiply(new THREE.Matrix4().makeTranslation(opts.hairOffset.clone().applyMatrix4(new THREE.Matrix4().extractRotation(this.headRestInv))));
       m.matrixAutoUpdate = false;
       m.castShadow = true;
       m.frustumCulled = false;
       this.hairModels.set(id, m);
     });
-    this.apply();
+    if (this.persist) this.apply();
   }
+  private persist = true;
 
   set(change: Partial<Look>) {
     Object.assign(this.look, change);
-    localStorage.setItem('gtm-look', JSON.stringify(this.look));
+    if (this.persist) localStorage.setItem('gtm-look', JSON.stringify(this.look));
     this.apply();
+  }
+
+  // ---------- altri personaggi con lo stesso corpo (passanti) ----------
+  private bodyIndexCache = new Map<string, number[]>();
+  private matCache = new Map<string, THREE.Material>();
+  private skinMats = new Map<string, THREE.Material>();
+  /**
+   * Veste un clone del modello (SkeletonUtils.clone): capelli, vestiti, pelle del colore dato.
+   * Geometrie e materiali sono condivisi tra tutti i passanti con lo stesso capo o colore.
+   */
+  dress(model: THREE.Object3D, look: Look, skin: string) {
+    let body: THREE.SkinnedMesh | null = null;
+    model.traverse((o) => { const sm = o as THREE.SkinnedMesh; if (sm.isSkinnedMesh && (!body || sm.geometry.getAttribute('position').count > body.geometry.getAttribute('position').count)) body = sm; });
+    const b = body as unknown as THREE.SkinnedMesh;
+    const bones = b.skeleton.bones;
+    const skeleton = new THREE.Skeleton(bones, this.skeleton.boneInverses);
+    const head = bones.find((x) => x.name === 'Head')!;
+    // sopracciglia del modello: del colore dei capelli
+    model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.name === 'Eyebrows') m.material = this.tintedHair(m.material as THREE.MeshStandardMaterial, look.hairColor); });
+    // capelli
+    for (const id of [look.hair, look.beard ? 'Hair_Beard' : '']) {
+      const src = this.hairModels.get(id);
+      if (!src) continue;
+      const m = new THREE.Mesh(src.geometry, this.tintedHair(src.material as THREE.MeshStandardMaterial, look.hairColor));
+      m.matrix.copy(src.matrix); m.matrixAutoUpdate = false; m.frustumCulled = false;
+      head.add(m);
+    }
+    // vestiti
+    const key = `${look.top}|${look.legs}|${look.shoes}`;
+    const covered = new Uint8Array(this.verts.length);
+    for (const slot of ['legs', 'top', 'shoes'] as const) {
+      const spec = SPECS[look[slot]];
+      if (!spec) continue;
+      const under = slot === 'top' && !spec.tucked ? SPECS[look.legs]?.offset ?? 0 : 0;
+      const sh = this.shellGeo(spec, look[slot], under);
+      for (let i = 0; i < covered.length; i++) covered[i] |= sh.covered[i];
+      const mk = `${look[slot]}|${look[`${slot}Color`]}`;
+      let mat = this.matCache.get(mk);
+      if (!mat) this.matCache.set(mk, (mat = garmentMaterial(spec, look[`${slot}Color`])));
+      const g = new THREE.SkinnedMesh(sh.geo, mat);
+      g.bind(skeleton, this.bindMatrix);
+      g.position.copy(b.position); g.quaternion.copy(b.quaternion); g.scale.copy(b.scale);
+      g.frustumCulled = false;
+      b.parent!.add(g);
+    }
+    let idx = this.bodyIndexCache.get(key);
+    if (!idx) {
+      const full = this.fullIndex.array;
+      idx = [];
+      for (let t = 0; t < full.length; t += 3) if (!(covered[full[t]] && covered[full[t + 1]] && covered[full[t + 2]])) idx.push(full[t], full[t + 1], full[t + 2]);
+      this.bodyIndexCache.set(key, idx);
+    }
+    const geo = new THREE.BufferGeometry();
+    for (const [n, a] of Object.entries(this.body.geometry.attributes)) geo.setAttribute(n, a);
+    geo.setIndex(idx);
+    b.geometry = geo;
+    let sm = this.skinMats.get(skin);
+    if (!sm) {
+      const m = (this.body.material as THREE.MeshStandardMaterial).clone();
+      m.color.set(skin);
+      this.skinMats.set(skin, (sm = m));
+    }
+    b.material = sm;
+    b.frustumCulled = false;
+  }
+  private tintedHair(src: THREE.MeshStandardMaterial, color: string) {
+    const k = `${src.uuid}|${color}`;
+    let m = this.matCache.get(k);
+    if (!m) {
+      const h = src.clone();
+      h.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          diffuseColor.rgb = diffuse * (0.35 + 1.3 * dot(sampledDiffuseColor.rgb, vec3(0.3, 0.59, 0.11)));`);
+      };
+      h.customProgramCacheKey = () => 'hair-tint';
+      h.side = THREE.DoubleSide;
+      h.color.set(color);
+      this.matCache.set(k, (m = h));
+    }
+    return m;
   }
 
   private apply() {
@@ -340,7 +424,7 @@ export class Wardrobe {
       this.hairWorn.push(m);
     }
     // vestiti
-    for (const g of this.worn.values()) { g.removeFromParent(); g.geometry.dispose(); (g.material as THREE.Material).dispose(); }
+    for (const g of this.worn.values()) { g.removeFromParent(); (g.material as THREE.Material).dispose(); }
     this.worn.clear();
     const covered = new Uint8Array(this.verts.length);
     for (const slot of ['legs', 'top', 'shoes'] as const) {
@@ -348,7 +432,12 @@ export class Wardrobe {
       if (!spec) continue;
       // la maglia passa sopra i pantaloni dove si sovrappongono
       const under = slot === 'top' && !spec.tucked ? SPECS[this.look.legs]?.offset ?? 0 : 0;
-      const g = this.shell(spec, this.look[slot], this.look[`${slot}Color`], covered, under);
+      const sh = this.shellGeo(spec, this.look[slot], under);
+      for (let i = 0; i < covered.length; i++) covered[i] |= sh.covered[i];
+      const g = new THREE.SkinnedMesh(sh.geo, garmentMaterial(spec, this.look[`${slot}Color`]));
+      g.bind(this.skeleton, this.bindMatrix);
+      g.position.copy(this.body.position); g.quaternion.copy(this.body.quaternion); g.scale.copy(this.body.scale);
+      g.castShadow = true; g.frustumCulled = false; g.name = 'capo';
       this.body.parent!.add(g);
       this.worn.set(slot, g);
     }
@@ -427,7 +516,19 @@ export class Wardrobe {
     return m;
   }
 
-  private shell(spec: Spec, id: string, color: string, covered: Uint8Array, under: number) {
+  private shells = new Map<string, { geo: THREE.BufferGeometry; covered: Uint8Array }>();
+  /** guscio del capo con i suoi dettagli (in cache: il colore lo dà il materiale) */
+  private shellGeo(spec: Spec, id: string, under: number) {
+    const k = `${id}|${under}`;
+    let sh = this.shells.get(k);
+    if (!sh) {
+      const covered = new Uint8Array(this.verts.length);
+      this.shells.set(k, (sh = { geo: this.shell(spec, id, covered, under), covered }));
+    }
+    return sh;
+  }
+
+  private shell(spec: Spec, id: string, covered: Uint8Array, under: number) {
     const src = this.body.geometry, n = this.verts.length;
     const pos = new Float32Array(n * 3), garb = new Float32Array(n * 4), cover = new Float32Array(n);
     for (let i = 0; i < n; i++) {
@@ -504,12 +605,6 @@ export class Wardrobe {
     geo.setAttribute('garb', new THREE.BufferAttribute(G, 4));
     geo.setAttribute('dcol', new THREE.BufferAttribute(D, 4));
     geo.setIndex(idx);
-    const mesh = new THREE.SkinnedMesh(geo, garmentMaterial(spec, color));
-    mesh.bind(this.skeleton, this.bindMatrix);
-    mesh.position.copy(this.body.position); mesh.quaternion.copy(this.body.quaternion); mesh.scale.copy(this.body.scale);
-    mesh.castShadow = true;
-    mesh.frustumCulled = false;
-    mesh.name = 'capo';
-    return mesh;
+    return geo;
   }
 }

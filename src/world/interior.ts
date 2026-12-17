@@ -2,7 +2,7 @@
 // tabacchi, negozio) in una scena separata. Coordinate locali: porta a sud (z = +D/2), si entra guardando a nord.
 import * as THREE from 'three';
 import { GeoBuilder, type V3 } from './geo';
-import type { Collider } from './collide';
+import { resolveCircle, type Collider } from './collide';
 import type { Materials } from './materials';
 import type { ShopDoor } from './chunks';
 
@@ -15,6 +15,9 @@ export class Interior implements Collider {
   readonly ceiling = H - 0.35;
   readonly door = new THREE.Vector3(0, 0, D / 2 - 0.6);
   shop: ShopDoor | null = null;
+  /** dove sta il negoziante (dietro il bancone) e punti liberi per i clienti */
+  keeper = { x: 0, z: 0, heading: 0 };
+  spots: [number, number][] = [];
   private solids: number[][] = [];
   private content = new THREE.Group();
   private floorTex: THREE.CanvasTexture;
@@ -65,14 +68,21 @@ export class Interior implements Collider {
     this.solids.push(rect(-hw - WALL, -hd - WALL, hw + WALL, -hd), rect(-hw - WALL, -hd, -hw, hd), rect(hw, -hd, hw + WALL, hd), rect(-hw - WALL, hd, hw + WALL, hd + WALL));
 
     const t = shop.shop.t;
-    if (t === 'bar') { this.counter(-hd + 1.6, 5.5); this.backShelf(-hd + 0.25, 6, 'bottle'); this.tables(3, rnd, 0.9); }
-    else if (t === 'ristorante') { this.counter(-hd + 1.6, 3); this.backShelf(-hd + 0.25, 3, 'bottle'); this.tables(6, rnd, 1.3); }
+    if (t === 'bar') { this.counter(-hd + 1.6, 5.5); this.backShelf(-hd + 0.25, 6, 'bottle'); this.tables(3, rnd, 0.9); this.keeper = { x: 0.8, z: -hd + 0.85, heading: 0 }; }
+    else if (t === 'ristorante') { this.counter(-hd + 1.6, 3); this.backShelf(-hd + 0.25, 3, 'bottle'); this.tables(6, rnd, 1.3); this.keeper = { x: 0, z: -hd + 0.85, heading: 0 }; }
     else {
+      this.keeper = { x: 2.6, z: hd - 1.45, heading: Math.PI };
       // negozi: scaffali a file e cassa vicino all'ingresso
       const rows = t === 'farmacia' || t === 'tabacchi' ? 1 : 2;
       this.backShelf(-hd + 0.25, 7, 'box');
       for (let r = 0; r < rows; r++) this.shelfRow(-hd + 3 + r * 2.4, 5, rnd);
       this.counterSide(hd - 2.2);
+    }
+    this.spots = [];
+    for (let k = 0; k < 60 && this.spots.length < 8; k++) {
+      const x = (rnd() - 0.5) * (W - 1.2), z = (rnd() - 0.5) * (D - 1.2);
+      if (z > hd - 1.8 && Math.abs(x) < 1.5) continue; // non davanti alla porta
+      if (!resolveCircle(x, z, 0.45, this.solids).hit) this.spots.push([x, z]);
     }
   }
 

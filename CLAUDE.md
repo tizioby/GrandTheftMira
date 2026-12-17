@@ -13,6 +13,7 @@ Rispondi sempre in italiano.
 - `npm run map` → rigenera la mappa di tutta Mira da `data/mira.osm.gz` in `public/map/` e le immagini di minimappa e mappa intera (`tools/build-minimap.ts`, tasselli webp in `public/map/tiles/`)
 - `node tools/textures.ts <cartella>` → ridimensiona le texture ambientCG scaricate (colore 1024, normal/roughness 512)
 - `node tools/build-character.ts` → Santiago da Universal Base Characters (pacchetto estratto in `.downloads/ubc/x/`, non versionato): animazioni da `data/ual-animazioni.glb` trasferite sulle ossa nuove, viso del modello reso liscio (naso, labbra e orbite spianati per la foto), pelle intonata alla foto `data/santiago-volto.jpg` (copiata in `public/assets/tex/`), capigliature in `hair.glb`
+- `node tools/build-npc.ts` → corpi dei passanti (`npc_m.glb`, `npc_f.glb`) dallo stesso pacchetto, con viso del modello; parti comuni in `tools/rig.ts`
 - `npx gltf-transform meshopt in.glb public/assets/models/out.glb` → comprime un modello
 - `node tools/icons.ts` → icone della PWA e logo della schermata di caricamento, da `data/logo.jpg`
 - `npm run build` → controllo tipi + build in `dist/` (con service worker per l'offline)
@@ -32,6 +33,7 @@ Rispondi sempre in italiano.
   - `world/` caricamento blocchi, edifici, strade, acqua, cielo; suolo misto (prato, lastricato, cemento, terra) da una mappa per blocco, che decide anche dove si nuota
   - `player/` Santiago, controlli, nuoto; `face.ts` la foto del volto proiettata da davanti sulla testa (intera, non mescolata col viso del modello); `outfit.ts` guardaroba: capelli appesi all'osso Head e vestiti come gusci del corpo (nel menu pausa c'è il Guardaroba di prova); `clothes.ts` dettagli in rilievo di ogni capo (colletti, cerniere, tasche, cinture, lacci, suole) costruiti con `garments.ts`
   - `vehicle/` auto e fisica arcade (`car.ts`); `models.ts` 27 modelli costruiti dal codice con nomi inventati; `traffic.ts` traffico su un grafo delle strade carrabili (non quelle strette, segnate `nr` in `props.ts`), auto parcheggiate che diventano vere quando si rubano
+  - `npc/people.ts` passanti (marciapiedi, negozi): aspetto a caso vestito dal guardaroba di Santiago (`Wardrobe.dress`), fuga, mani alzate, caduta; `world/roadgraph.ts` grafo delle strade per traffico e passanti
   - `ui/` minimappa con vita e stamina, mappa intera (`map.ts`), menu di pausa con impostazioni (`pause.ts`), FPS
   - `input.ts` tastiera/mouse; touch: joystick e Scatto a piedi, volante e pedali in auto; `camera.ts` telecamera in terza persona
   - `world/interior.ts` interni dei negozi (scena separata)

@@ -7,8 +7,9 @@ import type { ChunkManager } from '../world/chunks';
 import { TRAFFIC_ROADS, pickModel, type PropRenderer, type Props } from '../world/props';
 import { Car, WheelPool } from './car';
 import { MODELS } from './models';
+import { buildRoadGraph, nodeKey, type RoadNode } from '../world/roadgraph';
 
-interface Node { x: number; z: number; links: Node[]; widths: number[] }
+type Node = RoadNode;
 interface Ai { from: Node; to: Node; w: number; turn: number; stuck: number }
 
 const MAX_TRAFFIC = 14;
@@ -82,31 +83,11 @@ export class Vehicles {
 
   // ---------- grafo delle strade ----------
   private buildGraph() {
-    const map = new Map<string, Node>();
-    const node = (x: number, z: number) => {
-      const k = `${Math.round(x * 5)},${Math.round(z * 5)}`;
-      let n = map.get(k);
-      if (!n) map.set(k, (n = { x, z, links: [], widths: [] }));
-      return n;
-    };
-    this.edges = [];
-    for (const c of this.world.chunks) {
-      if (!c.based) continue;
-      for (const r of c.data.roads) {
-        if (r.nr || !TRAFFIC_ROADS.has(r.t ?? '')) continue;
-        const p = r.p, n = p.length / 2;
-        const s = r.g[0] ? 1 : 0, e = n - 1 - (r.g[1] ? 1 : 0);
-        for (let k = s; k < e; k++) {
-          const a = node(p[2 * k], p[2 * k + 1]), b = node(p[2 * k + 2], p[2 * k + 3]);
-          if (a === b || a.links.includes(b)) continue;
-          a.links.push(b); a.widths.push(r.w); b.links.push(a); b.widths.push(r.w);
-          this.edges.push([a, b, r.w]);
-        }
-      }
-    }
+    const g = buildRoadGraph(this.world.chunks, (r) => !r.nr && TRAFFIC_ROADS.has(r.t ?? ''));
+    this.edges = g.edges.map(([a, b, r]) => [a, b, r.w]);
     // le auto del traffico ritrovano i loro nodi nel grafo nuovo
     for (const [car, ai] of this.ai) {
-      const a = map.get(`${Math.round(ai.from.x * 5)},${Math.round(ai.from.z * 5)}`), b = map.get(`${Math.round(ai.to.x * 5)},${Math.round(ai.to.z * 5)}`);
+      const a = g.map.get(nodeKey(ai.from.x, ai.from.z)), b = g.map.get(nodeKey(ai.to.x, ai.to.z));
       if (a && b) { ai.from = a; ai.to = b; } else this.remove(car);
     }
   }
@@ -124,7 +105,7 @@ export class Vehicles {
     const i = ai.to.links.indexOf(nx);
     const a = Math.atan2(ai.to.x - ai.from.x, ai.to.z - ai.from.z), b = Math.atan2(nx.x - ai.to.x, nx.z - ai.to.z);
     ai.turn = Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
-    ai.from = ai.to; ai.to = nx; ai.w = ai.to.widths[i] ?? ai.w;
+    ai.from = ai.to; ai.to = nx; ai.w = ai.to.roads[i]?.w ?? ai.w;
   }
 
   private spawn(px: number, pz: number, minD: number) {

@@ -4,47 +4,19 @@
 // - toglie le sopracciglia 3D (ci sono già nella foto)
 // - scrive public/assets/models/santiago.glb e hair.glb (capigliature, barba e sopracciglia, da appendere all'osso Head)
 // Uso: node tools/build-character.ts [cartella del pacchetto Standard estratto]
-import { NodeIO, Document, type Node, type Texture } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { prune, dedup, meshopt, resample, textureCompress, transformPrimitive } from '@gltf-transform/functions';
-import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
+import { Document, type Texture } from '@gltf-transform/core';
+import { prune, dedup, meshopt, resample, transformPrimitive } from '@gltf-transform/functions';
+import { MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import * as THREE from 'three';
 import { readFileSync, existsSync, copyFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { PACK, texDir, io, copyTextures, restOf, transferAnimations, shrink, type Rest } from './rig.ts';
 
-const PACK = process.argv[2] ?? '.downloads/ubc/x/Universal Base Characters[Standard]';
 const BODY = join(PACK, 'Base Characters/Godot - UE/Superhero_Male_FullBody.gltf');
 const HAIRS = join(PACK, 'Hairstyles/Origin at 0/glTF (Godot)');
 const KEEP = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Driving_Loop'];
-
-// ossa UAL (Rigify) → ossa del corpo (stile Unreal)
-const BONES: Record<string, string> = { root: 'root', 'DEF-hips': 'pelvis', 'DEF-spine.001': 'spine_01', 'DEF-spine.002': 'spine_02', 'DEF-spine.003': 'spine_03', 'DEF-neck': 'neck_01', 'DEF-head': 'Head' };
-for (const [s, t] of [['L', 'l'], ['R', 'r']]) {
-  Object.assign(BONES, {
-    [`DEF-shoulder.${s}`]: `clavicle_${t}`, [`DEF-upper_arm.${s}`]: `upperarm_${t}`, [`DEF-forearm.${s}`]: `lowerarm_${t}`, [`DEF-hand.${s}`]: `hand_${t}`,
-    [`DEF-thigh.${s}`]: `thigh_${t}`, [`DEF-shin.${s}`]: `calf_${t}`, [`DEF-foot.${s}`]: `foot_${t}`, [`DEF-toe.${s}`]: `ball_${t}`,
-  });
-  for (const f of ['index', 'middle', 'pinky', 'ring']) for (const k of [1, 2, 3]) BONES[`DEF-f_${f}.0${k}.${s}`] = `${f}_0${k}_${t}`;
-  for (const k of [1, 2, 3]) BONES[`DEF-thumb.0${k}.${s}`] = `thumb_0${k}_${t}`;
-}
-
-
-await MeshoptEncoder.ready;
-await MeshoptDecoder.ready;
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
-  .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
-
-// le texture del pacchetto stanno in un'altra cartella: copiale accanto al glTF con i nomi che usa
-const bodyDir = join(PACK, 'Base Characters/Godot - UE');
-const texDir = join(PACK, 'Base Characters/Textures');
-for (const uri of JSON.parse(readFileSync(BODY, 'utf8')).images.map((i: { uri: string }) => i.uri) as string[]) {
-  const dst = join(bodyDir, uri);
-  if (existsSync(dst)) continue;
-  const base = uri.replace('_png.png', '.png');
-  const src = [join(texDir, 'Normals Unity - Godot', base), join(texDir, base)].find(existsSync);
-  if (src) copyFileSync(src, dst);
-}
+copyTextures(BODY);
 
 // sistema lineare (eliminazione di Gauss con pivot)
 function solveLinear(M: number[][], b: number[]) {
@@ -57,21 +29,6 @@ function solveLinear(M: number[][], b: number[]) {
   }
   return a.map((r, i) => r[n] / r[i]);
 }
-
-// ---------- matrici di riposo ----------
-type Rest = Map<string, { world: THREE.Matrix4; parentWorld: THREE.Matrix4 }>;
-function restOf(doc: Document): Rest {
-  const out: Rest = new Map();
-  const walk = (n: Node, parent: THREE.Matrix4) => {
-    const m = new THREE.Matrix4().compose(new THREE.Vector3(...n.getTranslation()), new THREE.Quaternion(...n.getRotation()), new THREE.Vector3(...n.getScale()));
-    const w = parent.clone().multiply(m);
-    out.set(n.getName(), { world: w, parentWorld: parent });
-    for (const c of n.listChildren()) walk(c, w);
-  };
-  for (const n of doc.getRoot().getDefaultScene()!.listChildren()) walk(n, new THREE.Matrix4());
-  return out;
-}
-const rotOf = (m: THREE.Matrix4) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(m));
 
 // ---------- corpo ----------
 const doc = await io.read(BODY);
@@ -223,54 +180,8 @@ for (const n of root.listNodes()) if (n.getName() === 'Eyebrows') { n.getMesh()?
 }
 
 // ---------- animazioni ----------
-const src = await io.read('data/ual-animazioni.glb');
-const rs = restOf(src), rt = restOf(doc);
-const nodesByName = new Map(root.listNodes().map((n) => [n.getName(), n]));
-const k = rt.get('pelvis')!.world.elements[13] / rs.get('DEF-hips')!.world.elements[13]; // rapporto delle altezze del bacino
-for (const a of src.getRoot().listAnimations()) {
-  if (!KEEP.includes(a.getName())) continue;
-  const anim = doc.createAnimation(a.getName());
-  for (const ch of a.listChannels()) {
-    const sName = ch.getTargetNode()!.getName(), tName = BONES[sName];
-    const path = ch.getTargetPath();
-    const target = tName && nodesByName.get(tName);
-    if (!target) continue;
-    if (path === 'scale' || (path === 'translation' && sName !== 'DEF-hips')) continue;
-    const smp = ch.getSampler()!;
-    const input = smp.getInput()!, output = smp.getOutput()!;
-    const n = output.getCount();
-    const s = rs.get(sName)!, t = rt.get(tName)!;
-    const out = new Float32Array(n * (path === 'rotation' ? 4 : 3));
-    const e: number[] = [];
-    if (path === 'rotation') {
-      // stessa rotazione nel mondo rispetto alla posa di riposo: q_t = inv(Cp) * q_s * Cb
-      const Cb = rotOf(s.world).invert().multiply(rotOf(t.world));
-      const CpInv = rotOf(s.parentWorld).invert().multiply(rotOf(t.parentWorld)).invert();
-      const q = new THREE.Quaternion();
-      for (let i = 0; i < n; i++) {
-        output.getElement(i, e);
-        q.set(e[0], e[1], e[2], e[3]);
-        q.premultiply(CpInv).multiply(Cb).normalize();
-        out.set([q.x, q.y, q.z, q.w], i * 4);
-      }
-    } else {
-      // bacino: posizione nel mondo scalata con l'altezza, riportata nello spazio del genitore nuovo
-      const toT = t.parentWorld.clone().invert();
-      const v = new THREE.Vector3();
-      for (let i = 0; i < n; i++) {
-        output.getElement(i, e);
-        v.set(e[0], e[1], e[2]).applyMatrix4(s.parentWorld).multiplyScalar(k).applyMatrix4(toT);
-        out.set([v.x, v.y, v.z], i * 3);
-      }
-    }
-    const inArr = new Float32Array(input.getCount());
-    for (let i = 0; i < inArr.length; i++) inArr[i] = input.getScalar(i);
-    const inAcc = doc.createAccessor().setType('SCALAR').setArray(inArr).setBuffer(buffer);
-    const outAcc = doc.createAccessor().setType(path === 'rotation' ? 'VEC4' : 'VEC3').setArray(out).setBuffer(buffer);
-    const sampler = doc.createAnimationSampler().setInput(inAcc).setOutput(outAcc).setInterpolation(smp.getInterpolation());
-    anim.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(target).setTargetPath(path).setSampler(sampler));
-  }
-}
+await transferAnimations(doc, KEEP);
+const rt = restOf(doc);
 
 // ---------- pelle intonata alla foto (il volto lo proietta il gioco: src/player/face.ts) ----------
 async function raw(input: string | Buffer) {
@@ -302,13 +213,6 @@ const bodyMat = root.listMaterials().find((m) => m.getName() === 'MI_Superhero_M
 bodyMat.getBaseColorTexture()!.setImage(baked).setMimeType('image/png').setURI('santiago_skin.png');
 await sharp(baked).resize(1024).toFile('.downloads/santiago_skin_preview.png');
 
-// ---------- texture: colore 1024, normal e roughness 512, tutto webp ----------
-async function shrink(d: Document) {
-  await d.transform(
-    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], slots: /baseColor/ }),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [512, 512], slots: /normal|metallicRoughness|occlusion/ }),
-  );
-}
 await shrink(doc);
 await doc.transform(resample(), dedup(), prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
 await io.write('public/assets/models/santiago.glb', doc);
