@@ -191,6 +191,16 @@ let nr = 0;
 // la linea larga 10 m disegna argini e buchi dentro l'area e il suolo non coincide con l'acqua vera
 const waterAreas: { o: Ring; h: Ring[] }[] = [];
 const waterLines: { pts: Pt[]; w: number }[] = [];
+/** spezza i segmenti più lunghi di max m: ogni blocco attraversato conosce la strada (le decorazioni la evitano) */
+function densify(pts: Pt[], max: number): Pt[] {
+  const out: Pt[] = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / max);
+    for (let k = 1; k < n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+    out.push(b);
+  }
+  return out;
+}
 function addLine(pts: Pt[], push: (c: Chunk, seg: any) => void, extra: object) {
   // spezza la linea per chunk in base al punto medio di ogni segmento; aggiunge un punto "fantasma" ai capi per i raccordi
   let run: number[] = [], runKey = '';
@@ -232,7 +242,7 @@ for (const [id, w] of ways) {
   if (t.highway && ROAD_W[t.highway] && t.area !== 'yes') {
     const pts = wayPts(w.nds);
     const width = Number(t.width) || ROAD_W[t.highway] * (t.lanes ? Math.max(0.8, Number(t.lanes) / 2) : 1);
-    addLine(pts, (c, s) => { c.roads.push(s); nr++; }, { w: r2(width), t: t.highway, ...(SIDEWALK.has(t.highway) ? { sw: 1 } : {}), ...(t.bridge ? { b: 1 } : {}) });
+    addLine(densify(pts, 12), (c, s) => { c.roads.push(s); nr++; }, { w: r2(width), t: t.highway, ...(SIDEWALK.has(t.highway) ? { sw: 1 } : {}), ...(t.bridge ? { b: 1 } : {}) });
 
     continue;
   }
