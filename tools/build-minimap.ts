@@ -89,6 +89,6 @@ writeFileSync('public/map/tiles/index.json', JSON.stringify({ tile: TILE, nx, nz
 
 // negozi per la mappa
 const shops: { x: number; z: number; t: string; n?: string }[] = [];
-for (const [, , c] of chunks) for (const b of c.buildings) if (b.s) shops.push({ x: Math.round(b.s.x), z: Math.round(b.s.z), t: b.s.t, ...(b.s.n ? { n: b.s.n } : {}) });
+for (const [, , c] of chunks) for (const b of c.buildings) for (const s of [b.s, ...(b.ss ?? [])]) if (s) shops.push({ x: Math.round(s.x), z: Math.round(s.z), t: s.t, ...(s.n ? { n: s.n } : {}) });
 writeFileSync('public/map/pois.json', JSON.stringify({ shops }));
 console.log(`${nx * nz} tasselli (${(bytes / 1048576).toFixed(1)} MB), panoramica ${(ov.length / 1024).toFixed(0)} KB, ${shops.length} negozi`);

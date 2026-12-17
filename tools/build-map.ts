@@ -290,31 +290,50 @@ const SHOP_KIND: Record<string, string> = {
   restaurant: 'ristorante', fast_food: 'ristorante', pizzeria: 'ristorante',
   supermarket: 'alimentari', convenience: 'alimentari', greengrocer: 'alimentari', butcher: 'alimentari', deli: 'alimentari',
   pharmacy: 'farmacia', chemist: 'farmacia', tobacco: 'tabacchi', newsagent: 'tabacchi',
+  clothes: 'vestiti', shoes: 'vestiti', fashion_accessories: 'vestiti', bag: 'vestiti',
+  hairdresser: 'parrucchiere', beauty: 'parrucchiere',
+  weapons: 'armeria', sports: 'armeria', // a Mira c'è una sola armeria: i negozi di sport vendono anche caccia e tiro
+  car_repair: 'officina', tyres: 'officina', car_parts: 'officina', motorcycle_repair: 'officina',
 };
 let ns = 0;
 try {
   const poi = JSON.parse(readFileSync('data/mira-poi.json', 'utf8'));
   const allB = [...chunks.values()].flatMap((c) => c.buildings);
-  for (const el of poi.elements) {
+  // prima i tipi rari (armerie, parrucchieri, officine, vestiti): nei centri commerciali gli edifici liberi finiscono presto
+  const RANK: Record<string, number> = { armeria: 0, parrucchiere: 1, officina: 2, vestiti: 3 };
+  const rank = (el: any) => RANK[SHOP_KIND[el.tags.shop ?? el.tags.amenity] ?? ''] ?? 9;
+  const els = [...poi.elements].sort((p: any, q: any) => rank(p) - rank(q));
+  for (const el of els) {
     const lat = el.lat ?? el.center?.lat, lon = el.lon ?? el.center?.lon;
     if (lat == null) continue;
     const x = (lon - lon0) * KX, z = -(lat - lat0) * KZ;
     if (!inRegion(x, z)) continue;
     const tag = el.tags.shop ?? el.tags.amenity;
-    if (tag === 'mall' || tag === 'car' || tag === 'car_repair') continue;
-    // punto del muro più vicino tra tutti gli edifici
-    let best: { b: any; px: number; pz: number; d: number } | null = null;
+    if (tag === 'mall' || tag === 'car') continue;
+    // punto del muro più vicino di ogni edificio; se il più vicino ha già un negozio (centri commerciali)
+    // si prende il primo libero entro 45 m
+    const cands: { b: any; px: number; pz: number; d: number }[] = [];
     for (const b of allB) {
       const p = b.p;
+      if (Math.abs(p[0] - x) > 300 || Math.abs(p[1] - z) > 300) continue;
+      let bb: { b: any; px: number; pz: number; d: number } | null = null;
       for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
         const ax = p[j], az = p[j + 1], ex = p[i] - ax, ez = p[i + 1] - az, l2 = ex * ex + ez * ez || 1;
         const t = Math.max(0.15, Math.min(0.85, ((x - ax) * ex + (z - az) * ez) / l2));
         const d = Math.hypot(x - ax - t * ex, z - az - t * ez);
-        if (Math.sqrt(l2) > 3.5 && (!best || d < best.d)) best = { b, px: ax + t * ex, pz: az + t * ez, d };
+        if (Math.sqrt(l2) > 3.5 && (!bb || d < bb.d)) bb = { b, px: ax + t * ex, pz: az + t * ez, d };
       }
+      if (bb) cands.push(bb);
     }
-    if (!best || best.d > 25 || best.b.k === 'small' || best.b.s) continue;
-    best.b.s = { t: SHOP_KIND[tag] ?? 'negozio', n: el.tags.name ?? '', x: r2(best.px), z: r2(best.pz) };
+    cands.sort((a, c) => a.d - c.d);
+    // gli edifici grandi (centri commerciali) hanno più ingressi, almeno a 7 m l'uno dall'altro
+    const big = (b: any) => { let L = 0; for (let i = 0; i < b.p.length; i += 2) L += Math.hypot(b.p[(i + 2) % b.p.length] - b.p[i], b.p[(i + 3) % b.p.length] - b.p[i + 1]); return L > 150; };
+    const free = (c: any) => !c.b.s || (big(c.b) && (c.b.ss?.length ?? 0) < 24 && [c.b.s, ...(c.b.ss ?? [])].every((q: any) => Math.hypot(q.x - c.px, q.z - c.pz) > 7));
+    const best = cands.find((c, i) => c.b.k !== 'small' && free(c) && (big(c.b) ? c.d <= 60 : i === 0 ? c.d <= 25 : c.d <= 45));
+    if (!best) continue;
+    // i negozi di sport diventati armerie non portano il nome vero
+    const shop = { t: SHOP_KIND[tag] ?? 'negozio', n: tag === 'sports' ? '' : el.tags.name ?? '', x: r2(best.px), z: r2(best.pz) };
+    if (best.b.s) (best.b.ss ??= []).push(shop); else best.b.s = shop;
     ns++;
   }
 } catch (e) { console.warn('niente negozi:', (e as Error).message); }

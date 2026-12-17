@@ -134,6 +134,15 @@ export const WEAPONS: Weapon[] = [
   W('rullo', 'Rullo', 'pesanti', 'Leggera, caricatore a tamburo da 75.', { dmg: 32, rps: 13, auto: true, spread: 0.034, range: 80, mag: 75, reload: 3.8 }, { len: 0.38, h: 0.08, bar: 0.34, br: 0.013, mag: 'drum', magL: 0.26, stock: 'wood', stockL: 0.3, guard: 0.16, guardM: 'wood' }),
 ];
 const BUILT = new Map(WEAPONS.slice(1).map((w) => { const p = parts(w.spec); return [w.id, { ...p, svg: silhouette(p.list) }]; }));
+/** prezzi in armeria */
+export const PRICES: Record<string, number> = {
+  vespa: 500, toro: 1400, mastino: 1900, calabrone: 2300, furetto: 3200, sciame: 3900, riccio: 4600, laguna: 6200, carabina: 7400,
+  ferro: 8800, pompa: 3500, doppietta: 2600, tempesta: 9500, falco: 12000, airone: 10500, martello: 16000, rullo: 14000,
+};
+/** si parte con questa */
+const START = ['vespa'];
+/** modello 3D dell'arma (per le vetrine dell'armeria) */
+export const gunGeometry = (id: string) => geometry(BUILT.get(id)!.list);
 /** sagoma dell'arma per l'interfaccia */
 export const gunSvg = (id: string) => BUILT.get(id)?.svg ?? '';
 
@@ -183,6 +192,11 @@ export class Weapons {
   /** ruota aperta: niente mira e niente spari */
   blocked = false;
 
+  /** armi di Santiago (le mani ci sono sempre), salvate in gtm-armi */
+  readonly owned = new Set<string>(['none', ...((JSON.parse(localStorage.getItem('gtm-armi') || 'null') as string[] | null) ?? START)]);
+  own(id: string) { this.owned.add(id); localStorage.setItem('gtm-armi', JSON.stringify([...this.owned].filter((x) => x !== 'none'))); this.ammo.set(id, WEAPONS.find((w) => w.id === id)!.mag); }
+  /** a mani nude (senza oggetto) il pulsante spara tira un pugno: main lo legge */
+  punchPressed = false;
   get weapon() { return WEAPONS[this.index]; }
   get armed() { return this.index > 0; }
   ammoOf(id: string) { return this.ammo.get(id) ?? 0; }
@@ -228,17 +242,20 @@ export class Weapons {
       const n = Number(e.key);
       if (e.key === '0') this.select(0);
       else if (n >= 1 && n < CATEGORIES.length) {
-        const cat = CATEGORIES[n].id, inCat = WEAPONS.map((w, i) => [w, i] as const).filter(([w]) => w.cat === cat);
+        const cat = CATEGORIES[n].id, inCat = WEAPONS.map((w, i) => [w, i] as const).filter(([w]) => w.cat === cat && this.owned.has(w.id));
         const k = inCat.findIndex(([, i]) => i === this.index);
-        this.select(inCat[(k + 1) % inCat.length][1]);
+        if (inCat.length) this.select(inCat[(k + 1) % inCat.length][1]);
       }
-      if (e.code === 'KeyQ') this.select((this.index + 1) % WEAPONS.length);
+      if (e.code === 'KeyQ') {
+        // arma dopo, tra quelle che si hanno
+        for (let k = 1; k <= WEAPONS.length; k++) { const i = (this.index + k) % WEAPONS.length; if (this.owned.has(WEAPONS[i].id)) { this.select(i); break; } }
+      }
       if (e.code === 'KeyR') this.startReload();
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('mousedown', (e) => {
       if (e.button === 2) this.aimHeld = true;
-      if (e.button === 0 && (document.pointerLockElement === canvas || this.aimHeld)) { this.fireHeld = true; this.firePressed = true; }
+      if (e.button === 0 && (document.pointerLockElement === canvas || this.aimHeld || !this.armed)) { this.fireHeld = true; this.firePressed = true; }
     });
     addEventListener('mouseup', (e) => { if (e.button === 2) this.aimHeld = false; if (e.button === 0) this.fireHeld = false; });
     this.select(0);
@@ -276,9 +293,9 @@ export class Weapons {
     const show = enabled && this.armed;
     if (this.ui.aim) this.ui.aim.style.display = show ? '' : 'none';
     if (this.ui.fire) {
-      this.ui.fire.style.display = show || (enabled && this.item) ? '' : 'none';
-      const label = this.armed ? 'Spara' : 'Usa';
-      if (this.ui.fire.dataset.label !== label) { this.ui.fire.dataset.label = label; this.ui.fire.innerHTML = `<span class="ic">${icon(this.armed ? 'burst' : 'food')}</span><span>${label}</span>`; }
+      this.ui.fire.style.display = enabled ? '' : 'none';
+      const label = this.armed ? 'Spara' : this.item ? 'Usa' : 'Pugno';
+      if (this.ui.fire.dataset.label !== label) { this.ui.fire.dataset.label = label; this.ui.fire.innerHTML = `<span class="ic">${icon(this.armed ? 'burst' : this.item ? 'food' : 'fist')}</span><span>${label}</span>`; }
     }
     this.ui.sel.style.display = enabled ? '' : 'none';
   }
@@ -324,7 +341,9 @@ export class Weapons {
     }
     const pressed = this.firePressed && !this.blocked;
     this.firePressed = false;
-    this.usePressed = enabled && !this.armed && pressed;
+    // telefono: con un oggetto in mano il pulsante è Usa; su PC gli oggetti si usano con E
+    this.usePressed = enabled && !this.armed && !!this.item && pressed && !!this.ui.fire;
+    this.punchPressed = enabled && !this.armed && !this.item && pressed;
     if (!enabled || !this.armed) return;
 
     // l'arma in mano: in mira punta al centro dello schermo, altrimenti verso il basso davanti

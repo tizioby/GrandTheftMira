@@ -2,7 +2,7 @@
 // sceglie il LOD in base alla distanza e scarica quelli lontani.
 import * as THREE from 'three';
 import { GeoBuilder, pointInPoly } from './geo';
-import { buildBuildings, shopDoor, type BuildingData } from './buildings';
+import { buildBuildings, shopDoor, shopDoors, type BuildingData } from './buildings';
 import { tagPlaces } from './places';
 import { ribbon, waterPoly, groundSplat, SPLAT_RES, WATER_Y, ROAD_Y, type LineData, type PolyData } from './terrain';
 import { groundMaterial } from './materials';
@@ -14,8 +14,8 @@ interface MapIndex { chunk: number; region: number; bounds: [number, number, num
 
 const LOD0_DIST = 140;
 export type ShopDoor = NonNullable<ReturnType<typeof shopDoor>>;
-const SHOP_LABEL: Record<string, string> = { casa: 'N. COZZI', officina: 'OFFICINA COZZI', bar: 'BAR', ristorante: 'RISTORANTE', alimentari: 'ALIMENTARI', farmacia: 'FARMACIA', tabacchi: 'TABACCHI', negozio: 'NEGOZIO' };
-const SHOP_COLOR: Record<string, string> = { casa: '#c9b27a', officina: '#1d3f6e', bar: '#5b1f1f', ristorante: '#2f3b22', alimentari: '#1f3b5b', farmacia: '#1d6b3a', tabacchi: '#22262b', negozio: '#3b2a4a' };
+const SHOP_LABEL: Record<string, string> = { casa: 'N. COZZI', officina: 'OFFICINA', bar: 'BAR', ristorante: 'RISTORANTE', alimentari: 'ALIMENTARI', farmacia: 'FARMACIA', tabacchi: 'TABACCHI', negozio: 'NEGOZIO', vestiti: 'ABBIGLIAMENTO', parrucchiere: 'PARRUCCHIERE', armeria: 'ARMERIA' };
+const SHOP_COLOR: Record<string, string> = { casa: '#c9b27a', officina: '#1d3f6e', bar: '#5b1f1f', ristorante: '#2f3b22', alimentari: '#1f3b5b', farmacia: '#1d6b3a', tabacchi: '#22262b', negozio: '#3b2a4a', vestiti: '#6b2346', parrucchiere: '#2a5a6b', armeria: '#3a3a22' };
 
 /** insegna del negozio disegnata su canvas */
 function signMesh(d: ShopDoor) {
@@ -245,12 +245,12 @@ export class ChunkManager {
 
     // negozi: insegne e ingressi
     for (const b of d.buildings) {
-      const sd = shopDoor(b);
-      if (!sd) continue;
+      for (const sd of shopDoors(b)) {
       c.shops.push(sd);
       const sg = signMesh(sd);
       c.group.add(sg.m);
       c.disposables.push(sg.tex, sg.mat);
+      }
     }
 
     // acqua
@@ -314,6 +314,17 @@ export class ChunkManager {
       const d = Math.hypot(x - s.x, z - s.z);
       const front = (x - s.x) * s.nx + (z - s.z) * s.nz;
       if (d < bd && front > -0.2) { bd = d; best = s; }
+    }
+    return best;
+  }
+
+  /** ingresso più vicino di un certo tipo (es. officine), entro r metri */
+  nearestShopOf(x: number, z: number, r: number, t: string) {
+    let best: ShopDoor | null = null, bd = r;
+    for (const c of this.loaded.values()) for (const s of c.shops) {
+      if (s.shop.t !== t) continue;
+      const d = Math.hypot(x - s.x, z - s.z);
+      if (d < bd) { bd = d; best = s; }
     }
     return best;
   }

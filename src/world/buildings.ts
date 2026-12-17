@@ -6,19 +6,19 @@ import { GeoBuilder, type V3, type P2, toPts, ccw, signedArea } from './geo';
 import { TILE, tileUV } from './facade';
 
 export interface ShopData { t: string; n: string; x: number; z: number }
-export interface BuildingData { p: number[]; h: number; l: number; k: string; r: string; c: number; n?: string; s?: ShopData }
+export interface BuildingData { p: number[]; h: number; l: number; k: string; r: string; c: number; n?: string; s?: ShopData; /** altri negozi (centri commerciali) */ ss?: ShopData[] }
 
 /** ingresso del negozio: lato e campata del piano terra più vicini al punto OSM (stessa logica per mesh e interazione) */
-export function shopDoor(b: BuildingData) {
-  if (!b.s) return null;
+export function shopDoor(b: BuildingData, s = b.s) {
+  if (!s) return null;
   const ring = simplify(ccw(toPts(b.p)));
   let best = { i: -1, d: Infinity, t: 0 };
   for (let i = 0; i < ring.length; i++) {
     const A = ring[i], B = ring[(i + 1) % ring.length], L = dist(A, B);
     if (L < 2.2) continue;
     const ex = (B[0] - A[0]) / L, ez = (B[1] - A[1]) / L;
-    const t = Math.max(0, Math.min(L, (b.s.x - A[0]) * ex + (b.s.z - A[1]) * ez));
-    const d = Math.hypot(A[0] + ex * t - b.s.x, A[1] + ez * t - b.s.z);
+    const t = Math.max(0, Math.min(L, (s.x - A[0]) * ex + (s.z - A[1]) * ez));
+    const d = Math.hypot(A[0] + ex * t - s.x, A[1] + ez * t - s.z);
     if (d < best.d) best = { i, d, t };
   }
   if (best.i < 0) return null;
@@ -26,7 +26,13 @@ export function shopDoor(b: BuildingData) {
   const bays = Math.max(1, Math.round(L / (b.k === 'ind' ? 5 : 3.1))), bw = L / bays;
   const k = Math.min(bays - 1, Math.floor(best.t / bw));
   const tc = (k + 0.5) * bw, ex = (B[0] - A[0]) / L, ez = (B[1] - A[1]) / L;
-  return { edge: best.i, bay: k, width: bw, x: A[0] + ex * tc, z: A[1] + ez * tc, nx: ez, nz: -ex, floorH: b.h / Math.max(1, b.l), shop: b.s };
+  return { edge: best.i, bay: k, width: bw, x: A[0] + ex * tc, z: A[1] + ez * tc, nx: ez, nz: -ex, floorH: b.h / Math.max(1, b.l), shop: s };
+}
+/** tutti gli ingressi dell'edificio */
+export function shopDoors(b: BuildingData) {
+  const out: NonNullable<ReturnType<typeof shopDoor>>[] = [];
+  for (const s of [b.s, ...(b.ss ?? [])]) { const d = shopDoor(b, s); if (d) out.push(d); }
+  return out;
 }
 
 const PALETTE = ['#e8d2a6', '#e3b98f', '#d9a07a', '#efe6d2', '#c98e6b', '#e6d8b8', '#d8c3a5', '#f0dcc0', '#cfb28d', '#e2c9a0', '#d6967a', '#ece0c8'].map(hex);
@@ -61,7 +67,7 @@ export function buildBuildings(list: BuildingData[], lod: 0 | 1): BuildingGeos {
 // ---------- muri e moduli ----------
 function addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: () => number, walls: GeoBuilder, fac: GeoBuilder) {
   const floors = Math.max(1, b.l);
-  const sd = shopDoor(b);
+  const doors = shopDoors(b);
   const fh = top / floors;
   const plain = b.k === 'small';
   const industrial = b.k === 'ind';
@@ -84,8 +90,9 @@ function addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: ()
     if (!bays) { wallQuad(0, L, 0, top); perim += L; continue; }
     const bw = L / bays;
     let doorBay = i === doorEdge ? Math.floor(bays / 2) : -1;
-    const shopBay = sd && sd.edge === i ? sd.bay : -1;
-    if (doorBay === shopBay && doorBay >= 0) doorBay = bays > 1 ? (doorBay + 1) % bays : -1;
+    const bayShop = new Map<number, ShopData>();
+    for (const d of doors) if (d.edge === i) bayShop.set(d.bay, d.shop);
+    if (bayShop.has(doorBay)) doorBay = bays > 1 ? (doorBay + 1) % bays : -1;
     if (lod === 1) wallQuad(0, L, 0, top);
     for (let f = 0; f < floors; f++) {
       const y0 = f * fh;
@@ -95,10 +102,11 @@ function addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: ()
         let mod: number = TILE.WIN;
         let ow = Math.min(1.05, bw - 0.9), oh = Math.min(1.6, fh - 1.1), oy = y0 + Math.min(0.95, fh - oh - 0.35);
         // officina: serranda grande al piano terra; casa: portone
-        if (f === 0 && k === shopBay && industrial) { mod = TILE.SHUTTER; ow = bw - 0.6; oh = Math.min(3.4, fh - 0.5); oy = y0; }
-        else if (f === 0 && k === shopBay && b.s?.t === 'casa') { mod = TILE.DOOR; ow = Math.min(1.3, bw - 0.8); oh = Math.min(2.5, fh - 0.4); oy = y0; }
+        const shopHere = f === 0 ? bayShop.get(k) : undefined;
+        if (shopHere && (industrial || shopHere.t === 'officina')) { mod = TILE.SHUTTER; ow = bw - 0.6; oh = Math.min(3.4, fh - 0.5); oy = y0; }
+        else if (shopHere?.t === 'casa') { mod = TILE.DOOR; ow = Math.min(1.3, bw - 0.8); oh = Math.min(2.5, fh - 0.4); oy = y0; }
         else if (industrial) { mod = TILE.IND; ow = bw - 1.2; oh = Math.min(2.2, fh * 0.4); oy = y0 + fh - oh - 1; }
-        else if (f === 0 && k === shopBay) { mod = TILE.SHOP; ow = bw - 0.5; oh = Math.min(2.7, fh - 0.4); oy = y0; }
+        else if (shopHere) { mod = TILE.SHOP; ow = bw - 0.5; oh = Math.min(2.7, fh - 0.4); oy = y0; }
         else if (f === 0 && k === doorBay) { mod = TILE.DOOR; ow = Math.min(1.3, bw - 0.8); oh = Math.min(2.5, fh - 0.4); oy = y0; }
         else if (f === 0 && shops && (k % 2 === 0)) { mod = TILE.SHOP; ow = bw - 0.7; oh = Math.min(2.7, fh - 0.4); oy = y0; }
         else if (rand() < 0.12) mod = -1; // muro pieno

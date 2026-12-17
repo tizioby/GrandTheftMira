@@ -95,7 +95,7 @@ export class Wheel {
   private entries(slot: number): Entry[] {
     const id = SLOTS[slot].id;
     if (id === 'oggetti') return this.items.owned.map((i) => ({ item: i.id }));
-    return WEAPONS.map((w, i) => ({ w, i })).filter(({ w }) => w.cat === id).map(({ i }) => ({ w: i }));
+    return WEAPONS.map((w, i) => ({ w, i })).filter(({ w }) => w.cat === id && this.weapons.owned.has(w.id)).map(({ i }) => ({ w: i }));
   }
   private chosen(slot: number): Entry | null {
     const list = this.entries(slot);

@@ -12,6 +12,7 @@ export interface Marker { kind: 'shop' | 'mission' | 'car' | 'player' | 'place';
 const SHOP_ICON: Record<string, [string, string]> = {
   bar: ['cup', 'Bar'], ristorante: ['fork', 'Ristorante'], alimentari: ['cart', 'Alimentari'],
   farmacia: ['cross', 'Farmacia'], tabacchi: ['smoke', 'Tabacchi'], negozio: ['bag', 'Negozio'],
+  vestiti: ['shirt', 'Abbigliamento'], parrucchiere: ['scissors', 'Parrucchiere'], armeria: ['target', 'Armeria'], officina: ['wrench', 'Officina'],
 };
 const KIND_COLOR: Record<Marker['kind'], string> = { place: '#49e58f', shop: '#38c6ff', mission: '#ffc23d', car: '#ff5fa2', player: '#ffffff' };
 
@@ -187,7 +188,7 @@ export class FullMap {
   private cx = 0; private cz = 0; private s = 0.25;
   private player = { x: 0, z: 0, heading: 0 };
   private car: { x: number; z: number } | null = null;
-  private show = { shop: true, mission: true, car: true };
+  private show = { shop: true, mission: true, car: true, place: true };
   private selected: Marker | null = null;
   private tip = document.createElement('div');
   private raf = 0;
@@ -245,7 +246,7 @@ export class FullMap {
   }
 
   private visible() {
-    const list = this.data.markers.filter((m) => this.show[m.kind as 'shop' | 'mission']);
+    const list = this.data.markers.filter((m) => this.show[m.kind as 'shop' | 'mission' | 'place']);
     if (this.car && this.show.car) list.push({ kind: 'car', x: this.car.x, z: this.car.z, label: 'La tua auto', icon: 'car' });
     return list;
   }

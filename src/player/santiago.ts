@@ -11,6 +11,7 @@ import { photoFace } from './face';
 import { pointBone } from './bones';
 
 const WALK = 1.7, JOG = 3.6, SPRINT = 6.0, SWIM = 1.6, SWIM_FAST = 2.6;
+const GRAVITY = 16, JUMP_V = 5.2, PUNCH_TIME = 0.42;
 const RADIUS = 0.35;
 const SWIM_DEPTH = 0.95; // quanto il corpo sta sotto il pelo dell'acqua
 
@@ -44,6 +45,13 @@ export class Santiago {
   boost = 0;
   /** testa (per il fumo) */
   head!: THREE.Object3D;
+  /** salto: velocità verticale, in aria */
+  private vy = 0;
+  airborne = false;
+  private legs: THREE.Object3D[] = [];
+  /** pugno: tempo dall'inizio (−1 = niente) e braccio (destro o sinistro, si alternano) */
+  private punchT = -1;
+  private punchLeft = false;
   /** ossa delle braccia: braccio, avambraccio, mano (destra poi sinistra) */
   private arms: THREE.Object3D[] = [];
   /** mano destra (per l'arma) */
@@ -66,6 +74,7 @@ export class Santiago {
     this.arms = ['upperarm_r', 'lowerarm_r', 'hand_r', 'upperarm_l', 'lowerarm_l', 'hand_l'].map((n) => model.getObjectByName(n)!);
     this.hand = this.arms[2];
     this.head = model.getObjectByName('Head')!;
+    this.legs = ['thigh_l', 'calf_l', 'thigh_r', 'calf_r'].map((n) => model.getObjectByName(n)!);
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));
     this.play('Idle_Loop');
@@ -142,10 +151,16 @@ export class Santiago {
     const water = world.isWater(nx, nz);
     this.swimming = water;
     const groundY = water ? world.waterLevel - SWIM_DEPTH : 0;
-    // si cade in acqua con la gravità, si risale sull'argine subito
-    if (groundY < this.pos.y) this.pos.y = Math.max(groundY, this.pos.y - dt * 6);
-    else this.pos.y = groundY;
-    if (water) this.pos.y = groundY + Math.sin(performance.now() / 600) * 0.04;
+    if (this.airborne) {
+      // salto: parabola, si atterra a terra o in acqua
+      this.pos.y += this.vy * dt; this.vy -= GRAVITY * dt;
+      if (this.pos.y <= groundY && this.vy < 0) { this.airborne = false; this.pos.y = groundY; }
+    } else {
+      // si cade in acqua con la gravità, si risale sull'argine subito
+      if (groundY < this.pos.y) this.pos.y = Math.max(groundY, this.pos.y - dt * 6);
+      else this.pos.y = groundY;
+      if (water) this.pos.y = groundY + Math.sin(performance.now() / 600) * 0.04;
+    }
 
     // animazioni
     if (this.swimming) this.play(this.speed > 0.3 ? 'Swim_Fwd_Loop' : 'Swim_Idle_Loop', 0.3, this.speed > 0.3 ? this.speed / SWIM : 1);
@@ -156,8 +171,60 @@ export class Santiago {
     this.mixer.update(dt);
     this.sync();
     this.pose();
+    if (this.punchT >= 0) this.punchPose(dt);
+    if (this.airborne) this.airPose();
   }
   private strafe = new THREE.Vector2();
+
+  /** salta (non in acqua e non già in aria); spende un po' di stamina */
+  jump() {
+    if (this.airborne || this.swimming || this.dead) return false;
+    this.airborne = true; this.vy = JUMP_V;
+    this.stamina = Math.max(0, this.stamina - 6);
+    return true;
+  }
+  /** in aria: ginocchia piegate */
+  private airPose() {
+    const up = Math.max(0, Math.min(1, this.vy / JUMP_V + 0.6));
+    const fwd = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
+    this.root.updateMatrixWorld(true);
+    const [tl, cl, tr, cr] = this.legs;
+    const thigh = fwd.clone().multiplyScalar(0.55 * up).add(new THREE.Vector3(0, -1, 0)).normalize();
+    const shin = fwd.clone().multiplyScalar(-0.5 * up).add(new THREE.Vector3(0, -1, 0)).normalize();
+    pointBone(tl, cl, thigh, 0.8); pointBone(tr, cr, thigh, 0.8);
+    pointBone(cl, cl.children[0], shin, 0.8); pointBone(cr, cr.children[0], shin, 0.8);
+  }
+
+  /** tira un pugno (alterna destro e sinistro); vero se è partito */
+  punch() {
+    if (this.punchT >= 0 && this.punchT < PUNCH_TIME * 0.8) return false;
+    this.punchT = 0; this.punchLeft = !this.punchLeft;
+    return true;
+  }
+  /** il colpo arriva a metà del pugno: main controlla chi c'è davanti */
+  get punchHit() { return this.punchT >= PUNCH_TIME * 0.35 && this.punchT - this.lastDt < PUNCH_TIME * 0.35; }
+  private lastDt = 0;
+  /** braccio che parte dal petto e si allunga in avanti, l'altro a guardia */
+  private punchPose(dt: number) {
+    this.lastDt = dt;
+    this.punchT += dt;
+    if (this.punchT > PUNCH_TIME) { this.punchT = -1; return; }
+    const k = this.punchT / PUNCH_TIME, ext = k < 0.35 ? k / 0.35 : 1 - (k - 0.35) / 0.65;
+    const fwd = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
+    const right = new THREE.Vector3(-Math.cos(this.heading), 0, Math.sin(this.heading));
+    const s = this.punchLeft ? -1 : 1;
+    this.root.updateMatrixWorld(true);
+    const [ur, lr, hr, ul, ll, hl] = this.arms;
+    const [u, l, h] = this.punchLeft ? [ul, ll, hl] : [ur, lr, hr];
+    const [gu, gl, gh] = this.punchLeft ? [ur, lr, hr] : [ul, ll, hl];
+    const w = Math.min(1, Math.sin(Math.min(1, k * 1.4) * Math.PI) * 1.6);
+    // colpo: gomito dietro e in basso, poi braccio teso all'altezza del viso
+    pointBone(u, l, fwd.clone().multiplyScalar(0.3 + ext * 0.7).addScaledVector(right, s * (0.45 - ext * 0.4)).add(new THREE.Vector3(0, -0.5 + ext * 0.55, 0)).normalize(), w);
+    pointBone(l, h, fwd.clone().addScaledVector(right, -s * 0.15 * (1 - ext)).add(new THREE.Vector3(0, 0.6 - ext * 0.55, 0)).normalize(), w);
+    // guardia
+    pointBone(gu, gl, fwd.clone().multiplyScalar(0.35).addScaledVector(right, -s * 0.5).add(new THREE.Vector3(0, -0.7, 0)).normalize(), w * 0.8);
+    pointBone(gl, gh, fwd.clone().multiplyScalar(0.4).addScaledVector(right, s * 0.3).add(new THREE.Vector3(0, 0.85, 0)).normalize(), w * 0.8);
+  }
 
   /** braccia tese verso il bersaglio, la sinistra regge l'arma */
   private pose() {

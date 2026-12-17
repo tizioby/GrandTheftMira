@@ -49,6 +49,8 @@ export class Person {
   hp = 100;
   /** ha già dato i soldi */
   robbed = false;
+  /** negoziante: in una rapina apre la cassa (register) prima di dare i soldi */
+  register: { x: number; z: number } | null = null;
   /** consegna dei soldi in corso (secondi che restano) */
   giveT = 0;
   /** finita la fuga: va rimesso su un marciapiede */
@@ -224,7 +226,10 @@ export class Person {
         break;
       }
       case 'hands':
-        turnTo = Math.atan2(this.threat.x - this.pos.x, this.threat.y - this.pos.z);
+        // il negoziante prima si gira verso la cassa e la apre
+        turnTo = this.register && this.giveT > GIVE_TIME
+          ? Math.atan2(this.register.x - this.pos.x, this.register.z - this.pos.z)
+          : Math.atan2(this.threat.x - this.pos.x, this.threat.y - this.pos.z);
         this.giveT = Math.max(0, this.giveT - dt);
         break;
       case 'down': {
@@ -316,6 +321,15 @@ export class Person {
   private handsUp() {
     const h = this.heading, left = new THREE.Vector3(Math.cos(h), 0, -Math.sin(h)), fwd = new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
     const [ul, ll, hl, ur, lr, hr] = this.arms;
+    if (this.register && this.giveT > GIVE_TIME) {
+      // tutte e due le mani giù sulla cassa
+      const down = fwd.clone().multiplyScalar(0.8).add(new THREE.Vector3(0, -0.6, 0)).normalize();
+      pointBone(ul, ll, down.clone().addScaledVector(left, 0.15).normalize());
+      pointBone(ll, hl, fwd.clone().add(new THREE.Vector3(0, -0.3, 0)).normalize());
+      pointBone(ur, lr, down.clone().addScaledVector(left, -0.15).normalize());
+      pointBone(lr, hr, fwd.clone().add(new THREE.Vector3(0, -0.3, 0)).normalize());
+      return;
+    }
     pointBone(ul, ll, new THREE.Vector3(0, 0.75, 0).addScaledVector(left, 0.75).addScaledVector(fwd, 0.15));
     pointBone(ll, hl, new THREE.Vector3(0, 1, 0).addScaledVector(fwd, 0.1));
     if (this.giveT > GIVE_HOLD) {
@@ -440,6 +454,8 @@ const NOTE_GEO = (() => {
 })();
 const NOTE_MAT = new THREE.MeshStandardMaterial({ color: 0x7fb07a, roughness: 0.8 });
 const GIVE_TIME = 1.9, GIVE_HOLD = 1.15, GIVE_RELEASE = 0.45;
+/** rapina: secondi in più per girarsi verso la cassa e aprirla */
+const ROB_EXTRA = 1.8;
 
 export class People {
   readonly root = new THREE.Group();
@@ -455,6 +471,14 @@ export class People {
   private player = new THREE.Vector3();
   /** chi ha dato i soldi (quando arrivano in mano a Santiago) */
   onMoney?: (amount: number, p: Person) => void;
+  /** incasso del negozio in cui si è (0 = già rapinato) */
+  till = 0;
+  /** il negoziante punta la pistola ma la cassa è vuota */
+  onEmptyTill?: () => void;
+  /** il negoziante (primo della lista nei negozi) */
+  get keeper() { return this.shop.find((p) => p.register) ?? null; }
+  /** cassa aperta? (il negoziante l'ha aperta per la rapina) */
+  get tillOpen() { const k = this.keeper; return !!k && k.robbed && k.alive && (k.giveT < GIVE_TIME + ROB_EXTRA - 0.9); }
 
   constructor(private world: ChunkManager) { this.root.name = 'passanti'; this.fx.add(this.blood.root); }
 
@@ -542,6 +566,7 @@ export class People {
     if (interior.kind === 'home') return; // a casa non c'è nessuno
     const k = add(this.create());
     k.home = interior.keeper;
+    k.register = interior.register ? { x: interior.register.x, z: interior.register.z } : null;
     k.place(interior.keeper.x, interior.keeper.z, interior.keeper.heading);
     k.state = 'stand';
     const n = Math.floor(Math.random() * 3);
@@ -589,11 +614,16 @@ export class People {
         if (p.state !== 'hands') { p.state = 'hands'; p.timer = 0; }
         p.threat.set(x, z);
         if (!p.robbed) {
-          p.robbed = true; p.giveT = GIVE_TIME;
+          p.robbed = true;
+          if (p.register && this.till <= 0) { this.onEmptyTill?.(); continue; }
+          p.giveT = GIVE_TIME + (p.register ? ROB_EXTRA : 0);
           const note = new THREE.Mesh(NOTE_GEO, NOTE_MAT);
           note.visible = false;
+          // dalla cassa: una mazzetta
+          if (p.register) note.scale.set(1.4, 6, 1.4);
           this.fx.add(note);
-          this.notes.push({ mesh: note, from: new THREE.Vector3(), t: -1, amount: 10 + Math.floor(Math.random() * 12) * 10, p });
+          this.notes.push({ mesh: note, from: new THREE.Vector3(), t: -1, amount: p.register ? this.till : 10 + Math.floor(Math.random() * 12) * 10, p });
+          if (p.register) this.till = 0;
         }
       } else if (p.state === 'hands' && p.giveT <= 0) {
         if (p.home) { p.state = 'stand'; } else p.flee(x, z);

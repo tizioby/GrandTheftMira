@@ -13,6 +13,7 @@ Rispondi sempre in italiano.
 - `npm run map` → rigenera la mappa di tutta Mira da `data/mira.osm.gz` in `public/map/` e le immagini di minimappa e mappa intera (`tools/build-minimap.ts`, tasselli webp in `public/map/tiles/`)
 - `node tools/textures.ts <cartella>` → ridimensiona le texture ambientCG scaricate (colore 1024, normal/roughness 512)
 - `node tools/build-character.ts` → Santiago da Universal Base Characters (pacchetto estratto in `.downloads/ubc/x/`, non versionato): animazioni da `data/ual-animazioni.glb` trasferite sulle ossa nuove, viso del modello reso liscio (naso, labbra e orbite spianati per la foto), pelle intonata alla foto `data/santiago-volto.jpg` (copiata in `public/assets/tex/`), capigliature in `hair.glb`
+- `node tools/build-furniture.ts` → mobili degli interni (`furniture.glb`) dal Furniture Kit di Kenney (estratto in `.downloads/kenney-furniture/x/`, non versionato)
 - `node tools/build-npc.ts` → corpi dei passanti (`npc_m.glb`, `npc_f.glb`) dallo stesso pacchetto, con viso del modello; parti comuni in `tools/rig.ts`
 - `npx gltf-transform meshopt in.glb public/assets/models/out.glb` → comprime un modello
 - `node tools/icons.ts` → icone della PWA e logo della schermata di caricamento, da `data/logo.jpg`
@@ -34,15 +35,17 @@ Rispondi sempre in italiano.
   - `player/` Santiago, controlli, nuoto; `face.ts` la foto del volto proiettata da davanti sulla testa (intera, non mescolata col viso del modello); `outfit.ts` guardaroba: capelli appesi all'osso Head e vestiti come gusci del corpo (nel menu pausa c'è il Guardaroba di prova); `clothes.ts` dettagli in rilievo di ogni capo (colletti, cerniere, tasche, cinture, lacci, suole) costruiti con `garments.ts`
   - `vehicle/` auto e fisica arcade (`car.ts`); `models.ts` 27 modelli costruiti dal codice con nomi inventati; `traffic.ts` traffico su un grafo delle strade carrabili (non quelle strette, segnate `nr` in `props.ts`), auto parcheggiate che diventano vere quando si rubano
   - `npc/people.ts` passanti (marciapiedi, negozi): aspetto a caso vestito dal guardaroba di Santiago (`Wardrobe.dress`), fuga, mani alzate, caduta; `world/roadgraph.ts` grafo delle strade per traffico e passanti
-  - `world/places.ts` posti fissi di Oriago: casa di Nicolò (appartamento in `interior.ts`: frigo, armadio, letto, sigarette; ci si risveglia da morti) e Officina Cozzi (`ui/garage.ts`: modifiche dell'auto da `vehicle/mods.ts` e registrazione, auto salvata in `gtm-mycar`)
+  - `world/places.ts` posti fissi di Oriago: casa di Nicolò (appartamento in `interior.ts`: frigo, armadio, letto, sigarette; ci si risveglia da morti) e Officina Cozzi (`ui/garage.ts`: modifiche dell'auto da `vehicle/mods.ts` e registrazione, auto salvata in `gtm-mycar`); le altre officine di Mira modificano ma non registrano
   - danni a Santiago: incidenti in auto, investito, annegamento; a vita zero "Morto" e risveglio a casa
-  - `player/items.ts` oggetti (cibo, bevande, sigarette) in `gtm-items`; `ui/wheel.ts` ruota di armi e oggetti stile GTA (Tab o tocco sull'arma, rallentatore)
-  - `player/weapons.ts` 17 armi in 6 categorie con statistiche (danno, cadenza, precisione, gittata, caricatore, ricarica, zoom), modelli e sagome fatti dal codice; scelta dalla ruota, Mira e Spara su telefono, 1-6/0/Q/R e mouse su PC; soldi in `gtm-money`; `bones.ts` pose fatte a mano
+  - `player/items.ts` oggetti (cibo, bevande, sigarette) in `gtm-items`; si usano con E o col tasto Usa (al posto di Spara); `ui/wheel.ts` ruota di armi e oggetti stile GTA (Tab o tocco sull'arma, rallentatore)
+  - `player/weapons.ts` 17 armi in 6 categorie con statistiche (danno, cadenza, precisione, gittata, caricatore, ricarica, zoom), modelli e sagome fatti dal codice; si parte con la sola Vespa 9, le altre si comprano in armeria (`gtm-armi`); a mani nude pugni; scelta dalla ruota, Mira e Spara su telefono, 1-6/0/Q/R e mouse su PC; soldi in `gtm-money`; `bones.ts` pose fatte a mano
   - passanti: solo su marciapiedi e sentieri (al massimo 8), scappano se vedono un'arma entro 8 m, consegnano i soldi con un gesto se li punti, cadono con sangue (schizzi e pozze)
   - `ui/icons.ts` icone SVG (niente emoji nell'interfaccia); `ui/carcard.ts` scheda con le statistiche dell'auto quando si sale (aderenza, sterzo, freni e peso per modello in `models.ts`)
   - `ui/` minimappa con vita e stamina, mappa intera (`map.ts`), menu di pausa con impostazioni (`pause.ts`), FPS
   - `input.ts` tastiera/mouse; touch: joystick e Scatto a piedi, volante e pedali in auto; `camera.ts` telecamera in terza persona
-  - `world/interior.ts` interni dei negozi (scena separata)
+  - `world/interior.ts` interni (scena separata): mobili da `furniture.glb` uniti per materiale, stanza diversa per tipo; cassa col cassetto: se punti il negoziante apre la cassa e ti dà l'incasso (rapina, poi vuota per 15 min, `gtm-rapine`)
+  - `ui/store.ts` menu dei negozi, `ui/shops.ts` armeria, abbigliamento e parrucchiere (prova prima di comprare)
+  - salto (Spazio o Salta) in `player/santiago.ts`
   - `world/props.ts` decorazioni (alberi, lampioni, panchine, auto parcheggiate, barche) piazzate con regole fisse per blocco e disegnate in instancing
 - Debug: `window.__gtm` (fps, draw call, triangoli; `__gtm.three` per i test)
 - `tests/` test Playwright

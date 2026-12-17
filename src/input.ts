@@ -19,6 +19,7 @@ export class Input {
       this.keys.add(e.code);
       if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter') this.actionPressed = true;
       if (e.code === 'KeyM') this.mapPressed = true;
+      if (e.code === 'Space') this.jumpPressed = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
@@ -55,6 +56,9 @@ export class Input {
   consumeLook() { const l = { ...this.look }; this.look.x = this.look.y = 0; return l; }
   mapPressed = false;
   consumeAction() { const a = this.actionPressed; this.actionPressed = false; return a; }
+  /** Spazio o pulsante Salta (a piedi) */
+  jumpPressed = false;
+  consumeJump() { const j = this.jumpPressed; this.jumpPressed = false; return j; }
 
   // ---------- comandi touch ----------
   private runTouch = false;
@@ -77,7 +81,10 @@ export class Input {
     const knob = base.querySelector<HTMLElement>('.joy-knob')!;
     const run = el('tbtn b-run', `<span class="ic">${icon('run')}</span><span>Scatto</span>`, 'button') as HTMLButtonElement;
     this.actionButton = el('tbtn b-act', 'Entra', 'button') as HTMLButtonElement;
-    this.footUi = [base, run];
+    const jump = el('tbtn b-jump', `<span class="ic">${icon('jump')}</span><span>Salta</span>`, 'button') as HTMLButtonElement;
+    jump.style.pointerEvents = 'auto';
+    jump.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.jumpPressed = true; });
+    this.footUi = [base, run, jump];
     // in auto: volante a sinistra, freno e acceleratore a destra
     const wheel = el('wheel', `<svg viewBox="0 0 200 200">
         <defs><radialGradient id="wg" cx="50%" cy="40%"><stop offset="0" stop-color="#3a4250"/><stop offset="1" stop-color="#141920"/></radialGradient></defs>

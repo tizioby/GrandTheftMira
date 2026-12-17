@@ -28,6 +28,8 @@ import { Garage } from './ui/garage';
 import { HOME, GARAGE, placeDoor } from './world/places';
 import { icon } from './ui/icons';
 import type { Mods } from './vehicle/mods';
+import { StoreMenu } from './ui/store';
+import { openArmeria, openVestiti, openParrucchiere } from './ui/shops';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const hud = document.getElementById('hud') as HTMLElement;
@@ -93,7 +95,7 @@ onSettingsChange(() => {
 
 const debug = { frames: 0, chunks: 0, calls: 0, tris: 0, inside: false, driving: false, fps: 0 };
 (window as any).__gtm = debug;
-Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get weapons() { return weapons; }, get interior() { return interior; } }, enumerable: false });
+Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get weapons() { return weapons; }, get interior() { return interior; }, get items() { return items; }, get store() { return store; } }, enumerable: false });
 
 // auto: quella guidata (car), l'ultima guidata (myCar, segnata sulla minimappa), traffico e parcheggiate
 const vehicles = new Vehicles(world, props);
@@ -106,7 +108,11 @@ scene.add(people.root);
 const weapons = new Weapons(hud, canvas, input.touch);
 scene.add(weapons.fx, people.fx);
 weapons.setMoney(santiago.money);
-people.onMoney = (n) => { santiago.addMoney(n); weapons.setMoney(santiago.money, n); };
+people.onMoney = (n, p) => {
+  santiago.addMoney(n); weapons.setMoney(santiago.money, n);
+  // il negoziante ha svuotato la cassa
+  if (p.register && interior.shop) { robbed[shopKey(interior.shop)] = Date.now(); localStorage.setItem('gtm-rapine', JSON.stringify(robbed)); showToast(`Rapina: € ${n.toLocaleString('it-IT')}`); }
+};
 // oggetti (cibo, bevande, sigarette) e ruota delle armi
 const items = new Items();
 scene.add(items.fx);
@@ -130,6 +136,19 @@ function combat(dt: number, collider: Collider, list: Person[], rects: number[][
   weapons.update(dt, onFoot, santiago.hand, santiago.heading, camera, collider, rects);
   if (weapons.armed && items.current) items.equip(null);
   if (weapons.usePressed && items.start()) syncItem();
+  // a mani nude: pugni (il colpo arriva a metà del gesto, a chi è davanti entro un metro)
+  if (weapons.punchPressed && onFoot) santiago.punch();
+  if (santiago.punchHit) {
+    const fx = Math.sin(santiago.heading), fz = Math.cos(santiago.heading);
+    for (const p of list) {
+      if (!p.alive) continue;
+      const dx = p.pos.x - santiago.pos.x, dz = p.pos.z - santiago.pos.z, d = Math.hypot(dx, dz);
+      if (d > 1.25 || (dx * fx + dz * fz) / (d || 1) < 0.55) continue;
+      p.hit(25, new THREE.Vector3(fx, 0, fz));
+      people.scare(santiago.pos.x, santiago.pos.z, 12, list);
+      break;
+    }
+  }
   items.update(dt, !car && !santiago.dead, santiago.hand, santiago.head, santiago.heading, (heal, st) => {
     santiago.health = Math.min(100, santiago.health + heal);
     santiago.stamina = Math.min(100, santiago.stamina + st);
@@ -189,6 +208,7 @@ const focus = new THREE.Vector3();
 
 // negozi: interno in una scena separata
 const interior = new Interior(mats, scene.environment);
+await interior.load().catch((e) => console.error("mobili non caricati", e));
 let inside = false;
 let insideCar = false;
 const fade = document.createElement('div'); fade.className = 'fade'; document.body.appendChild(fade);
@@ -206,10 +226,11 @@ async function transition(change: () => void) {
   catch (e) { console.error('cambio di scena non riuscito', e); }
   finally { fade.classList.remove('on'); busy = false; }
 }
-const SHOP_NAME: Record<string, string> = { bar: 'Bar', ristorante: 'Ristorante', alimentari: 'Alimentari', farmacia: 'Farmacia', tabacchi: 'Tabacchi', negozio: 'Negozio' };
+const SHOP_NAME: Record<string, string> = { bar: 'Bar', ristorante: 'Ristorante', alimentari: 'Alimentari', farmacia: 'Farmacia', tabacchi: 'Tabacchi', negozio: 'Negozio', vestiti: 'Abbigliamento', parrucchiere: 'Parrucchiere', armeria: 'Armeria', officina: 'Officina' };
 function enterShop(shop: ShopDoor) {
   transition(() => {
     interior.build(shop);
+    people.till = tillFor(shop);
     people.enterShop(interior);
     inside = true;
     interior.scene.add(santiago.root);
@@ -249,12 +270,23 @@ try {
   const mo = d && MODELS.find((m) => m.id === d.id);
   if (d && mo) { const c = vehicles.add(new Car(mo, d.paint)); c.owned = true; c.applyMods(d.mods); c.place(d.x, d.z, d.h); ownCar = c; }
 } catch { /* salvataggio rovinato: si ignora */ }
+/** officina in cui si è entrati (quella di Nicolò o un'altra di Mira) */
+let garageNow: ShopDoor = garageDoor;
 /** punto davanti alla serranda dell'officina dove si ferma l'auto */
-const garageSpot = () => ({ x: garageDoor.x + garageDoor.nx * 4.5, z: garageDoor.z + garageDoor.nz * 4.5, h: Math.atan2(garageDoor.nx, garageDoor.nz) });
-function nearGarage(c: Car) { const g = garageSpot(); return Math.hypot(c.pos.x - g.x, c.pos.z - g.z) < 6; }
-function enterGarage() {
+const garageSpot = (d: ShopDoor = garageNow) => ({ x: d.x + d.nx * 4.5, z: d.z + d.nz * 4.5, h: Math.atan2(d.nx, d.nz) });
+/** officina davanti all'auto (entro 6 m dal punto davanti alla serranda) */
+function nearGarage(c: Car) {
+  const d = world.nearestShopOf(c.pos.x, c.pos.z, 11, 'officina');
+  if (!d) return null;
+  const g = garageSpot(d);
+  return Math.hypot(c.pos.x - g.x, c.pos.z - g.z) < 6 ? d : null;
+}
+function enterGarage(d: ShopDoor) {
   const c = car!;
-  transition(() => { inGarage = true; document.body.classList.add('garage-open'); carCard.hide(); c.root.removeFromParent(); garage.show(c, true); });
+  garageNow = d;
+  // si registra solo da Nicolò
+  const cozzi = Math.hypot(d.x - GARAGE.x, d.z - GARAGE.z) < 8;
+  transition(() => { inGarage = true; document.body.classList.add('garage-open'); carCard.hide(); c.root.removeFromParent(); garage.show(c, cozzi, cozzi ? 'Officina Cozzi' : d.shop.n || 'Officina'); });
 }
 garage.onClose = () => {
   const c = car!;
@@ -269,6 +301,27 @@ garage.onClose = () => {
     follow.yaw = c.heading + Math.PI; follow.snap();
   });
 };
+// negozi con il menu: armeria, abbigliamento, parrucchiere
+const store = new StoreMenu(hud, { get money() { return santiago.money; }, addMoney: (n: number) => { santiago.addMoney(n); weapons.setMoney(santiago.money, n); } });
+store.onClose = () => syncItem();
+/** cose con cui si interagisce negli interni */
+function usePoint(id: string) {
+  const name = interior.shop?.shop.n || SHOP_NAME[interior.shop?.shop.t ?? ''] || '';
+  if (id === 'armi') openArmeria(store, weapons, name || 'Armeria');
+  else if (id === 'vestiti') openVestiti(store, santiago.wardrobe, name || 'Abbigliamento');
+  else if (id === 'capelli') openParrucchiere(store, santiago.wardrobe, name || 'Parrucchiere');
+  else useHome(id);
+}
+// rapine: ogni negozio ha un incasso; rapinato, la cassa resta vuota per 15 minuti
+const TILL: Record<string, [number, number]> = { bar: [150, 350], ristorante: [200, 500], alimentari: [300, 700], farmacia: [400, 900], tabacchi: [300, 800], vestiti: [400, 1000], armeria: [800, 1500], parrucchiere: [150, 300], negozio: [250, 600] };
+const robbed: Record<string, number> = JSON.parse(localStorage.getItem('gtm-rapine') || '{}');
+const shopKey = (d: ShopDoor) => `${Math.round(d.x)},${Math.round(d.z)}`;
+function tillFor(d: ShopDoor) {
+  if (Date.now() - (robbed[shopKey(d)] ?? 0) < 15 * 60 * 1000) return 0;
+  const [a, b] = TILL[d.shop.t] ?? TILL.negozio;
+  return Math.round((a + Math.random() * (b - a)) / 10) * 10;
+}
+people.onEmptyTill = () => showToast('La cassa è vuota: torna più tardi');
 /** frigo, armadio, letto e sigarette di casa */
 function useHome(id: string) {
   if (id === 'armadio') { pause.openWardrobe(); return; }
@@ -384,6 +437,7 @@ function dressingView() {
 renderer.setAnimationLoop(() => {
   timer.update();
   if (pause.open && pause.dressing && !driving) { dressingView(); return; }
+  if (store.open) { input.consumeAction(); input.consumeLook(); if (store.dressing) dressingView(); else { timer.getDelta(); renderer.render(interior.scene, camera); } return; }
   if (portrait.matches || pause.open || fullMap.open) { input.consumeAction(); input.mapPressed = false; return; }
   // con la ruota delle armi aperta il gioco va al rallentatore
   const dt = Math.min(timer.getDelta(), 0.1) * (wheel.open ? 0.25 : 1);
@@ -399,6 +453,7 @@ renderer.setAnimationLoop(() => {
   if (driving) input.driveTouch(dt);
   const action = input.consumeAction() && !busy && !santiago.dead;
   const look = () => { const l = input.consumeLook(); if (wheel.open) l.x = l.y = 0; return l; };
+  if (input.consumeJump() && !car && !busy && !wheel.open) santiago.jump();
   if (!santiago.dead) hazards(dt); else dying(dt);
 
   if (inside) {
@@ -408,10 +463,12 @@ renderer.setAnimationLoop(() => {
     follow.update(dt, focus, santiago.heading, santiago.speed, look(), interior);
     combat(dt, interior, people.shop, []);
     const atDoor = interior.nearDoor(santiago.pos.x, santiago.pos.z);
-    const spot = interior.kind === 'home' && !atDoor ? interior.nearPoint(santiago.pos.x, santiago.pos.z) : null;
+    const spot = !atDoor ? interior.nearPoint(santiago.pos.x, santiago.pos.z) : null;
     input.setContext(false, atDoor || !!spot, spot ? spot.label : 'Esci');
-    if (action && spot) useHome(spot.id);
+    if (action && spot) usePoint(spot.id);
     else if (action && atDoor) exitShop();
+    else if (action && items.current && items.start()) syncItem();
+    interior.setDrawer(people.tillOpen ? 1 : 0, dt);
     renderer.render(interior.scene, camera);
   } else {
     const here = car ? car.pos : santiago.pos;
@@ -432,17 +489,18 @@ renderer.setAnimationLoop(() => {
     const shop = onFoot ? world.nearestShop(sx, sz, 2.2) : null;
     const nearCar = carDist < ENTER_DIST;
     const shopFirst = shop && (!nearCar || Math.hypot(sx - shop.x, sz - shop.z) < carDist + 0.5);
-    const atGarage = !!car && nearGarage(car) && Math.abs(car.speed) <= 3;
+    const atGarage = car && Math.abs(car.speed) <= 3 ? nearGarage(car) : null;
     if (car) input.setContext(true, Math.abs(car.speed) <= 3, atGarage ? 'Officina' : 'Esci');
     else input.setContext(false, nearCar || !!shop, 'Entra');
     if (action) {
-      if (atGarage) enterGarage();
+      if (atGarage) enterGarage(atGarage);
       else if (car) { if (Math.abs(car.speed) <= 3) toggleCar(); }
       else if (shopFirst && shop && shop.shop.t === 'casa') enterShop(homeDoor);
       else if (shopFirst && shop && shop.shop.t === 'officina') showToast('In officina si entra con l\'auto');
       else if (shopFirst && shop) enterShop(shop);
       else if (real && real.d <= carDist) toggleCar(real.car);
       else if (parked) toggleCar(vehicles.takeParked(parked.props, parked.i));
+      else if (items.current && items.start()) syncItem();
     }
     insideCar = driving;
     people.update(dt, here.x, here.z, null);

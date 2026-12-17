@@ -19,6 +19,7 @@
 | Atlante facciate, normal map dell'acqua, cielo, insegne, interni e pavimento alla veneziana | generati dal codice (`src/world/facade.ts`, `terrain.ts`, `sky.ts`, `chunks.ts`, `interior.ts`) | progetto | — |
 | `public/assets/models/santiago.glb`, `hair.glb` | Quaternius – Universal Base Characters, versione Standard (https://quaternius.itch.io/universal-base-characters): corpo Superhero Male, capigliature, barba | Quaternius | CC0 1.0 |
 | `public/assets/models/npc_m.glb`, `npc_f.glb` (passanti) | Quaternius – Universal Base Characters, versione Standard: corpi Superhero Male e Female, con le animazioni della Universal Animation Library | Quaternius | CC0 1.0 |
+| `public/assets/models/furniture.glb` (mobili degli interni) | Kenney – Furniture Kit (https://kenney.nl/assets/furniture-kit): 49 modelli scelti, scalati e compressi da `tools/build-furniture.ts` | Kenney | CC0 1.0 |
 | Animazioni di Santiago (`data/ual-animazioni.glb`) | Quaternius – Universal Animation Library, versione Standard (https://quaternius.itch.io/universal-animation-library), copia glTF da https://github.com/J-Ponzo/gltf-universal-animation-library | Quaternius | CC0 1.0 |
 | Volto di Santiago (`public/assets/tex/santiago_volto.jpg`) | foto fornita dall'autore del gioco (`data/santiago-volto.jpg`), proiettata sulla testa da `src/player/face.ts` | autore del gioco | uso nel gioco |
 | Stoffe dei vestiti (jersey, felpa, nylon, jeans, tela, rete, pelle) | generate dal codice (`src/player/outfit.ts`) | progetto | — |

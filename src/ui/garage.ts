@@ -19,6 +19,8 @@ export class Garage {
   onBuy?: (car: Car) => void;
   private car: Car | null = null;
   private canRegister = false;
+  private title = 'Officina Cozzi';
+  private signDraw: ((t: string) => void) | null = null;
   private bought: Mods = NO_MODS(0);
   private pool = new WheelPool();
   private el: HTMLElement;
@@ -106,15 +108,24 @@ export class Garage {
     // insegna
     const s = document.createElement('canvas'); s.width = 512; s.height = 96;
     const sg = s.getContext('2d')!;
-    sg.fillStyle = '#1d3f6e'; sg.fillRect(0, 0, 512, 96);
-    sg.fillStyle = '#f2f2f2'; sg.font = 'bold 54px system-ui, sans-serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText('OFFICINA COZZI', 256, 50);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.68), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(s) }));
-    (sign.material as THREE.MeshBasicMaterial).map!.colorSpace = THREE.SRGBColorSpace;
+    const map = (sign.material as THREE.MeshBasicMaterial).map!;
+    map.colorSpace = THREE.SRGBColorSpace;
+    this.signDraw = (t: string) => {
+      sg.fillStyle = '#1d3f6e'; sg.fillRect(0, 0, 512, 96);
+      let size = 54; sg.font = `bold ${size}px system-ui, sans-serif`;
+      while (sg.measureText(t).width > 480 && size > 20) { size -= 2; sg.font = `bold ${size}px system-ui, sans-serif`; }
+      sg.fillStyle = '#f2f2f2'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText(t, 256, 50);
+      map.needsUpdate = true;
+    };
+    this.signDraw('OFFICINA COZZI');
     sign.position.set(1.8, 3.4, -7.98); this.scene.add(sign);
   }
 
-  show(car: Car, canRegister: boolean) {
-    this.car = car; this.canRegister = canRegister; this.open = true;
+  /** name: nome dell'officina; solo in quella di Nicolò si registra l'auto */
+  show(car: Car, canRegister: boolean, name = 'Officina Cozzi') {
+    this.car = car; this.canRegister = canRegister; this.open = true; this.title = name;
+    this.signDraw?.(name.toUpperCase());
     // senza modifiche la vernice è quella originale (-1, fuori catalogo)
     this.bought = car.mods ? { ...car.mods } : NO_MODS(-1);
     this.scene.add(car.root);
@@ -209,7 +220,7 @@ export class Garage {
   }
   private draw() {
     const car = this.car!;
-    this.head.innerHTML = `<b>${this.slot ? this.slot.name : 'Officina Cozzi'}</b><span>${car.model.name}${car.owned ? ' · tua' : ''}</span><em>€ ${this.wallet.money.toLocaleString('it-IT')}</em>`;
+    this.head.innerHTML = `<b>${this.slot ? this.slot.name : this.title}</b><span>${car.model.name}${car.owned ? ' · tua' : ''}</span><em>€ ${this.wallet.money.toLocaleString('it-IT')}</em>`;
     this.list.innerHTML = this.rows.map((r, i) => `<div class="gm-row${i === this.sel ? ' on' : ''}${r.owned ? ' own' : ''}" data-i="${i}">
       ${r.swatch !== undefined ? `<i class="gm-sw" style="background:#${r.swatch.toString(16).padStart(6, '0')}"></i>` : ''}
       <span>${r.label}${r.sub ? `<small>${r.sub}</small>` : ''}</span>
