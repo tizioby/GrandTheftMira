@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#1b2430" />
+  <meta name="theme-color" content="#141519" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
   <title>Grand Theft Mira</title>
@@ -16,11 +16,38 @@
   <canvas id="game"></canvas>
   <div id="hud"></div>
   <div id="loading">
-    <img class="ld-logo" src="./logo.webp" alt="Grand Theft Mira" />
-    <div class="ld-bar"><i></i></div>
-    <div class="ld-text">Caricamento di Mira…</div>
+    <div class="ld-grid"></div>
+    <div class="ld-glow"></div>
+    <img class="ld-logo" src="./logo-dark.webp" alt="Grand Theft Mira" />
+    <div class="ld-box">
+      <div class="ld-head"><span class="ld-text">Caricamento di Mira</span><span class="ld-pct">0%</span></div>
+      <div class="ld-bar"><i></i></div>
+      <div class="ld-tip">Consiglio: punta la pistola al negoziante e svuoterà la cassa.</div>
+    </div>
     <div class="ld-demo"><b>DEMO</b><span>Versione dimostrativa: il gioco è incompleto e ancora in sviluppo.</span></div>
   </div>
+  <script>
+    // consigli che girano durante il caricamento (prima ancora che parta il gioco)
+    (function () {
+      var tips = [
+        'Consiglio: punta la pistola al negoziante e svuoterà la cassa.',
+        'Consiglio: all\'Officina Cozzi puoi registrare l\'auto rubata: diventa tua.',
+        'Consiglio: tocca la mappa per mettere un segnalino, la strada si colora di rosa.',
+        'Consiglio: se muori ti risvegli a casa di Nicolò, a Oriago.',
+        'Consiglio: in armeria trovi pistole, mitragliette e fucili.',
+        'Consiglio: dal frigo di casa prendi cibo e birre, e le sigarette sono sul tavolo.',
+        'Consiglio: con la ruota delle armi aperta il tempo rallenta.'
+      ];
+      var i = Math.floor(Math.random() * tips.length), el = document.querySelector('#loading .ld-tip');
+      if (!el) return;
+      el.textContent = tips[i];
+      var t = setInterval(function () {
+        if (!document.getElementById('loading')) return clearInterval(t);
+        el.classList.add('out');
+        setTimeout(function () { i = (i + 1) % tips.length; el.textContent = tips[i]; el.classList.remove('out'); }, 300);
+      }, 3200);
+    })();
+  </script>
   <div id="rotate"><div class="rotate-icon"><svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2"/></svg></div><div>Ruota il telefono in orizzontale</div></div>
   <div id="osm-credit">© OpenStreetMap contributors</div>
   <script type="module" src="./src/main.ts"></script>

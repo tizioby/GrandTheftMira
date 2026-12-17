@@ -15,7 +15,7 @@ const SHOP_ICON: Record<string, [string, string]> = {
   farmacia: ['cross', 'Farmacia'], tabacchi: ['smoke', 'Tabacchi'], negozio: ['bag', 'Negozio'],
   vestiti: ['shirt', 'Abbigliamento'], parrucchiere: ['scissors', 'Parrucchiere'], armeria: ['target', 'Armeria'], officina: ['wrench', 'Officina'],
 };
-const KIND_COLOR: Record<Marker['kind'], string> = { waypoint: '#ff3d81', place: '#49e58f', shop: '#38c6ff', mission: '#ffc23d', car: '#ff5fa2', player: '#ffffff' };
+const KIND_COLOR: Record<Marker['kind'], string> = { waypoint: '#ff2d95', place: '#ff8ac4', shop: '#dcdce2', mission: '#ffc23d', car: '#ff2d95', player: '#ffffff' };
 
 /** immagini e punti d'interesse della mappa, condivisi da minimappa e mappa intera */
 export class MapData {
@@ -74,8 +74,8 @@ export class MapData {
     g.save();
     g.lineJoin = 'round'; g.lineCap = 'round';
     const path = () => { g.beginPath(); for (let i = 0; i < r.length; i += 2) { const x = (r[i] - cx) * s, y = (r[i + 1] - cz) * s; if (i) g.lineTo(x, y); else g.moveTo(x, y); } };
-    path(); g.strokeStyle = '#0d1219'; g.lineWidth = w + 3; g.stroke();
-    path(); g.strokeStyle = '#ff3d81'; g.lineWidth = w; g.stroke();
+    path(); g.strokeStyle = '#0e0e11'; g.lineWidth = w + 3; g.stroke();
+    path(); g.strokeStyle = '#ff2d95'; g.lineWidth = w; g.stroke();
     g.restore();
   }
 
@@ -130,7 +130,7 @@ function glyph(g: CanvasRenderingContext2D, m: Marker, x: number, y: number, r: 
   const col = KIND_COLOR[m.kind];
   g.save();
   g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 6;
-  g.fillStyle = '#0d1219';
+  g.fillStyle = '#0e0e11';
   g.beginPath(); g.arc(x, y, r + 2, 0, Math.PI * 2); g.fill();
   g.shadowBlur = 0;
   g.fillStyle = col;
@@ -140,7 +140,7 @@ function glyph(g: CanvasRenderingContext2D, m: Marker, x: number, y: number, r: 
     g.fillStyle = '#1a1206';
   } else {
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-    g.fillStyle = m.kind === 'shop' ? '#06202b' : m.kind === 'place' ? '#06261a' : '#fff';
+    g.fillStyle = m.kind === 'shop' ? '#1a1b20' : m.kind === 'place' ? '#2a0f1f' : '#fff';
   }
   g.font = `700 ${Math.round(r * 1.15)}px system-ui, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -154,7 +154,7 @@ function playerArrow(g: CanvasRenderingContext2D, x: number, y: number, ang: num
   g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 6;
   g.fillStyle = '#fff';
   g.beginPath(); g.moveTo(0, -size); g.lineTo(size * 0.72, size * 0.75); g.lineTo(0, size * 0.38); g.lineTo(-size * 0.72, size * 0.75); g.closePath(); g.fill();
-  g.shadowBlur = 0; g.strokeStyle = '#ff3d81'; g.lineWidth = 2; g.stroke();
+  g.shadowBlur = 0; g.strokeStyle = '#ff2d95'; g.lineWidth = 2; g.stroke();
   g.restore();
 }
 
@@ -204,7 +204,7 @@ export class Minimap {
     g.clearRect(0, 0, W, W);
     g.save();
     g.beginPath(); g.arc(r, r, r, 0, Math.PI * 2); g.clip();
-    g.fillStyle = '#18202a'; g.fillRect(0, 0, W, W);
+    g.fillStyle = '#17181c'; g.fillRect(0, 0, W, W);
     g.translate(r, r);
     // la direzione in cui guarda la telecamera è in alto
     const rot = -Math.PI / 2 - Math.atan2(Math.cos(viewYaw), Math.sin(viewYaw));
@@ -230,8 +230,8 @@ export class Minimap {
     // nord sul bordo
     const na = rot - Math.PI / 2;
     const nx = r + Math.cos(na) * (r - 11 * dpr), ny = r + Math.sin(na) * (r - 11 * dpr);
-    g.fillStyle = 'rgba(10,14,20,.85)'; g.beginPath(); g.arc(nx, ny, 9 * dpr, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#ffc23d'; g.font = `800 ${11 * dpr}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(18,19,23,.88)'; g.beginPath(); g.arc(nx, ny, 9 * dpr, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ff2d95'; g.font = `800 ${11 * dpr}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('N', nx, ny + dpr * 0.5);
   }
 }
@@ -369,14 +369,14 @@ export class FullMap {
     if (this.cv.width !== W || this.cv.height !== H) { this.cv.width = W; this.cv.height = H; }
     const g = this.g;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#121820'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#141519'; g.fillRect(0, 0, W, H);
     g.setTransform(dpr, 0, 0, dpr, innerWidth / 2 * dpr, innerHeight / 2 * dpr);
     g.imageSmoothingQuality = 'high';
     this.data.drawWorld(g, this.cx, this.cz, this.s, Math.hypot(innerWidth, innerHeight) / 2);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     // vignettatura
     const vg = g.createRadialGradient(innerWidth / 2, innerHeight / 2, Math.min(innerWidth, innerHeight) * 0.35, innerWidth / 2, innerHeight / 2, Math.hypot(innerWidth, innerHeight) * 0.6);
-    vg.addColorStop(0, 'rgba(8,10,16,0)'); vg.addColorStop(1, 'rgba(8,10,16,.75)');
+    vg.addColorStop(0, 'rgba(14,14,17,0)'); vg.addColorStop(1, 'rgba(14,14,17,.75)');
     g.fillStyle = vg; g.fillRect(0, 0, innerWidth, innerHeight);
     const shopR = this.s < 0.2 ? 4 : this.s < 0.6 ? 8 : 11;
     for (const m of this.visible()) {
@@ -386,7 +386,7 @@ export class FullMap {
       glyph(g, m, x, y, m.kind === 'shop' ? shopR : 13);
       if (m.kind === 'mission' || (this.s > 1.2 && m.label)) {
         g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top';
-        g.lineWidth = 3; g.strokeStyle = 'rgba(8,10,16,.9)'; g.strokeText(m.label ?? '', x, y + 16);
+        g.lineWidth = 3; g.strokeStyle = 'rgba(14,14,17,.9)'; g.strokeText(m.label ?? '', x, y + 16);
         g.fillStyle = '#fff'; g.fillText(m.label ?? '', x, y + 16);
       }
       if (m === this.selected) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 19, 0, Math.PI * 2); g.stroke(); }
@@ -399,8 +399,8 @@ export class FullMap {
     if (wp) { const [x, y] = this.toScreen(wp.x, wp.z); glyph(g, { kind: 'waypoint', x: wp.x, z: wp.z, icon: 'pin' }, x, y, 13); }
     if (this.selected && !this.visible().includes(this.selected) && this.selected.kind === 'waypoint' && !(wp && Math.hypot(this.selected.x - wp.x, this.selected.z - wp.z) < 1)) {
       const [x, y] = this.toScreen(this.selected.x, this.selected.z);
-      g.strokeStyle = '#ff3d81'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = '#ff3d81'; g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#ff2d95'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#ff2d95'; g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill();
     }
     const [px, py] = this.toScreen(this.player.x, this.player.z);
     const pulse = 14 + 6 * Math.sin(performance.now() / 300);

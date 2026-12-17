@@ -18,11 +18,11 @@ for (const f of readdirSync('public/map')) {
 }
 console.log(`${chunks.length} blocchi`);
 
-// stile: notte blu scuro, strade chiare, principali dorate, acqua turchese
-const AREA: Record<string, string> = { grass: '#1d3a2b', farm: '#222d25', res: '#222a36', ind: '#2a2c33', piazza: '#39404c' };
+// stile: grigio scuro, strade chiare, principali rosa neon, acqua color prugna
+const AREA: Record<string, string> = { grass: '#1f2421', farm: '#1c1e1d', res: '#222327', ind: '#29292e', piazza: '#36363d' };
 const ROAD: Record<string, [string, number]> = {
-  motorway: ['#f0b44c', 1.5], trunk: ['#f0b44c', 1.5], primary: ['#f0c262', 1.45], secondary: ['#eac874', 1.4], tertiary: ['#d9dde4', 1.35],
-  footway: ['#5d6879', 1], path: ['#5d6879', 1], cycleway: ['#4f7f86', 1], steps: ['#5d6879', 1], track: ['#4d5562', 1], pedestrian: ['#6c7686', 1],
+  motorway: ['#ff2d95', 1.5], trunk: ['#ff2d95', 1.5], primary: ['#ff3f9f', 1.45], secondary: ['#ff6fb3', 1.4], tertiary: ['#dcdce2', 1.35],
+  footway: ['#55555d', 1], path: ['#55555d', 1], cycleway: ['#6a4a5c', 1], steps: ['#55555d', 1], track: ['#4a4a51', 1], pedestrian: ['#66666e', 1],
 };
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const path = (p: number[], ox: number, oz: number, close: boolean) => {
@@ -47,12 +47,12 @@ function svg(ox: number, oz: number, w: number, h: number, scale: number, detail
     if ('o' in wt) wp.push(`<path d="${path(wt.o, ox, oz, true)}${wt.h.map((hh: number[]) => path(hh, ox, oz, true)).join('')}"/>`);
     else wl.push(`<path stroke-width="${wt.w}" d="${path(wt.p, ox, oz, false)}"/>`);
   }
-  g('fill="#1c6a80" stroke="#1c6a80" stroke-width="0.8" fill-rule="evenodd"', wp);
-  g('fill="none" stroke="#1c6a80" stroke-linecap="round" stroke-linejoin="round"', wl);
+  g('fill="#4b2a47" stroke="#4b2a47" stroke-width="0.8" fill-rule="evenodd"', wp);
+  g('fill="none" stroke="#4b2a47" stroke-linecap="round" stroke-linejoin="round"', wl);
   if (detail) {
     const bp: string[] = [];
     for (const c of sel) for (const b of c.buildings) bp.push(`<path d="${path(b.p, ox, oz, true)}"/>`);
-    g('fill="#3c4757" stroke="#56637a" stroke-width="0.6"', bp);
+    g('fill="#3a3a41" stroke="#4f4f58" stroke-width="0.6"', bp);
   }
   // strade: bordo scuro e poi riempimento, le principali sopra
   const roads = sel.flatMap((c) => c.roads).filter((r) => detail || !['footway', 'path', 'cycleway', 'steps', 'track'].includes(r.t));
@@ -60,15 +60,15 @@ function svg(ox: number, oz: number, w: number, h: number, scale: number, detail
   roads.sort((a, b) => rank(a.t) - rank(b.t));
   const minW = detail ? 0 : 3 / scale;
   const casing = roads.filter((r) => rank(r.t) > 0).map((r) => `<path stroke-width="${Math.max(r.w * (ROAD[r.t]?.[1] ?? 1.3), minW) + 2.4 / scale}" d="${path(r.p, ox, oz, false)}"/>`);
-  g('fill="none" stroke="#0e131a" stroke-linecap="round" stroke-linejoin="round"', casing);
+  g('fill="none" stroke="#0e0e11" stroke-linecap="round" stroke-linejoin="round"', casing);
   for (const r of roads) {
-    const [col, k] = ROAD[r.t] ?? ['#a9b1bd', 1.3];
+    const [col, k] = ROAD[r.t] ?? ['#a9a9b2', 1.3];
     out.push(`<path fill="none" stroke="${col}" stroke-linecap="round" stroke-linejoin="round" stroke-width="${Math.max(r.w * k, minW)}" d="${path(r.p, ox, oz, false)}"/>`);
   }
   const rl = sel.flatMap((c) => c.rails).map((r) => `<path d="${path(r.p, ox, oz, false)}"/>`);
-  g(`fill="none" stroke="#8f7fb0" stroke-width="${Math.max(2, 2 / scale)}" stroke-dasharray="${6 / scale} ${4 / scale}"`, rl);
+  g(`fill="none" stroke="#8a6a80" stroke-width="${Math.max(2, 2 / scale)}" stroke-dasharray="${6 / scale} ${4 / scale}"`, rl);
   const W = Math.round(w * scale), H = Math.round(h * scale);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#18202a"/>${out.join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#17181c"/>${out.join('')}</svg>`;
 }
 
 rmSync('public/map/tiles', { recursive: true, force: true });

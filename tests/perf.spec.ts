@@ -4,7 +4,7 @@ import { test } from '@playwright/test';
 test('attraversa Mira e misura i picchi di caricamento', async ({ page, isMobile }) => {
   test.skip(!process.env.PERF || isMobile, 'solo con PERF=1');
   test.setTimeout(180000);
-  await page.goto('./');
+  await page.goto('./?gioca');
   await page.waitForFunction(() => (window as any).__gtm?.frames > 5);
   const out = await page.evaluate(async () => {
     const t = (window as any).__gtm.three, w = t.world, times: number[] = [];

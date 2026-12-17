@@ -4,6 +4,35 @@ import { icon } from './icons';
 import { HAIRS, TOPS, LEGS, SHOES, COLORS, type Look, type Wardrobe } from '../player/outfit';
 
 /** trucco: tasto singolo; on() dice se è acceso (per quelli che si accendono e spengono) */
+/** elenco dei comandi (menu pausa e menu principale) */
+export function controlsHtml(touch: boolean) {
+  const rows: [string, string][] = touch ? [
+    ['Pollice sinistro', 'joystick: cammina (spingi di più per correre piano)'],
+    ['Pollice destro', 'trascina per girare la visuale'],
+    ['Scatto', 'corsa veloce, consuma la stamina'],
+    ['Salta', 'salto, a piedi'],
+    ['Entra / Esci', 'auto, negozi, officine e le cose di casa'],
+    ['Spara / Pugno / Usa', 'spara con l\'arma, tira pugni a mani nude, mangia, bevi o fuma l\'oggetto in mano'],
+    ['Mira', 'tieni premuto per mirare; punta un negoziante per rapinarlo'],
+    ['Arma in alto a destra', 'apre la ruota: tocca o trascina su armi e oggetti'],
+    ['In auto', 'volante a sinistra, acceleratore e freno a destra (tieni il freno per la retro)'],
+    ['Minimappa', 'toccala per la mappa intera; tocca un punto per il segnalino'],
+  ] : [
+    ['W A S D / frecce', 'muoviti, guida'],
+    ['Mouse', 'gira la visuale (clic per bloccare il puntatore)'],
+    ['Shift', 'scatto (consuma la stamina)'],
+    ['Spazio', 'salto a piedi, freno a mano in auto'],
+    ['E / F / Invio', 'entra ed esci da auto, negozi e officine; usa l\'oggetto in mano'],
+    ['Clic sinistro', 'spara, o pugno a mani nude'],
+    ['Clic destro', 'mira; punta un negoziante per rapinarlo'],
+    ['1-6 / 0 / Q, R', 'armi (0 mani nude), ricarica'],
+    ['Tab (tieni premuto)', 'ruota di armi e oggetti: mouse per scegliere, rotella per cambiare'],
+    ['M', 'mappa intera; clic su un punto per il segnalino'],
+    ['Esc / P', 'pausa'],
+  ];
+  return `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+}
+
 export interface Cheat { label: string; sub?: string; run: () => void; on?: () => boolean }
 
 export class PauseMenu {
@@ -14,6 +43,7 @@ export class PauseMenu {
   dressing = false;
   onChange: (open: boolean) => void = () => {};
   onMap: () => void = () => {};
+  onMenu: () => void = () => {};
 
   constructor(hud: HTMLElement, touch: boolean, private wardrobe: Wardrobe) {
     this.button.className = 'pause-btn';
@@ -34,6 +64,7 @@ export class PauseMenu {
           <button data-go="map" class="p-item"><em>${icon('map')}</em>Mappa</button>
           <button data-go="settings" class="p-item"><em>${icon('gear')}</em>Impostazioni</button>
           <button data-go="controls" class="p-item"><em>${icon('keys')}</em>Comandi</button>
+          <button data-go="menu" class="p-item"><em>${icon('left')}</em>Menu principale</button>
           <button data-go="cheat" class="p-item test"><em>${icon('bolt')}</em>Cheat <small>prova</small></button>
           <button data-go="wardrobe" class="p-item test"><em>${icon('scissors')}</em>Guardaroba <small>prova</small></button>
         </nav>
@@ -42,28 +73,7 @@ export class PauseMenu {
       <div class="p-panel" data-pane="settings" hidden><h2>Impostazioni <span>grafica</span></h2><div class="p-rows"></div></div>
       <div class="p-panel" data-pane="cheat" hidden><h2>Cheat <span>prova</span></h2><div class="c-rows"></div></div>
       <div class="p-panel wardrobe" data-pane="wardrobe" hidden><h2><button class="w-back" aria-label="Indietro">‹</button>Guardaroba <span>prova</span></h2><div class="w-rows"></div></div>
-      <div class="p-panel" data-pane="controls" hidden><h2>Comandi</h2>${touch ? `
-        <dl>
-          <dt>Pollice sinistro</dt><dd>joystick: cammina (spingi di più per correre piano)</dd>
-          <dt>Pollice destro</dt><dd>trascina per girare la visuale</dd>
-          <dt>Scatto</dt><dd>corsa veloce, consuma la stamina</dd>
-          <dt>Entra / Esci</dt><dd>auto e negozi</dd>
-          <dt>In auto</dt><dd>volante a sinistra, acceleratore e freno a destra (tieni il freno per la retro)</dd>
-          <dt>Arma in alto a destra</dt><dd>apre la ruota: tocca o trascina su armi e oggetti</dd>
-          <dt>Usa</dt><dd>mangia, bevi o fuma l'oggetto in mano</dd>
-          <dt>Minimappa</dt><dd>toccala per aprire la mappa intera</dd>
-        </dl>` : `
-        <dl>
-          <dt>W A S D / frecce</dt><dd>muoviti, guida</dd>
-          <dt>Mouse</dt><dd>gira la visuale (clic per bloccare il puntatore)</dd>
-          <dt>Shift</dt><dd>scatto (consuma la stamina)</dd>
-          <dt>E / F / Invio</dt><dd>entra ed esci da auto e negozi</dd>
-          <dt>Spazio</dt><dd>freno a mano</dd>
-          <dt>Tab (tieni premuto)</dt><dd>ruota di armi e oggetti: mouse per scegliere, rotella per cambiare</dd>
-          <dt>Clic sinistro</dt><dd>spara, o usa l'oggetto in mano</dd>
-          <dt>M</dt><dd>mappa intera</dd>
-          <dt>Esc / P</dt><dd>pausa</dd>
-        </dl>`}</div>`;
+      <div class="p-panel" data-pane="controls" hidden><h2>Comandi</h2>${controlsHtml(touch)}</div>`;
     document.body.appendChild(this.el);
     settingsRows(this.el.querySelector('.p-rows')!);
     this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -71,6 +81,7 @@ export class PauseMenu {
       const go = b.dataset.go!;
       if (go === 'resume') this.toggle(false);
       else if (go === 'map') { this.toggle(false); this.onMap(); }
+      else if (go === 'menu') this.onMenu();
       else this.pane(go);
     }));
     this.el.querySelector('.p-bg')!.addEventListener('click', () => { if (!this.dressing) this.toggle(false); });

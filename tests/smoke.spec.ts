@@ -6,7 +6,7 @@ test('il gioco si apre senza errori', async ({ page }) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
 
-  await page.goto('./');
+  await page.goto('./?gioca');
   await expect(page.locator('#game')).toBeVisible();
   await page.waitForTimeout(4000);
 
@@ -19,7 +19,7 @@ test('il gioco si apre senza errori', async ({ page }) => {
 
 test('sale in auto, guida e scende', async ({ page, isMobile }) => {
   test.skip(isMobile, 'solo PC');
-  await page.goto('./');
+  await page.goto('./?gioca');
   await page.waitForFunction(() => (window as any).__gtm?.three?.car?.pos.lengthSq() > 0);
   // porta Santiago accanto alla portiera
   await page.evaluate(() => {
@@ -48,7 +48,7 @@ test('sale in auto, guida e scende', async ({ page, isMobile }) => {
 
 test('entra in un negozio ed esce', async ({ page, isMobile }) => {
   test.skip(isMobile, 'solo PC');
-  await page.goto('./');
+  await page.goto('./?gioca');
   await page.waitForFunction(() => (window as any).__gtm?.chunks >= 9 && (window as any).__gtm.frames > 30);
   // Eros Bar, in Piazza
   const ok = await page.evaluate(() => {
@@ -72,7 +72,7 @@ test('entra in un negozio ed esce', async ({ page, isMobile }) => {
 
 test('Santiago cammina con la tastiera', async ({ page, isMobile }) => {
   test.skip(isMobile, 'solo PC');
-  await page.goto('./');
+  await page.goto('./?gioca');
   await page.waitForFunction(() => (window as any).__gtm?.frames > 10);
   const start = await page.evaluate(() => (window as any).__gtm.three.santiago.pos.clone());
   await page.keyboard.down('KeyW');
@@ -84,7 +84,7 @@ test('Santiago cammina con la tastiera', async ({ page, isMobile }) => {
 
 test('funziona offline dopo il primo avvio (PWA)', async ({ page, context, isMobile }) => {
   test.skip(isMobile, 'solo PC');
-  await page.goto('./');
+  await page.goto('./?gioca');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => (window as any).__gtm?.frames > 10);
   await context.setOffline(true);
@@ -96,7 +96,7 @@ test('funziona offline dopo il primo avvio (PWA)', async ({ page, context, isMob
 
 test('su telefono in verticale chiede di ruotare e mette in pausa', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'solo telefono');
-  await page.goto('./');
+  await page.goto('./?gioca');
   await page.waitForFunction(() => (window as any).__gtm?.frames > 5);
   await expect(page.locator('#rotate')).toBeHidden();
   await page.setViewportSize({ width: 393, height: 659 });
@@ -110,7 +110,7 @@ test('su telefono in verticale chiede di ruotare e mette in pausa', async ({ pag
 
 test('in auto su telefono: volante e pedale del gas', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'solo telefono');
-  await page.goto('./');
+  await page.goto('./?gioca');
   await page.waitForFunction(() => (window as any).__gtm?.three?.car?.pos.lengthSq() > 0);
   await page.evaluate(() => {
     const t = (window as any).__gtm.three, c = t.car;
@@ -130,7 +130,7 @@ test('in auto su telefono: volante e pedale del gas', async ({ page, isMobile })
 test('minimappa, mappa intera e pausa', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('./');
+  await page.goto('./?gioca');
   await page.waitForFunction(() => (window as any).__gtm?.frames > 5);
   await expect(page.locator('.minimap')).toBeVisible();
   await page.locator('.minimap').click();
@@ -152,7 +152,7 @@ test('minimappa, mappa intera e pausa', async ({ page }) => {
 
 test('su telefono il pulsante Scatto fa correre e consuma stamina', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'solo telefono');
-  await page.goto('./');
+  await page.goto('./?gioca');
   await page.waitForFunction(() => (window as any).__gtm?.frames > 5);
   await page.locator('.b-run').dispatchEvent('pointerdown', { pointerId: 5, pointerType: 'touch' });
   await page.waitForFunction(() => (window as any).__gtm.three.input.run === true);
@@ -166,7 +166,7 @@ test('su telefono il pulsante Scatto fa correre e consuma stamina', async ({ pag
 test('guardaroba di prova: cambia capelli e vestiti', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('./');
+  await page.goto('./?gioca');
   await page.waitForFunction(() => (window as any).__gtm?.frames > 5);
   await page.locator('.pause-btn').click();
   await page.getByRole('button', { name: /Guardaroba/ }).click();
@@ -181,4 +181,18 @@ test('guardaroba di prova: cambia capelli e vestiti', async ({ page }) => {
   await page.waitForTimeout(400);
   expect(errors, errors.join('\n')).toEqual([]);
   expect(f0).toBeGreaterThan(0);
+});
+
+test('menu principale: si apre dopo il caricamento e Gioca entra in partita', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./');
+  await expect(page.locator('.mm-item.primary')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('#hud')).toBeHidden();
+  await page.locator('.mm [data-go=controls]').click();
+  await expect(page.locator('.mm-panel[data-pane=controls]')).toBeVisible();
+  await page.locator('.mm-panel[data-pane=controls] .mm-back').click();
+  await page.locator('.mm-item.primary').click();
+  await expect(page.locator('#hud')).toBeVisible();
+  expect(errors, errors.join('\n')).toEqual([]);
 });

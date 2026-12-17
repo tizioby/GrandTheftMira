@@ -16,7 +16,7 @@ Rispondi sempre in italiano.
 - `node tools/build-furniture.ts` → mobili degli interni (`furniture.glb`) dal Furniture Kit di Kenney (estratto in `.downloads/kenney-furniture/x/`, non versionato)
 - `node tools/build-npc.ts` → corpi dei passanti (`npc_m.glb`, `npc_f.glb`) dallo stesso pacchetto, con viso del modello; parti comuni in `tools/rig.ts`
 - `npx gltf-transform meshopt in.glb public/assets/models/out.glb` → comprime un modello
-- `node tools/icons.ts` → icone della PWA e logo della schermata di caricamento, da `data/logo.jpg`
+- `node tools/icons.ts` → icone della PWA e loghi da `data/logo.jpg` (`logo-dark.webp` trasparente con la scritta rosa, per caricamento e menu)
 - `npm run build` → controllo tipi + build in `dist/` (con service worker per l'offline)
 - `npm test` → Playwright: build, preview e controllo che il gioco si apra senza errori in console
   (progetti `desktop` e `iphone`, Chromium con SwiftShader; WebKit non gira su questo Windows)
@@ -42,6 +42,8 @@ Rispondi sempre in italiano.
   - passanti: solo su marciapiedi e sentieri (al massimo 8), scappano se vedono un'arma entro 8 m, consegnano i soldi con un gesto se li punti, cadono con sangue (schizzi e pozze)
   - `ui/icons.ts` icone SVG (niente emoji nell'interfaccia); `ui/carcard.ts` scheda con le statistiche dell'auto quando si sale (aderenza, sterzo, freni e peso per modello in `models.ts`)
   - `world/route.ts` percorso A* sulle strade fino al segnalino messo toccando la mappa intera (scarica le regioni lungo il tragitto); linea rosa su minimappa e mappa, "Sei arrivato" all'arrivo
+  - stile dell'interfaccia: grigio scuro e rosa neon (`--pink` in `style.css`; colori della mappa in `tools/build-minimap.ts`)
+  - `ui/mainmenu.ts` menu principale dopo il caricamento (Gioca/Continua, Nuova partita, Impostazioni, Comandi, Crediti) con la città che gira sullo sfondo; `?gioca` nell'indirizzo lo salta (test)
   - `ui/` minimappa con vita e stamina, mappa intera (`map.ts`), menu di pausa con impostazioni e Cheat (`pause.ts`, i trucchi sono definiti in `main.ts`), FPS
   - `input.ts` tastiera/mouse; touch: joystick e Scatto a piedi, volante e pedali in auto; `camera.ts` telecamera in terza persona
   - `world/interior.ts` interni (scena separata): mobili da `furniture.glb` uniti per materiale, stanza diversa per tipo; cassa col cassetto: se punti il negoziante apre la cassa e ti dà l'incasso (rapina, poi vuota per 15 min, `gtm-rapine`)

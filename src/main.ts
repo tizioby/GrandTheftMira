@@ -29,6 +29,7 @@ import { HOME, GARAGE, placeDoor } from './world/places';
 import { icon } from './ui/icons';
 import type { Mods } from './vehicle/mods';
 import { StoreMenu } from './ui/store';
+import { MainMenu } from './ui/mainmenu';
 import { openArmeria, openVestiti, openParrucchiere } from './ui/shops';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -187,13 +188,16 @@ let myCar: Car | null = null;
 // schermata di caricamento: la barra avanza a ogni pezzo pronto e sparisce quando Mira è disegnata
 const loading = document.getElementById('loading');
 const loadBar = loading?.querySelector<HTMLElement>('.ld-bar i');
+const loadPct = loading?.querySelector<HTMLElement>('.ld-pct');
+const setLoad = (v: number) => { if (loadBar) loadBar.style.width = `${v}%`; if (loadPct) loadPct.textContent = `${Math.round(v)}%`; };
 const loadSteps = [mapData.load(), world.init(), santiago.load(), people.load()];
 let loadDone = 0;
-for (const p of loadSteps) p.then(() => { loadDone++; if (loadBar) loadBar.style.width = `${10 + (80 * loadDone) / loadSteps.length}%`; }, () => {});
+setLoad(6);
+for (const p of loadSteps) p.then(() => { loadDone++; setLoad(10 + (80 * loadDone) / loadSteps.length); }, () => {});
 await Promise.all(loadSteps);
 function hideLoading() {
   if (!loading || loading.classList.contains('off')) return;
-  if (loadBar) loadBar.style.width = '100%';
+  setLoad(100);
   loading.classList.add('off');
   setTimeout(() => loading.remove(), 700);
 }
@@ -437,6 +441,36 @@ function toggleCar(target?: Car) {
 
 const camDir = new THREE.Vector3();
 const timer = new THREE.Timer();
+// menu principale: all'avvio (tranne ?gioca nei test o dopo Nuova partita) e dal menu pausa
+const menu = new MainMenu(input.touch, () => ({ money: santiago.money, weapons: weapons.owned.size - 1, car: ownCar ? ownCar.model.name : null }));
+const skipMenu = new URLSearchParams(location.search).has('gioca') || sessionStorage.getItem('gtm-gioca') !== null;
+sessionStorage.removeItem('gtm-gioca');
+if (!skipMenu) menu.show();
+menu.onPlay = () => { timer.getDelta(); follow.snap(); input.consumeAction(); input.consumeLook(); };
+pause.onMenu = () => { pause.toggle(false); if (wheel.open) wheel.hide(false); menu.show(); };
+let menuT = 0;
+const menuCam = new THREE.Vector3();
+/** sotto il menu: la città gira lenta attorno a Santiago, col traffico che passa */
+function menuFrame() {
+  const dt = Math.min(timer.getDelta(), 0.1);
+  menuT += dt;
+  const c = inside && interior.shop ? interior.shop : car ? car.pos : santiago.pos;
+  world.update(c.x, c.z, settings.viewDistance);
+  people.update(dt, c.x, c.z, null);
+  vehicles.update(dt, c.x, c.z, car, people.positions());
+  if (!inside && !car) santiago.animate(dt);
+  const a = menuT * 0.05 + 0.6, R = 30;
+  camera.position.set(c.x + Math.sin(a) * R, 9 + Math.sin(menuT * 0.11) * 1.5, c.z + Math.cos(a) * R);
+  // il centro dell'inquadratura sta un po' a destra: a sinistra c'è il menu
+  camera.lookAt(menuCam.set(c.x - Math.cos(a) * 9, 4, c.z + Math.sin(a) * 9));
+  props.update(dt, c.x, c.z, world.chunks, world.version, settings.viewDistance);
+  env.follow(menuCam.set(c.x, 0, c.z));
+  waterNormals.offset.x += dt * 0.02; waterNormals.offset.y += dt * 0.013;
+  renderer.render(scene, camera);
+  fps.tick();
+  if (debug.frames >= 8 && debug.chunks > 0) hideLoading();
+  debug.frames++; debug.fps = fps.value; debug.chunks = world.chunkCount;
+}
 timer.connect(document);
 // su telefono si gioca in orizzontale: in verticale il gioco resta in pausa sotto l'avviso "Ruota il telefono"
 const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
@@ -461,6 +495,7 @@ function dressingView() {
 
 renderer.setAnimationLoop(() => {
   timer.update();
+  if (menu.open) { input.consumeAction(); input.consumeLook(); input.consumeJump(); input.mapPressed = false; menuFrame(); return; }
   if (pause.open && pause.dressing && !driving) { dressingView(); return; }
   if (store.open) { input.consumeAction(); input.consumeLook(); if (store.dressing) dressingView(); else { timer.getDelta(); renderer.render(interior.scene, camera); } return; }
   if (portrait.matches || pause.open || fullMap.open) { input.consumeAction(); input.mapPressed = false; return; }
