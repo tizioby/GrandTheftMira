@@ -12,6 +12,7 @@ import { buildRoadGraph, nodeKey, type RoadNode } from '../world/roadgraph';
 import type { ChunkManager } from '../world/chunks';
 import type { LineData } from '../world/terrain';
 import type { Interior } from '../world/interior';
+import { pointBone } from '../player/bones';
 
 type Anim = 'Idle_Loop' | 'Walk_Loop' | 'Jog_Fwd_Loop' | 'Sprint_Loop';
 type State = 'walk' | 'idle' | 'flee' | 'hands' | 'down' | 'stand' | 'wander';
@@ -32,20 +33,6 @@ const SPAWN_MIN = 22, SPAWN_MAX = 70, DESPAWN = 95;
 const RADIUS = 0.3;
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
-const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion();
-
-/** gira un osso perché punti (verso il figlio) nella direzione data, nello spazio del mondo */
-export function pointBone(bone: THREE.Object3D, child: THREE.Object3D, dir: THREE.Vector3, weight = 1) {
-  bone.updateWorldMatrix(true, true);
-  const cur = child.getWorldPosition(v2).sub(bone.getWorldPosition(v1)).normalize();
-  q3.setFromUnitVectors(cur, v1.copy(dir).normalize());
-  const world = bone.getWorldQuaternion(q1);
-  const parent = bone.parent!.getWorldQuaternion(q2).invert();
-  const target = parent.multiply(q3.multiply(world));
-  bone.quaternion.slerp(target, weight);
-  bone.updateWorldMatrix(false, true);
-}
-
 export class Person {
   readonly root = new THREE.Group();
   readonly pos = new THREE.Vector3();
@@ -323,7 +310,7 @@ export class People {
   /** tutti quelli entro r metri da (x, z) che vedono o sentono: scappano */
   scare(x: number, z: number, r: number, list = this.street) {
     for (const p of list) {
-      if (!p.alive || p.state === 'hands') continue;
+      if (!p.alive || p.state === 'hands' || p.home) continue;
       const d = Math.hypot(p.pos.x - x, p.pos.z - z);
       if (d < r) p.flee(x, z);
     }
@@ -352,19 +339,21 @@ export class People {
   }
 
   /** la persona più vicina lungo un raggio (per mirare e sparare), entro maxD metri */
-  pick(origin: THREE.Vector3, dir: THREE.Vector3, maxD: number, list: Person[]) {
+  /** assist: tolleranza in più per metro di distanza (per mirare col pollice) */
+  pick(origin: THREE.Vector3, dir: THREE.Vector3, maxD: number, list: Person[], assist = 0) {
     let best: Person | null = null, bt = maxD;
     for (const p of list) {
       if (!p.alive) continue;
       // cilindro verticale del corpo
       const ox = origin.x - p.pos.x, oz = origin.z - p.pos.z;
-      const a = dir.x * dir.x + dir.z * dir.z, b = 2 * (ox * dir.x + oz * dir.z), c = ox * ox + oz * oz - 0.36 * 0.36;
+      const rr = 0.36 + assist * Math.hypot(ox, oz);
+      const a = dir.x * dir.x + dir.z * dir.z, b = 2 * (ox * dir.x + oz * dir.z), c = ox * ox + oz * oz - rr * rr;
       const disc = b * b - 4 * a * c;
       if (disc < 0 || a < 1e-6) continue;
       const t = (-b - Math.sqrt(disc)) / (2 * a);
       if (t < 0 || t > bt) continue;
       const y = origin.y + dir.y * t;
-      if (y < 0 || y > 1.85 * p.height) continue;
+      if (y < -assist * t * 2 || y > 1.85 * p.height + assist * t * 2) continue;
       bt = t; best = p;
     }
     return best ? { person: best, t: bt } : null;

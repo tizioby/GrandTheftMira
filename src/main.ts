@@ -14,7 +14,9 @@ import { Car } from './vehicle/car';
 import { Vehicles } from './vehicle/traffic';
 import { MODELS } from './vehicle/models';
 import { pickModel } from './world/props';
-import { People } from './npc/people';
+import { People, type Person } from './npc/people';
+import { Weapons } from './player/weapons';
+import type { Collider } from './world/collide';
 import { Interior } from './world/interior';
 import { PropRenderer } from './world/props';
 import type { ShopDoor } from './world/chunks';
@@ -83,7 +85,7 @@ onSettingsChange(() => {
 
 const debug = { frames: 0, chunks: 0, calls: 0, tris: 0, inside: false, driving: false, fps: 0 };
 (window as any).__gtm = debug;
-Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get interior() { return interior; } }, enumerable: false });
+Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get weapons() { return weapons; }, get interior() { return interior; } }, enumerable: false });
 
 // auto: quella guidata (car), l'ultima guidata (myCar, segnata sulla minimappa), traffico e parcheggiate
 const vehicles = new Vehicles(world, props);
@@ -92,6 +94,33 @@ props.loadCars();
 // passanti
 const people = new People(world);
 scene.add(people.root);
+// armi e soldi
+const weapons = new Weapons(hud, canvas, input.touch);
+scene.add(weapons.fx);
+weapons.setMoney(santiago.money);
+people.onMoney = (n) => { santiago.addMoney(n); weapons.setMoney(santiago.money, n); };
+const aimTmp = new THREE.Vector3();
+/** a piedi: arma in mano, mira, spari; i passanti reagiscono */
+function combat(dt: number, collider: Collider, list: Person[], rects: number[][]) {
+  const onFoot = !car && !santiago.swimming && !busy;
+  weapons.personAt = (o, d, max) => people.pick(o, d, max, list, 0.01)?.t ?? null;
+  weapons.update(dt, onFoot, santiago.hand, santiago.heading, camera, collider, rects);
+  if (!onFoot) return;
+  const sx = santiago.pos.x, sz = santiago.pos.z;
+  if (weapons.shots.length) {
+    for (const sh of weapons.shots) { const h = people.pick(sh.from, sh.dir, sh.from.distanceTo(sh.to), list); if (h) h.person.knockDown(sx, sz); }
+    people.scare(sx, sz, 45, list);
+  }
+  if (weapons.armed) people.seeGun(sx, sz, list);
+  const target = weapons.aiming ? people.pick(camera.position, camera.getWorldDirection(aimTmp), 35, list, 0.03)?.person ?? null : null;
+  people.aimedAt(target, sx, sz, list);
+}
+/** prima di muovere Santiago: in mira guarda dove punta la telecamera */
+function aimSetup() {
+  follow.aim = weapons.aiming;
+  santiago.aimDir = weapons.aiming ? camera.getWorldDirection(new THREE.Vector3()) : null;
+  return weapons.aiming ? follow.yaw + Math.PI : null;
+}
 vehicles.onDriverOut = (c) => {
   const p = c.exitPoint(1);
   people.driverOut(p.x, p.z, c.heading + Math.PI / 2, santiago.pos.x, santiago.pos.z);
@@ -147,6 +176,7 @@ function enterShop(shop: ShopDoor) {
     people.enterShop(interior);
     inside = true;
     interior.scene.add(santiago.root);
+    interior.scene.add(weapons.fx);
     santiago.place(interior.door.x, interior.door.z - 0.6, Math.PI);
     follow.yaw = 0; follow.snap();
     showToast(shop.shop.n || SHOP_NAME[shop.shop.t] || 'Negozio');
@@ -158,6 +188,7 @@ function exitShop() {
     inside = false;
     people.leaveShop();
     scene.add(santiago.root);
+    scene.add(weapons.fx);
     santiago.place(s.x + s.nx * 1.4, s.z + s.nz * 1.4, Math.atan2(s.nx, s.nz));
     follow.yaw = santiago.heading + Math.PI; follow.snap();
   });
@@ -221,10 +252,11 @@ renderer.setAnimationLoop(() => {
   const action = input.consumeAction() && !busy;
 
   if (inside) {
-    santiago.update(dt, input, follow.yaw, interior);
+    santiago.update(dt, input, follow.yaw, interior, aimSetup());
     people.update(dt, santiago.pos.x, santiago.pos.z, interior);
     focus.copy(santiago.pos);
     follow.update(dt, focus, santiago.heading, santiago.speed, input.consumeLook(), interior);
+    combat(dt, interior, people.shop, []);
     const atDoor = interior.nearDoor(santiago.pos.x, santiago.pos.z);
     input.setContext(false, atDoor, 'Esci');
     if (action && atDoor) exitShop();
@@ -268,12 +300,15 @@ renderer.setAnimationLoop(() => {
       }
       santiago.animate(dt);
       focus.copy(car.pos);
+      follow.aim = false;
       follow.update(dt, focus, car.heading, Math.abs(car.speed), input.consumeLook(), world);
+      combat(dt, world, people.street, []);
     } else {
-      santiago.update(dt, input, follow.yaw, world);
+      santiago.update(dt, input, follow.yaw, world, aimSetup());
       focus.copy(santiago.pos);
       if (santiago.swimming) focus.y = world.waterLevel - 1;
       follow.update(dt, focus, santiago.heading, santiago.speed, input.consumeLook(), world);
+      combat(dt, world, people.street, vehicles.cars.map((c) => c.rect));
     }
     props.update(dt, focus.x, focus.z, world.chunks, world.version, settings.viewDistance);
     env.follow(focus);

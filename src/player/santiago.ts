@@ -8,6 +8,7 @@ import type { Collider } from '../world/collide';
 import { resolveCircle } from '../world/collide';
 import { Wardrobe } from './outfit';
 import { photoFace } from './face';
+import { pointBone } from './bones';
 
 const WALK = 1.7, JOG = 3.6, SPRINT = 6.0, SWIM = 1.6, SWIM_FAST = 2.6;
 const RADIUS = 0.35;
@@ -32,6 +33,15 @@ export class Santiago {
   private actions = new Map<string, THREE.AnimationAction>();
   private current?: THREE.AnimationAction;
   private near: number[][] = [];
+  /** soldi in tasca (restano salvati) */
+  money = Number(localStorage.getItem('gtm-money')) || 0;
+  addMoney(n: number) { this.money += n; localStorage.setItem('gtm-money', String(this.money)); }
+  /** in mira: direzione in cui punta l'arma (null = braccia libere) */
+  aimDir: THREE.Vector3 | null = null;
+  /** ossa delle braccia: braccio, avambraccio, mano (destra poi sinistra) */
+  private arms: THREE.Object3D[] = [];
+  /** mano destra (per l'arma) */
+  hand!: THREE.Object3D;
 
   async load() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -47,6 +57,8 @@ export class Santiago {
     photoFace(model, import.meta.env.BASE_URL + 'assets/tex/santiago_volto.jpg');
     await this.wardrobe.init(model, import.meta.env.BASE_URL + 'assets/models/hair.glb');
     this.root.add(model);
+    this.arms = ['upperarm_r', 'lowerarm_r', 'hand_r', 'upperarm_l', 'lowerarm_l', 'hand_l'].map((n) => model.getObjectByName(n)!);
+    this.hand = this.arms[2];
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));
     this.play('Idle_Loop');
@@ -69,7 +81,8 @@ export class Santiago {
   }
 
   /** movimento a piedi o a nuoto, relativo alla direzione della telecamera */
-  update(dt: number, input: Input, camYaw: number, world: Collider) {
+  /** aimYaw: in mira guarda sempre lì e si sposta di lato senza girarsi */
+  update(dt: number, input: Input, camYaw: number, world: Collider, aimYaw: number | null = null) {
     const mx = input.move.x, my = input.move.y;
     const mag = Math.min(1, Math.hypot(mx, my));
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
@@ -90,16 +103,25 @@ export class Santiago {
       if (this.swimming) target = sprinting ? SWIM_FAST : SWIM;
       else if (sprinting) target = SPRINT;
       else target = input.touch ? (mag > 0.75 ? JOG : WALK) : WALK;
+      if (aimYaw !== null && !this.swimming) target = WALK * Math.min(1, mag * 1.3);
     }
     this.speed += (target - this.speed) * Math.min(1, dt * 8);
-    if (wl > 1e-3 && mag > 0.08) {
+    // direzione del passo: in mira può essere diversa da quella in cui guarda
+    let mdx = Math.sin(this.heading), mdz = Math.cos(this.heading);
+    if (aimYaw !== null && !this.swimming) {
+      let d = aimYaw - this.heading;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.heading += d * Math.min(1, dt * 14);
+      if (wl > 1e-3 && mag > 0.08) { mdx = wx; mdz = wz; this.strafe.set(wx, wz); } else { mdx = this.strafe.x; mdz = this.strafe.y; }
+    } else if (wl > 1e-3 && mag > 0.08) {
       const want = Math.atan2(wx, wz);
       let d = want - this.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       this.heading += d * Math.min(1, dt * 10);
+      mdx = Math.sin(this.heading); mdz = Math.cos(this.heading);
     }
-    let nx = this.pos.x + Math.sin(this.heading) * this.speed * dt;
-    let nz = this.pos.z + Math.cos(this.heading) * this.speed * dt;
+    let nx = this.pos.x + mdx * this.speed * dt;
+    let nz = this.pos.z + mdz * this.speed * dt;
 
     // edifici
     const r = resolveCircle(nx, nz, RADIUS, world.obstaclesNear(nx, nz, 2, this.near));
@@ -126,6 +148,21 @@ export class Santiago {
     else this.play('Sprint_Loop', 0.2, this.speed / SPRINT);
     this.mixer.update(dt);
     this.sync();
+    this.pose();
+  }
+  private strafe = new THREE.Vector2();
+
+  /** braccia tese verso il bersaglio, la sinistra regge l'arma */
+  private pose() {
+    const d = this.aimDir;
+    if (!d) return;
+    this.root.updateMatrixWorld(true);
+    const [ur, lr, hr, ul, ll, hl] = this.arms;
+    const right = new THREE.Vector3(-Math.cos(this.heading), 0, Math.sin(this.heading));
+    pointBone(ur, lr, d);
+    pointBone(lr, hr, d);
+    pointBone(ul, ll, d.clone().addScaledVector(right, 0.9).normalize());
+    pointBone(ll, hl, d.clone().addScaledVector(right, 0.55).normalize());
   }
 
   /** solo animazione (es. seduto in auto); intanto la stamina si ricarica */

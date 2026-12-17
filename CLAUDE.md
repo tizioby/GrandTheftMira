@@ -34,6 +34,7 @@ Rispondi sempre in italiano.
   - `player/` Santiago, controlli, nuoto; `face.ts` la foto del volto proiettata da davanti sulla testa (intera, non mescolata col viso del modello); `outfit.ts` guardaroba: capelli appesi all'osso Head e vestiti come gusci del corpo (nel menu pausa c'è il Guardaroba di prova); `clothes.ts` dettagli in rilievo di ogni capo (colletti, cerniere, tasche, cinture, lacci, suole) costruiti con `garments.ts`
   - `vehicle/` auto e fisica arcade (`car.ts`); `models.ts` 27 modelli costruiti dal codice con nomi inventati; `traffic.ts` traffico su un grafo delle strade carrabili (non quelle strette, segnate `nr` in `props.ts`), auto parcheggiate che diventano vere quando si rubano
   - `npc/people.ts` passanti (marciapiedi, negozi): aspetto a caso vestito dal guardaroba di Santiago (`Wardrobe.dress`), fuga, mani alzate, caduta; `world/roadgraph.ts` grafo delle strade per traffico e passanti
+  - `player/weapons.ts` armi fatte dal codice (pistola, mitraglietta, fucile a pompa): selettore in alto a destra, Mira e Spara su telefono, 1-4/Q, tasto destro e sinistro su PC; i passanti scappano se vedono un'arma e danno soldi (`gtm-money`) se gliela punti; `bones.ts` pose fatte a mano (braccia in mira, mani alzate)
   - `ui/` minimappa con vita e stamina, mappa intera (`map.ts`), menu di pausa con impostazioni (`pause.ts`), FPS
   - `input.ts` tastiera/mouse; touch: joystick e Scatto a piedi, volante e pedali in auto; `camera.ts` telecamera in terza persona
   - `world/interior.ts` interni dei negozi (scena separata)

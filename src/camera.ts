@@ -15,6 +15,10 @@ export class FollowCamera {
   private near: number[][] = [];
 
   private snapNext = false;
+  /** in mira: telecamera vicina, sopra la spalla destra (0..1 per la transizione) */
+  aim = false;
+  private aimT = 0;
+  private wasAim = false;
   constructor(public camera: THREE.PerspectiveCamera) {}
 
   /** al prossimo aggiornamento salta subito sul soggetto (dopo un cambio di scena) */
@@ -33,12 +37,17 @@ export class FollowCamera {
    */
   update(dt: number, focus: THREE.Vector3, heading: number, moving: number, look: { x: number; y: number }, world: Collider) {
     if (look.x || look.y) {
-      this.yaw -= look.x * 0.004;
-      this.pitch = THREE.MathUtils.clamp(this.pitch + look.y * 0.003, -0.15, 1.1);
+      const k = this.aim ? 0.55 : 1; // in mira la visuale gira più piano, per prendere la mira
+      this.yaw -= look.x * 0.004 * k;
+      this.pitch = THREE.MathUtils.clamp(this.pitch + look.y * 0.003 * k, this.aim ? -0.6 : -0.15, 1.1);
       this.idle = 0;
     } else this.idle += dt;
     // dopo un attimo senza toccare la visuale, si rimette dietro al soggetto in movimento
-    if (this.idle > 1.2 && moving > 0.5) {
+    // entrando in mira la visuale si raddrizza (a piedi guarda dall'alto)
+    if (this.aim && !this.wasAim) this.pitch = Math.min(this.pitch, 0.06);
+    this.wasAim = this.aim;
+    this.aimT += ((this.aim ? 1 : 0) - this.aimT) * Math.min(1, dt * 10);
+    if (this.idle > 1.2 && moving > 0.5 && !this.aim) {
       const behind = heading + Math.PI;
       let d = behind - this.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -46,16 +55,19 @@ export class FollowCamera {
     }
     this.target.lerp(focus, 1 - Math.exp(-dt * 12));
     if (this.snapNext || this.target.distanceToSquared(focus) > 100) { this.target.copy(focus); this.snapNext = false; }
-    const tx = this.target.x, ty = this.target.y + this.height, tz = this.target.z;
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     const dx = Math.sin(this.yaw) * cp, dz = Math.cos(this.yaw) * cp;
+    // spalla: spostamento a destra della visuale
+    const sh = 0.6 * this.aimT, rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
+    const tx = this.target.x - rx * sh, ty = this.target.y + this.height + 0.1 * this.aimT, tz = this.target.z - rz * sh;
+    const dist = this.dist + (1.9 - this.dist) * this.aimT;
 
     // accorcia se un edificio sta tra il soggetto e la telecamera
-    let want = this.dist;
-    const ex = tx + dx * this.dist, ez = tz + dz * this.dist;
-    for (const p of world.buildingsNear((tx + ex) / 2, (tz + ez) / 2, this.dist, this.near)) {
+    let want = dist;
+    const ex = tx + dx * dist, ez = tz + dz * dist;
+    for (const p of world.buildingsNear((tx + ex) / 2, (tz + ez) / 2, dist, this.near)) {
       const t = segmentHitsPoly(tx, tz, ex, ez, p);
-      if (t < 1) want = Math.min(want, Math.max(0.8, t * this.dist - 0.3));
+      if (t < 1) want = Math.min(want, Math.max(0.8, t * dist - 0.3));
     }
     this.curDist = want < this.curDist ? want : this.curDist + (want - this.curDist) * Math.min(1, dt * 3);
     const y = Math.min(Math.max(ty + sp * this.curDist, 0.4), world.ceiling ?? Infinity);

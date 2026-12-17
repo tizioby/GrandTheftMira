@@ -218,3 +218,47 @@ body.paused #hud > :not(.fps), body.map-open #hud { opacity: 0; pointer-events: 
 #loading .ld-text { font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; font-size: 13px; }
 #loading .ld-demo { display: flex; align-items: center; gap: 10px; max-width: 80vw; font-size: 13px; color: #333; text-align: left; }
 #loading .ld-demo b { flex: none; background: #c8161d; color: #fff; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.15em; font-size: 14px; }
+
+/* ================= soldi e armi ================= */
+.money {
+  position: fixed; right: calc(72px + var(--sr)); top: calc(14px + var(--st));
+  font: 800 24px system-ui, sans-serif; letter-spacing: .5px; color: #7dff9f;
+  text-shadow: 0 2px 0 #0b3d1c, 0 0 10px rgba(0,0,0,.6);
+}
+.money-gain {
+  position: fixed; right: calc(72px + var(--sr)); top: calc(44px + var(--st));
+  font: 800 18px system-ui, sans-serif; color: #7dff9f; text-shadow: 0 2px 4px #000; opacity: 0;
+}
+.money-gain.on { animation: gain 1.6s ease-out; }
+@keyframes gain { 0% { opacity: 0; transform: translateY(8px); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+.weapon-sel {
+  position: fixed; pointer-events: auto; right: calc(14px + var(--sr)); top: calc(70px + var(--st));
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--glass); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff;
+  font: 800 12px system-ui, sans-serif; letter-spacing: .6px; text-transform: uppercase; box-shadow: 0 4px 18px rgba(0,0,0,.4);
+}
+.weapon-sel .ic, .weapon-list .ic { font-size: 22px; }
+.weapon-list {
+  position: fixed; pointer-events: auto; right: calc(14px + var(--sr)); top: calc(116px + var(--st));
+  display: none; flex-direction: column; gap: 6px;
+}
+.weapon-list.open { display: flex; }
+.weapon-list button {
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--glass); color: #fff; font: 800 12px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .6px;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.weapon-list button.on { background: linear-gradient(135deg, var(--pink), #ff8a3d); border-color: transparent; }
+.weapon-list small { opacity: .6; margin-left: auto; padding-left: 8px; }
+.b-fire { width: 84px; height: 84px; right: calc(28px + var(--sr)); bottom: calc(124px + var(--sb)); }
+.b-fire.on { background: rgba(255,80,60,.7); }
+.b-aim { width: 70px; height: 70px; right: calc(124px + var(--sr)); bottom: calc(150px + var(--sb)); }
+.b-aim.on { background: rgba(56,214,255,.55); }
+.crosshair {
+  position: fixed; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; opacity: 0; transition: opacity .15s;
+  background:
+    linear-gradient(#fff, #fff) center 0 / 2px 8px no-repeat, linear-gradient(#fff, #fff) center 100% / 2px 8px no-repeat,
+    linear-gradient(#fff, #fff) 0 center / 8px 2px no-repeat, linear-gradient(#fff, #fff) 100% center / 8px 2px no-repeat;
+  filter: drop-shadow(0 0 2px #000);
+}
+.crosshair.on { opacity: .9; }
