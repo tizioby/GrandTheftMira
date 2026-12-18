@@ -442,7 +442,7 @@ function toggleCar(target?: Car) {
     santiago.root.position.copy(car.seat);
     carCard.show(car.model);
     santiago.root.rotation.set(0, 0, 0);
-    santiago.play('Driving_Loop', 0.15);
+    santiago.play('Driving_Loop', 0.15, 1, true);
   } else {
     driving = false;
     carCard.hide();
@@ -500,7 +500,7 @@ addEventListener('pointerdown', () => { (screen.orientation as any)?.lock?.('lan
 const dressCam = new THREE.Vector3(), dressLook = new THREE.Vector3(), dressSide = new THREE.Vector3();
 function dressingView() {
   const dt = Math.min(timer.getDelta(), 0.1);
-  santiago.play('Idle_Loop');
+  santiago.play('Idle_Loop', 0.2, 1, true);
   santiago.animate(dt);
   const h = santiago.heading, p = santiago.pos;
   const fwd = new THREE.Vector3(Math.sin(h), 0, Math.cos(h));

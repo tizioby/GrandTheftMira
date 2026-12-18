@@ -15,7 +15,8 @@ import { PACK, texDir, io, copyTextures, restOf, transferAnimations, shrink, typ
 
 const BODY = join(PACK, 'Base Characters/Godot - UE/Superhero_Male_FullBody.gltf');
 const HAIRS = join(PACK, 'Hairstyles/Origin at 0/glTF (Godot)');
-const KEEP = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Driving_Loop'];
+const KEEP = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Driving_Loop',
+  'Punch_Jab', 'Punch_Cross', 'Jump_Start', 'Jump_Loop', 'Jump_Land', 'Roll'];
 copyTextures(BODY);
 
 // sistema lineare (eliminazione di Gauss con pivot)

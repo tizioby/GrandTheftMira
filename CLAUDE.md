@@ -12,7 +12,7 @@ Rispondi sempre in italiano.
 - `npm run dev` → server di sviluppo (http://localhost:5173, anche in rete locale per l'iPhone)
 - `npm run map` → rigenera la mappa di tutta Mira da `data/mira.osm.gz` in `public/map/` e le immagini di minimappa e mappa intera (`tools/build-minimap.ts`, tasselli webp in `public/map/tiles/`)
 - `node tools/textures.ts <cartella>` → ridimensiona le texture ambientCG scaricate (colore 1024, normal/roughness 512)
-- `node tools/build-character.ts` → Santiago da Universal Base Characters (pacchetto estratto in `.downloads/ubc/x/`, non versionato): animazioni da `data/ual-animazioni.glb` trasferite sulle ossa nuove, viso del modello reso liscio (naso, labbra e orbite spianati per la foto), pelle intonata alla foto `data/santiago-volto.jpg` (copiata in `public/assets/tex/`), capigliature in `hair.glb`
+- `node tools/build-character.ts` → Santiago da Universal Base Characters (pacchetto estratto in `.downloads/ubc/x/`, non versionato): animazioni da `data/ual-animazioni.glb` (scelte dalla Universal Animation Library completa in `.downloads/ual/`, non versionata) trasferite sulle ossa nuove, viso del modello reso liscio (naso, labbra e orbite spianati per la foto), pelle intonata alla foto `data/santiago-volto.jpg` (copiata in `public/assets/tex/`), capigliature in `hair.glb`
 - `node tools/build-furniture.ts` → mobili degli interni (`furniture.glb`) dal Furniture Kit di Kenney (estratto in `.downloads/kenney-furniture/x/`, non versionato)
 - `node tools/build-npc.ts` → corpi dei passanti (`npc_m.glb`, `npc_f.glb`) dallo stesso pacchetto, con viso del modello; parti comuni in `tools/rig.ts`
 - `npx gltf-transform meshopt in.glb public/assets/models/out.glb` → comprime un modello
@@ -48,7 +48,7 @@ Rispondi sempre in italiano.
   - `input.ts` tastiera/mouse; touch: joystick e Scatto a piedi, volante e pedali in auto; `camera.ts` telecamera in terza persona
   - `world/interior.ts` interni (scena separata): mobili da `furniture.glb` uniti per materiale, stanza diversa per tipo; cassa col cassetto: se punti il negoziante apre la cassa e ti dà l'incasso (rapina, poi vuota per 15 min, `gtm-rapine`)
   - `ui/store.ts` menu dei negozi, `ui/shops.ts` armeria, abbigliamento e parrucchiere (prova prima di comprare)
-  - salto (Spazio o Salta) in `player/santiago.ts`
+  - salto (Spazio o Salta), pugni e capriola uscendo dall'auto in corsa in `player/santiago.ts`, con animazioni vere (Jump_*, Punch_Jab/Cross, Roll) che bloccano la camminata finché non finiscono
   - `world/props.ts` decorazioni (alberi, lampioni, panchine, auto parcheggiate, barche) piazzate con regole fisse per blocco e disegnate in instancing
 - Debug: `window.__gtm` (fps, draw call, triangoli; `__gtm.three` per i test)
 - `tests/` test Playwright
