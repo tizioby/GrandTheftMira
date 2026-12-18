@@ -50,7 +50,8 @@ Rispondi sempre in italiano.
   - `ui/store.ts` menu dei negozi, `ui/shops.ts` armeria, abbigliamento e parrucchiere (prova prima di comprare)
   - salto (Spazio o Salta), pugni e capriola uscendo dall'auto in corsa in `player/santiago.ts`, con animazioni vere (Jump_*, Punch_Jab/Cross, Roll) che bloccano la camminata finché non finiscono
   - `world/props.ts` decorazioni (alberi, lampioni, panchine, auto parcheggiate, barche) piazzate con regole fisse per blocco e disegnate in instancing
-- Debug: `window.__gtm` (fps, draw call, triangoli; `__gtm.three` per i test)
+- Debug: `window.__gtm` (fps, draw call, triangoli; `__gtm.three` per i test); `?prof` nell'indirizzo mostra il costo per parte a ogni fotogramma, gli scatti e il lavoro della scheda grafica (`ui/prof.ts`, anche su iPhone)
+- vestiti dei passanti: i gusci si calcolano a pezzi in sottofondo (`Wardrobe.warm`), un passante nasce solo con vestiti già pronti (prima ogni combinazione nuova bloccava il gioco 20-60 ms)
 - `tests/` test Playwright
 
 ## Limiti per iPhone (vincoli, non suggerimenti)

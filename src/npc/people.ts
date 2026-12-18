@@ -19,7 +19,7 @@ import { ROAD_Y } from '../world/terrain';
 type Anim = 'Idle_Loop' | 'Walk_Loop' | 'Jog_Fwd_Loop' | 'Sprint_Loop';
 type State = 'walk' | 'idle' | 'flee' | 'hands' | 'down' | 'stand' | 'wander';
 
-interface Template { scene: THREE.Object3D; clips: THREE.AnimationClip[]; wardrobe: Wardrobe; female: boolean }
+interface Template { scene: THREE.Object3D; clips: THREE.AnimationClip[]; wardrobe: Wardrobe; female: boolean; starters: Look[] }
 
 const SKIN = ['#f3d6c1', '#e8be9c', '#d6a47e', '#bb845c', '#8f5c3c', '#603b27'];
 const HAIR_M = ['Hair_SimpleParted', 'Hair_Buzzed', 'Hair_SimpleParted', 'Hair_Buzzed', 'Hair_Long', 'Hair_SimpleParted', 'Hair_Buzzed', 'none'];
@@ -27,6 +27,14 @@ const HAIR_F = ['Hair_Long', 'Hair_Buns', 'Hair_BuzzedFemale', 'Hair_Long', 'Hai
 const TOPS = ['tshirt', 'polo', 'shirt', 'hoodie', 'tracktop', 'jacket', 'leather', 'tank'];
 const LEGS = ['jeans', 'cargo', 'chino', 'track', 'shorts', 'jeans', 'chino'];
 const SHOES = ['sneakers', 'hightop', 'boots', 'dress', 'sneakers'];
+/** aspetti preparati durante il caricamento, per ognuno dei due corpi */
+const STARTERS = 4;
+function randomLook(female: boolean): Look {
+  return {
+    hair: pick(female ? HAIR_F : HAIR_M), hairColor: pick(COLORS.hair), beard: !female && Math.random() < 0.3,
+    top: pick(TOPS), topColor: pick(COLORS.top), legs: pick(LEGS), legsColor: pick(COLORS.legs), shoes: pick(SHOES), shoesColor: pick(COLORS.shoes),
+  };
+}
 const NO_WALK = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'steps']);
 const PATHS = new Set(['footway', 'path', 'pedestrian', 'cycleway', 'track']);
 
@@ -491,17 +499,23 @@ export class People {
       const wardrobe = new Wardrobe();
       // i capelli sono fatti per la testa di Santiago (uomo): quella della donna è 5 cm più in basso
       await wardrobe.init(g.scene, base + 'hair.glb', { persist: false, hairOffset: female ? new THREE.Vector3(0, -0.05, 0.0065) : undefined, hemLift: 0.06 });
-      this.templates.push({ scene: g.scene, clips: g.animations, wardrobe, female });
+      const tp: Template = { scene: g.scene, clips: g.animations, wardrobe, female, starters: [] };
+      this.templates.push(tp);
+      // alcuni aspetti pronti subito (durante il caricamento), così i primi passanti sono già vari
+      for (let i = 0; i < STARTERS; i++) { const l = randomLook(female); tp.starters.push(l); wardrobe.prepare(l); }
+      while (wardrobe.warming) wardrobe.warm(1000);
+      // tutti gli altri vestiti si preparano poi in sottofondo, un pezzetto a ogni fotogramma
+      for (const top of new Set(TOPS)) for (const legs of new Set(LEGS)) for (const shoes of new Set(SHOES)) wardrobe.prepare({ ...tp.starters[0], top, legs, shoes });
     }
   }
 
   /** un passante nuovo con un aspetto a caso */
   create() {
     const t = pick(this.templates);
-    const look: Look = {
-      hair: pick(t.female ? HAIR_F : HAIR_M), hairColor: pick(COLORS.hair), beard: !t.female && Math.random() < 0.3,
-      top: pick(TOPS), topColor: pick(COLORS.top), legs: pick(LEGS), legsColor: pick(COLORS.legs), shoes: pick(SHOES), shoesColor: pick(COLORS.shoes),
-    };
+    // solo vestiti già calcolati: così nascere costa meno di un millisecondo (prima 20-60 ms, gli scatti in giro)
+    let look = randomLook(t.female);
+    for (let i = 0; i < 30 && !t.wardrobe.ready(look); i++) look = randomLook(t.female);
+    if (!t.wardrobe.ready(look)) look = { ...pick(t.starters), hairColor: pick(COLORS.hair), topColor: pick(COLORS.top), legsColor: pick(COLORS.legs), shoesColor: pick(COLORS.shoes) };
     const p = new Person(t, look, pick(SKIN));
     // la pozza sotto il busto (il corpo cade ruotando attorno ai piedi)
     p.onLand = (q) => this.blood.pool(q.pos.x + q.fallDir.x * 0.95 * q.height, q.pos.z + q.fallDir.y * 0.95 * q.height, this.shop.includes(q) ? 0.02 : undefined);
@@ -684,6 +698,8 @@ export class People {
 
   // ---------- ogni frame ----------
   update(dt: number, px: number, pz: number, inside: Interior | null) {
+    // vestiti dei passanti in sottofondo: al massimo 1,5 ms per fotogramma
+    for (const tp of this.templates) if (tp.wardrobe.warming) { tp.wardrobe.warm(1.5); break; }
     this.player.set(px, 1.05, pz);
     this.blood.update(dt);
     this.updateNotes(dt);

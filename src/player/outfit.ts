@@ -332,6 +332,7 @@ export class Wardrobe {
 
   // ---------- altri personaggi con lo stesso corpo (passanti) ----------
   private bodyIndexCache = new Map<string, number[]>();
+  private bodyIndexAttr = new Map<string, THREE.BufferAttribute>();
   private matCache = new Map<string, THREE.Material>();
   private skinMats = new Map<string, THREE.Material>();
   /**
@@ -374,6 +375,7 @@ export class Wardrobe {
       b.parent!.add(g);
     }
     let idx = this.bodyIndexCache.get(key);
+    let idxAttr = this.bodyIndexAttr.get(key);
     if (!idx) {
       const full = this.fullIndex.array;
       idx = [];
@@ -382,7 +384,9 @@ export class Wardrobe {
     }
     const geo = new THREE.BufferGeometry();
     for (const [n, a] of Object.entries(this.body.geometry.attributes)) geo.setAttribute(n, a);
-    geo.setIndex(idx);
+    // l'indice del corpo (senza le parti coperte) è condiviso da chi ha gli stessi vestiti: niente buffer nuovi a ogni passante
+    if (!idxAttr) { idxAttr = this.verts.length > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1); this.bodyIndexAttr.set(key, idxAttr); }
+    geo.setIndex(idxAttr);
     b.geometry = geo;
     let sm = this.skinMats.get(skin);
     if (!sm) {
@@ -517,6 +521,42 @@ export class Wardrobe {
   }
 
   private shells = new Map<string, { geo: THREE.BufferGeometry; covered: Uint8Array }>();
+  /** gusci da preparare in sottofondo, e quello in corso */
+  private queue: { k: string; spec: Spec; id: string; under: number }[] = [];
+  private work: { k: string; covered: Uint8Array; steps: Generator<void, THREE.BufferGeometry> } | null = null;
+  /** chiavi dei gusci che servono a vestire `look` */
+  private shellKeys(look: Look) {
+    const out: { k: string; spec: Spec; id: string; under: number }[] = [];
+    for (const slot of ['legs', 'top', 'shoes'] as const) {
+      const spec = SPECS[look[slot]];
+      if (!spec) continue;
+      const under = slot === 'top' && !spec.tucked ? SPECS[look.legs]?.offset ?? 0 : 0;
+      out.push({ k: `${look[slot]}|${under}`, spec, id: look[slot], under });
+    }
+    return out;
+  }
+  /** vero se i vestiti di `look` sono già pronti (vestire costa allora meno di un millisecondo) */
+  ready(look: Look) { return this.shellKeys(look).every((s) => this.shells.has(s.k)); }
+  /** mette in coda i gusci che mancano per `look` */
+  prepare(look: Look) {
+    for (const s of this.shellKeys(look)) if (!this.shells.has(s.k) && !this.queue.some((q) => q.k === s.k) && this.work?.k !== s.k) this.queue.push(s);
+  }
+  /** lavora sulla coda per al massimo `budget` millisecondi */
+  warm(budget: number) {
+    const end = performance.now() + budget;
+    while (performance.now() < end) {
+      if (!this.work) {
+        const q = this.queue.shift();
+        if (!q) return;
+        if (this.shells.has(q.k)) continue;
+        const covered = new Uint8Array(this.verts.length);
+        this.work = { k: q.k, covered, steps: this.shellSteps(q.spec, q.id, covered, q.under) };
+      }
+      const r = this.work.steps.next();
+      if (r.done) { this.shells.set(this.work.k, { geo: r.value, covered: this.work.covered }); this.work = null; }
+    }
+  }
+  get warming() { return this.queue.length > 0 || this.work !== null; }
   /** guscio del capo con i suoi dettagli (in cache: il colore lo dà il materiale) */
   private shellGeo(spec: Spec, id: string, under: number) {
     const k = `${id}|${under}`;
@@ -529,6 +569,15 @@ export class Wardrobe {
   }
 
   private shell(spec: Spec, id: string, covered: Uint8Array, under: number) {
+    const g = this.shellSteps(spec, id, covered, under);
+    for (;;) { const r = g.next(); if (r.done) return r.value; }
+  }
+
+  /**
+   * Il calcolo del guscio a pezzi: si ferma ogni tanto (yield) così si può fare in sottofondo
+   * un po' a ogni fotogramma, senza scatti (prima un passante con vestiti nuovi bloccava il gioco per 20-60 ms).
+   */
+  private *shellSteps(spec: Spec, id: string, covered: Uint8Array, under: number): Generator<void, THREE.BufferGeometry> {
     const src = this.body.geometry, n = this.verts.length;
     const pos = new Float32Array(n * 3), garb = new Float32Array(n * 4), cover = new Float32Array(n);
     for (let i = 0; i < n; i++) {
@@ -545,6 +594,7 @@ export class Wardrobe {
       garb[i * 4 + 1] = spec.band ? 1 - THREE.MathUtils.smoothstep(m, spec.band * 0.9, spec.band) : 0;
       // striscia della tuta sul fianco esterno della gamba
       garb[i * 4 + 2] = spec.stripe && v.part === 'leg' && v.s < 1.85 ? THREE.MathUtils.smoothstep(nx * Math.sign(v.x), 0.9, 0.95) : 0;
+      if ((i & 1023) === 1023) yield;
     }
     // Taubin: passate alterne che lisciano senza far rimpicciolire il guscio
     const p0 = new Float32Array(pos), tmp = new Float32Array(pos.length);
@@ -559,6 +609,7 @@ export class Wardrobe {
           for (const j of nb) m += tmp[j * 3 + c];
           p0[i * 3 + c] = tmp[i * 3 + c] + f * (m / nb.length - tmp[i * 3 + c]);
         }
+        if ((i & 1023) === 1023) yield;
       }
     }
     for (let i = 0; i < n; i++) { const r = this.weld[i]; pos[i * 3] = p0[r * 3]; pos[i * 3 + 1] = p0[r * 3 + 1]; pos[i * 3 + 2] = p0[r * 3 + 2]; }
@@ -572,13 +623,16 @@ export class Wardrobe {
       va.fromArray(pos, full[t] * 3); vb.fromArray(pos, full[t + 1] * 3); vc.fromArray(pos, full[t + 2] * 3);
       const fn = vb.sub(va).cross(vc.sub(va));
       for (let k = 0; k < 3; k++) { const r = this.weld[full[t + k]] * 3; nrm[r] += fn.x; nrm[r + 1] += fn.y; nrm[r + 2] += fn.z; }
+      if ((t & 4095) === 4095 - 2) yield;
     }
+    yield;
     for (let i = 0; i < n; i++) { const r = this.weld[i] * 3; va.set(nrm[r], nrm[r + 1], nrm[r + 2]).normalize().toArray(nrm, i * 3); }
 
     // dettagli in rilievo del capo
     const d = new Detail();
     const recipe = DETAILS[id];
     if (recipe) recipe(d, this.ctx(pos, nrm, idx, cover));
+    yield;
     const dn = d.count, tot = n + dn;
     const P = new Float32Array(tot * 3), N = new Float32Array(tot * 3), UV = new Float32Array(tot * 2), G = new Float32Array(tot * 4), D = new Float32Array(tot * 4);
     const sIdx = src.getAttribute('skinIndex'), sWgt = src.getAttribute('skinWeight'), sUv = src.getAttribute('uv');

@@ -30,6 +30,7 @@ import { icon } from './ui/icons';
 import type { Mods } from './vehicle/mods';
 import { StoreMenu } from './ui/store';
 import { MainMenu } from './ui/mainmenu';
+import { Profiler } from './ui/prof';
 import { openArmeria, openVestiti, openParrucchiere } from './ui/shops';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -512,7 +513,23 @@ function dressingView() {
   renderer.render(inside ? interior.scene : scene, camera);
 }
 
-renderer.setAnimationLoop(() => {
+// misura delle prestazioni (?prof): quanto costa ogni parte a ogni fotogramma
+const prof = new Profiler(renderer);
+if (prof.on) {
+  prof.wrap(world, 'update', 'città (blocchi)');
+  prof.wrap(props, 'update', 'decorazioni');
+  prof.wrap(vehicles, 'update', 'traffico');
+  prof.wrap(Car.prototype, 'update', 'fisica auto');
+  prof.wrap(people, 'update', 'passanti');
+  prof.wrap(santiago, 'update', 'Santiago');
+  prof.wrap(follow, 'update', 'telecamera');
+  prof.wrap(minimap, 'update', 'minimappa');
+  prof.wrap(mapData, 'track', 'percorso');
+  prof.wrap(env, 'follow', 'cielo/ombre');
+  prof.wrap(renderer, 'render', 'render');
+  Object.defineProperty(debug, 'prof', { get: () => prof.report });
+}
+function frame() {
   timer.update();
   if (menu.open) { input.consumeAction(); input.consumeLook(); input.consumeJump(); input.mapPressed = false; menuFrame(); return; }
   if (pause.open && pause.dressing && !driving) { dressingView(); return; }
@@ -619,4 +636,5 @@ renderer.setAnimationLoop(() => {
   if (debug.frames >= 8 && debug.chunks > 0) hideLoading(); // i primi blocchi della città ci sono
   debug.frames++; debug.fps = fps.value; debug.chunks = world.chunkCount; debug.inside = inside; debug.driving = insideCar;
   debug.calls = renderer.info.render.calls; debug.tris = renderer.info.render.triangles;
-});
+}
+renderer.setAnimationLoop(() => { prof.begin(); frame(); prof.end(); });
