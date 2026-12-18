@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Wardrobe } from './player/outfit';
 import { settings, onSettingsChange } from './settings';
 import { FpsCounter } from './ui/hud';
 import { MapData, Minimap, FullMap } from './ui/map';
@@ -515,6 +516,8 @@ function dressingView() {
 
 // misura delle prestazioni (?prof): quanto costa ogni parte a ogni fotogramma
 const prof = new Profiler(renderer);
+// in sviluppo: ogni pagina aperta (anche dal telefono) dice al server indirizzo e dispositivo, per capire cosa sta girando
+if (import.meta.env.DEV) fetch(import.meta.env.BASE_URL + '__prof', { method: 'POST', body: JSON.stringify({ ciao: location.href, prof: prof.on, ua: navigator.userAgent, standalone: (navigator as unknown as { standalone?: boolean }).standalone ?? false }) }).catch(() => {});
 if (prof.on) {
   prof.wrap(world, 'update', 'città (blocchi)');
   prof.wrap(props, 'update', 'decorazioni');
@@ -527,7 +530,10 @@ if (prof.on) {
   prof.wrap(mapData, 'track', 'percorso');
   prof.wrap(env, 'follow', 'cielo/ombre');
   prof.wrap(renderer, 'render', 'render');
+  prof.wrap(weapons, 'update', 'armi');
+  prof.wrap(input, 'update', 'comandi');
   Object.defineProperty(debug, 'prof', { get: () => prof.report });
+  prof.state = () => ({ auto: driving, dentro: inside, x: Math.round((car ?? santiago).pos.x), z: Math.round((car ?? santiago).pos.z), blocchi: world.chunkCount, passanti: people.street.length, traffico: vehicles.cars.length, ombre: settings.shadows, vista: settings.viewDistance, ris: settings.resolution, worker: Wardrobe.lastMs ? Math.round(Wardrobe.lastMs) : 'no' });
 }
 function frame() {
   timer.update();

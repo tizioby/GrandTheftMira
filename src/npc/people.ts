@@ -492,6 +492,7 @@ export class People {
 
   async load() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    Wardrobe.startWorker();
     const base = import.meta.env.BASE_URL + 'assets/models/';
     for (const [file, female] of [['npc_m.glb', false], ['npc_f.glb', true]] as const) {
       const g = await loader.loadAsync(base + file);
@@ -503,8 +504,10 @@ export class People {
       this.templates.push(tp);
       // alcuni aspetti pronti subito (durante il caricamento), così i primi passanti sono già vari
       for (let i = 0; i < STARTERS; i++) { const l = randomLook(female); tp.starters.push(l); wardrobe.prepare(l); }
+      // nel worker (in parallelo al caricamento); senza worker qui, tutto insieme
       while (wardrobe.warming) wardrobe.warm(1000);
-      // tutti gli altri vestiti si preparano poi in sottofondo, un pezzetto a ogni fotogramma
+      await wardrobe.whenReady();
+      // tutti gli altri vestiti si preparano poi in sottofondo nel worker, senza toccare i fotogrammi
       for (const top of new Set(TOPS)) for (const legs of new Set(LEGS)) for (const shoes of new Set(SHOES)) wardrobe.prepare({ ...tp.starters[0], top, legs, shoes });
     }
   }
@@ -698,7 +701,7 @@ export class People {
 
   // ---------- ogni frame ----------
   update(dt: number, px: number, pz: number, inside: Interior | null) {
-    // vestiti dei passanti in sottofondo: al massimo 1,5 ms per fotogramma
+    // solo se il browser non ha il worker: vestiti dei passanti qui, al massimo 1,5 ms per fotogramma
     for (const tp of this.templates) if (tp.wardrobe.warming) { tp.wardrobe.warm(1.5); break; }
     this.player.set(px, 1.05, pz);
     this.blood.update(dt);

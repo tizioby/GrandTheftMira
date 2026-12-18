@@ -1,5 +1,32 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import fs from 'node:fs';
+
+/** solo in sviluppo: riceve i numeri di ?prof dal telefono e li salva in .prof/log.jsonl (src/ui/prof.ts) */
+const profLog = {
+  name: 'gtm-prof-log',
+  configureServer(server: { middlewares: { use: ((path: string, fn: (req: NodeJS.ReadableStream & { method?: string }, res: { end: () => void }) => void) => void) & ((fn: (req: { url?: string; method?: string; socket: { remoteAddress?: string }; headers: Record<string, unknown> }, res: unknown, next: () => void) => void) => void) } }) {
+    // richieste da altri dispositivi (il telefono): per capire cosa carica davvero
+    server.middlewares.use((req, _res, next) => {
+      const ip = req.socket.remoteAddress ?? '';
+      if (!ip.includes('127.0.0.1') && ip !== '::1') { fs.mkdirSync('.prof', { recursive: true }); fs.appendFileSync('.prof/access.log', `${new Date().toISOString()} ${ip} ${req.method} ${req.url} ${String(req.headers['service-worker'] ?? '')}\n`); }
+      next();
+    });
+    // in sviluppo non c'è offline: se il telefono ha ancora l'addetto offline di una versione pubblicata, questo lo cancella e ricarica la pagina vera
+    server.middlewares.use('/sw.js', (_req, res) => {
+      (res as unknown as { setHeader: (k: string, v: string) => void }).setHeader('Content-Type', 'text/javascript');
+      res.end("self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.registration.unregister().then(() => self.clients.matchAll()).then((cs) => cs.forEach((c) => c.navigate(c.url)))));");
+    });
+    server.middlewares.use('/__prof', (req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        if (req.method === 'POST' && body) { fs.mkdirSync('.prof', { recursive: true }); fs.appendFileSync('.prof/log.jsonl', JSON.stringify({ at: new Date().toISOString(), ...JSON.parse(body) }) + '\n'); }
+        res.end();
+      });
+    });
+  },
+};
 
 // base relativo: funziona sia in locale sia su GitHub Pages (/GrandTheftMira/)
 export default defineConfig({
@@ -7,6 +34,7 @@ export default defineConfig({
   build: { target: 'es2022', chunkSizeWarningLimit: 1500 },
   server: { port: 5173 },
   plugins: [
+    profLog,
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',

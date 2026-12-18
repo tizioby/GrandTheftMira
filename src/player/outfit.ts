@@ -7,8 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { Detail, hemLines, type Ctx, type Hit } from './garments';
-import { DETAILS } from './clothes';
+import { SPECS, buildShell, shellSteps, type BodyData, type Fabric, type Part, type Ref, type ShellData, type Spec, type V } from './shellcore';
 
 export interface Look {
   hair: string; hairColor: string; beard: boolean;
@@ -43,100 +42,8 @@ export const DEFAULT_LOOK: Look = {
   top: 'hoodie', topColor: '#1e1f23', legs: 'jeans', legsColor: '#2d4766', shoes: 'sneakers', shoesColor: '#f4f4f4',
 };
 
-// ---------- capi: zone coperte ----------
-type Part = 'torso' | 'neck' | 'head' | 'arm' | 'leg';
-interface V { y: number; x: number; part: Part; s: number } // s: lungo l'arto (braccio: spalla 0, gomito 1, polso 2; gamba: anca 0, ginocchio 1, caviglia 2)
-interface Spec {
-  slot: 'top' | 'legs' | 'shoes'; offset: number; fabric: Fabric; rough: number;
-  /** margine dentro al capo, in metri: > 0 coperto, < 0 scoperto */
-  inside(v: V, r: Ref): number;
-  band?: number; // altezza della costina sugli orli (felpa, tuta)
-  stripe?: boolean;
-  /** maglia infilata nei pantaloni (la camicia): non passa sopra la vita */
-  tucked?: boolean;
-  /** passate di ammorbidimento: la stoffa non ricalca i muscoli */
-  smooth: number;
-}
-interface Ref { hem: number; waist: number; neck: number; arm: number; leg: number; ground: number }
-const ARM_UNIT = 0.26, LEG_UNIT = 0.43;
-// busto tra orlo e collo; sulle gambe solo la parte alta delle anche, mai tra le cosce
-const torsoBand = (v: V, r: Ref, hem: number, neckUp: number) => Math.min(v.y - hem, r.neck + neckUp - v.y, v.part === 'leg' ? -1 : 1);
-const SPECS: Record<string, Spec> = {
-  tshirt: { slot: 'top', smooth: 4, offset: 0.019, fabric: 'jersey', rough: 0.9, inside: (v, r) => {
-    if (v.part === 'head' || v.part === 'neck') return -1;
-    if (v.part === 'arm') return (0.42 - v.s) * ARM_UNIT;
-    return torsoBand(v, r, r.hem + 0.02, -0.012);
-  } },
-  tank: { slot: 'top', smooth: 4, offset: 0.019, fabric: 'jersey', rough: 0.9, inside: (v, r) => {
-    if (v.part === 'head' || v.part === 'neck') return -1;
-    const strap = 0.15 - Math.abs(v.x);
-    if (v.part === 'arm') return Math.min((-0.45 - v.s) * ARM_UNIT, strap);
-    return Math.min(torsoBand(v, r, r.hem + 0.02, -0.05), v.y > r.neck - 0.17 ? strap : 1);
-  } },
-  polo: { slot: 'top', smooth: 4, offset: 0.019, fabric: 'jersey', rough: 0.85, inside: (v, r) => {
-    if (v.part === 'head' || v.part === 'neck') return -1;
-    if (v.part === 'arm') return (0.4 - v.s) * ARM_UNIT;
-    return torsoBand(v, r, r.hem + 0.02, -0.008);
-  } },
-  shirt: { slot: 'top', smooth: 6, offset: 0.013, fabric: 'twill', rough: 0.8, tucked: true, inside: (v, r) => {
-    if (v.part === 'head') return -1;
-    if (v.part === 'arm') return (1.9 - v.s) * ARM_UNIT;
-    return torsoBand(v, r, r.waist - 0.006, -0.004);
-  } },
-  tracktop: { slot: 'top', smooth: 7, offset: 0.022, fabric: 'nylon', rough: 0.6, inside: (v, r) => {
-    if (v.part === 'head') return -1;
-    if (v.part === 'arm') return (1.92 - v.s) * ARM_UNIT;
-    return torsoBand(v, r, r.hem, 0.045);
-  } },
-  leather: { slot: 'top', smooth: 9, offset: 0.03, fabric: 'leather', rough: 0.38, inside: (v, r) => {
-    if (v.part === 'head') return -1;
-    if (v.part === 'arm') return (1.9 - v.s) * ARM_UNIT;
-    return torsoBand(v, r, r.hem + 0.02, 0.035);
-  } },
-  hoodie: { slot: 'top', smooth: 8, offset: 0.024, fabric: 'fleece', rough: 0.95, band: 0.05, inside: (v, r) => {
-    if (v.part === 'head') return -1;
-    if (v.part === 'arm') return (1.94 - v.s) * ARM_UNIT;
-    return torsoBand(v, r, r.hem - 0.005, 0.035);
-  } },
-  jacket: { slot: 'top', smooth: 9, offset: 0.032, fabric: 'nylon', rough: 0.55, band: 0.035, inside: (v, r) => {
-    if (v.part === 'head') return -1;
-    if (v.part === 'arm') return (1.9 - v.s) * ARM_UNIT;
-    return torsoBand(v, r, r.hem + 0.01, 0.05);
-  } },
-  jeans: { slot: 'legs', smooth: 7, offset: 0.015, fabric: 'denim', rough: 0.95, inside: (v, r) => {
-    if (v.part === 'arm' || v.part === 'head' || v.part === 'neck') return -1;
-    const top = r.waist - v.y;
-    return v.part === 'leg' ? Math.min(top, (1.93 - v.s) * LEG_UNIT) : top;
-  } },
-  track: { slot: 'legs', smooth: 8, offset: 0.018, fabric: 'fleece', rough: 0.9, band: 0.05, stripe: true, inside: (v, r) => {
-    if (v.part === 'arm' || v.part === 'head' || v.part === 'neck') return -1;
-    const top = r.waist + 0.01 - v.y;
-    return v.part === 'leg' ? Math.min(top, (1.95 - v.s) * LEG_UNIT) : top;
-  } },
-  cargo: { slot: 'legs', smooth: 8, offset: 0.019, fabric: 'twill', rough: 0.92, inside: (v, r) => {
-    if (v.part === 'arm' || v.part === 'head' || v.part === 'neck') return -1;
-    const top = r.waist - v.y;
-    return v.part === 'leg' ? Math.min(top, (1.9 - v.s) * LEG_UNIT) : top;
-  } },
-  chino: { slot: 'legs', smooth: 7, offset: 0.014, fabric: 'twill', rough: 0.9, inside: (v, r) => {
-    if (v.part === 'arm' || v.part === 'head' || v.part === 'neck') return -1;
-    const top = r.waist - v.y;
-    return v.part === 'leg' ? Math.min(top, (1.9 - v.s) * LEG_UNIT) : top;
-  } },
-  shorts: { slot: 'legs', smooth: 7, offset: 0.016, fabric: 'twill', rough: 0.9, inside: (v, r) => {
-    if (v.part === 'arm' || v.part === 'head' || v.part === 'neck') return -1;
-    const top = r.waist - v.y;
-    return v.part === 'leg' ? Math.min(top, (0.78 - v.s) * LEG_UNIT) : top;
-  } },
-  sneakers: { slot: 'shoes', smooth: 3, offset: 0.02, fabric: 'mesh', rough: 0.7, inside: (v) => v.part === 'leg' ? (v.s - 1.9) * LEG_UNIT : -1 },
-  hightop: { slot: 'shoes', smooth: 3, offset: 0.021, fabric: 'twill', rough: 0.8, inside: (v) => v.part === 'leg' ? (v.s - 1.7) * LEG_UNIT : -1 },
-  boots: { slot: 'shoes', smooth: 3, offset: 0.022, fabric: 'leather', rough: 0.45, inside: (v) => v.part === 'leg' ? (v.s - 1.62) * LEG_UNIT : -1 },
-  dress: { slot: 'shoes', smooth: 3, offset: 0.012, fabric: 'leather', rough: 0.28, inside: (v) => v.part === 'leg' ? (v.s - 1.91) * LEG_UNIT : -1 },
-};
-const SOFT = 0.012; // larghezza della sfumatura dell'orlo in metri
 
 // ---------- stoffe disegnate al volo (grigi, il colore lo dà il materiale) ----------
-type Fabric = 'jersey' | 'fleece' | 'nylon' | 'denim' | 'twill' | 'mesh' | 'leather';
 const fabricCache = new Map<Fabric, THREE.CanvasTexture>();
 function fabricTex(kind: Fabric) {
   const hit = fabricCache.get(kind);
@@ -304,6 +211,17 @@ export class Wardrobe {
     let ground = Infinity;
     for (let i = 0; i < n; i++) ground = Math.min(ground, this.rest[i * 3 + 1]);
     this.ref = { hem: pelvis.y - 0.03 + (opts.hemLift ?? 0), waist: pelvis.y + 0.07, neck: neck.y, arm: 0, leg: 0, ground };
+    // dati del corpo per calcolare i gusci (qui o nel worker)
+    const uvA = geo.getAttribute('uv'), uv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) { uv[i * 2] = uvA.getX(i); uv[i * 2 + 1] = uvA.getY(i); }
+    const bonesRest: Record<string, [number, number, number]> = {};
+    for (const [k, p] of this.bonePos) bonesRest[k] = [p.x, p.y, p.z];
+    this.data = {
+      verts: this.verts, ref: this.ref, rest: this.rest, normals: this.normals, weld: this.weld, nbr: this.nbr,
+      full: this.fullIndex.array as Uint16Array | Uint32Array, bones: bonesRest, front: this.front,
+      skinIndex: si.array as Uint16Array, skinWeight: sw.array as Float32Array, weightsNormalized: sw.normalized, uv,
+    };
+    this.register();
 
     // capelli
     const hair = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(hairUrl);
@@ -451,58 +369,6 @@ export class Wardrobe {
     this.body.geometry.setIndex(keep);
   }
 
-  /** contesto per le ricette dei dettagli: superficie del capo nella posa di riposo */
-  private ctx(pos: Float32Array, nrm: Float32Array, idx: number[], cover: Float32Array): Ctx {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setIndex(idx.slice());
-    geo.computeBoundingSphere();
-    const probe = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-    const ray = new THREE.Raycaster();
-    const tri = new THREE.Triangle(), bc = new THREE.Vector3();
-    const bone = (name: string) => (this.bonePos.get(name) ?? new THREE.Vector3()).clone();
-    const torsoBones = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head'].map(bone).sort((a, b) => a.y - b.y);
-    const chains = { leg: ['thigh', 'calf', 'foot', 'ball', 'ball_leaf'], arm: ['upperarm', 'lowerarm', 'hand', 'middle_01'] };
-    const hems = hemLines(cover, pos, nrm, this.weld, idx);
-    return {
-      front: this.front,
-      ref: this.ref,
-      bone,
-      hems,
-      torso: (y) => {
-        const t = torsoBones;
-        if (y <= t[0].y) return t[0].clone().setY(y);
-        for (let i = 0; i < t.length - 1; i++) if (y <= t[i + 1].y) return t[i].clone().lerp(t[i + 1], (y - t[i].y) / (t[i + 1].y - t[i].y));
-        return t[t.length - 1].clone().setY(y);
-      },
-      limb: (side, kind, s) => {
-        const pts = chains[kind].map((b) => bone(`${b}_${side}`));
-        const k = THREE.MathUtils.clamp(Math.floor(s), 0, pts.length - 2);
-        return pts[k].clone().lerp(pts[k + 1], s - k);
-      },
-      cast: (origin, dir): Hit | null => {
-        ray.set(origin, dir.clone().normalize());
-        ray.far = 0.6;
-        const h = ray.intersectObject(probe, false)[0];
-        if (!h?.face) return null;
-        const { a, b, c } = h.face;
-        tri.setFromAttributeAndIndices(geo.getAttribute('position') as THREE.BufferAttribute, a, b, c);
-        tri.getBarycoord(h.point, bc);
-        const n = new THREE.Vector3();
-        for (const [v, w] of [[a, bc.x], [b, bc.y], [c, bc.z]]) n.x += nrm[v * 3] * w, n.y += nrm[v * 3 + 1] * w, n.z += nrm[v * 3 + 2] * w;
-        n.normalize();
-        if (n.dot(ray.ray.direction) < 0) n.negate();
-        const vi = bc.x >= bc.y && bc.x >= bc.z ? a : bc.y >= bc.z ? b : c;
-        return { p: h.point.clone(), n, vi };
-      },
-      covered: () => {
-        const out: { p: THREE.Vector3; vi: number }[] = [];
-        for (let i = 0; i < cover.length; i++) if (cover[i] >= 0.5 && this.weld[i] === i) out.push({ p: new THREE.Vector3().fromArray(pos, i * 3), vi: i });
-        return out;
-      },
-    };
-  }
-
   private hairMaterial(src: THREE.MeshStandardMaterial, color: THREE.Color) {
     let m = this.hairMats.get(src);
     if (!m) {
@@ -521,9 +387,16 @@ export class Wardrobe {
   }
 
   private shells = new Map<string, { geo: THREE.BufferGeometry; covered: Uint8Array }>();
-  /** gusci da preparare in sottofondo, e quello in corso */
+  /** gusci richiesti e non ancora pronti (nel worker o in coda qui) */
+  private pending = new Set<string>();
+  private waiters: (() => void)[] = [];
+  /** solo senza worker: coda da fare qui a pezzi, e quello in corso */
   private queue: { k: string; spec: Spec; id: string; under: number }[] = [];
-  private work: { k: string; covered: Uint8Array; steps: Generator<void, THREE.BufferGeometry> } | null = null;
+  private work: { k: string; steps: Generator<void, ShellData> } | null = null;
+  private data!: BodyData;
+  private wid = -1;
+  /** tempo di calcolo nel worker dell'ultimo guscio (misure) */
+  static lastMs = 0;
   /** chiavi dei gusci che servono a vestire `look` */
   private shellKeys(look: Look) {
     const out: { k: string; spec: Spec; id: string; under: number }[] = [];
@@ -537,11 +410,22 @@ export class Wardrobe {
   }
   /** vero se i vestiti di `look` sono già pronti (vestire costa allora meno di un millisecondo) */
   ready(look: Look) { return this.shellKeys(look).every((s) => this.shells.has(s.k)); }
-  /** mette in coda i gusci che mancano per `look` */
+  /** chiede i gusci che mancano per `look`: al worker se c'è, altrimenti in coda per warm() */
   prepare(look: Look) {
-    for (const s of this.shellKeys(look)) if (!this.shells.has(s.k) && !this.queue.some((q) => q.k === s.k) && this.work?.k !== s.k) this.queue.push(s);
+    for (const s of this.shellKeys(look)) {
+      if (this.shells.has(s.k) || this.pending.has(s.k)) continue;
+      this.pending.add(s.k);
+      const w = Wardrobe.worker();
+      if (w) w.postMessage({ id: this.wid, k: s.k, item: s.id, under: s.under });
+      else this.queue.push(s);
+    }
   }
-  /** lavora sulla coda per al massimo `budget` millisecondi */
+  /** si risolve quando tutti i gusci chiesti finora sono pronti */
+  whenReady(): Promise<void> {
+    if (!this.pending.size) return Promise.resolve();
+    return new Promise((r) => this.waiters.push(r));
+  }
+  /** senza worker: lavora sulla coda per al massimo `budget` millisecondi */
   warm(budget: number) {
     const end = performance.now() + budget;
     while (performance.now() < end) {
@@ -549,116 +433,66 @@ export class Wardrobe {
         const q = this.queue.shift();
         if (!q) return;
         if (this.shells.has(q.k)) continue;
-        const covered = new Uint8Array(this.verts.length);
-        this.work = { k: q.k, covered, steps: this.shellSteps(q.spec, q.id, covered, q.under) };
+        this.work = { k: q.k, steps: shellSteps(this.data, q.spec, q.id, q.under) };
       }
       const r = this.work.steps.next();
-      if (r.done) { this.shells.set(this.work.k, { geo: r.value, covered: this.work.covered }); this.work = null; }
+      if (r.done) { const k = this.work.k; this.work = null; this.done(k, r.value); }
     }
   }
   get warming() { return this.queue.length > 0 || this.work !== null; }
-  /** guscio del capo con i suoi dettagli (in cache: il colore lo dà il materiale) */
+  private done(k: string, sh: ShellData) {
+    this.shells.set(k, { geo: this.toGeo(sh), covered: sh.covered });
+    this.pending.delete(k);
+    if (!this.pending.size) { const w = this.waiters; this.waiters = []; for (const f of w) f(); }
+  }
+  /** guscio del capo con i suoi dettagli (in cache: il colore lo dà il materiale); se manca si calcola subito, qui */
   private shellGeo(spec: Spec, id: string, under: number) {
     const k = `${id}|${under}`;
     let sh = this.shells.get(k);
     if (!sh) {
-      const covered = new Uint8Array(this.verts.length);
-      this.shells.set(k, (sh = { geo: this.shell(spec, id, covered, under), covered }));
+      const d = buildShell(this.data, spec, id, under);
+      this.shells.set(k, (sh = { geo: this.toGeo(d), covered: d.covered }));
     }
     return sh;
   }
-
-  private shell(spec: Spec, id: string, covered: Uint8Array, under: number) {
-    const g = this.shellSteps(spec, id, covered, under);
-    for (;;) { const r = g.next(); if (r.done) return r.value; }
+  private toGeo(s: ShellData) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(s.P, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(s.N, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(s.UV, 2));
+    geo.setAttribute('skinIndex', new THREE.BufferAttribute(s.SI, 4));
+    geo.setAttribute('skinWeight', new THREE.BufferAttribute(s.SW, 4, this.data.weightsNormalized));
+    geo.setAttribute('garb', new THREE.BufferAttribute(s.G, 4));
+    geo.setAttribute('dcol', new THREE.BufferAttribute(s.D, 4));
+    geo.setIndex(new THREE.BufferAttribute(s.idx, 1));
+    return geo;
   }
 
-  /**
-   * Il calcolo del guscio a pezzi: si ferma ogni tanto (yield) così si può fare in sottofondo
-   * un po' a ogni fotogramma, senza scatti (prima un passante con vestiti nuovi bloccava il gioco per 20-60 ms).
-   */
-  private *shellSteps(spec: Spec, id: string, covered: Uint8Array, under: number): Generator<void, THREE.BufferGeometry> {
-    const src = this.body.geometry, n = this.verts.length;
-    const pos = new Float32Array(n * 3), garb = new Float32Array(n * 4), cover = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const v = this.verts[i];
-      const m = spec.inside(v, this.ref);
-      cover[i] = THREE.MathUtils.clamp(0.5 + m / (2 * SOFT), 0, 1);
-      if (m > 0.025) covered[i] = 1;
-      const nx = this.normals[i * 3], ny = this.normals[i * 3 + 1], nz = this.normals[i * 3 + 2];
-      const off = spec.offset + under * (1 - THREE.MathUtils.smoothstep(v.y, this.ref.waist, this.ref.waist + 0.08));
-      pos[i * 3] = this.rest[i * 3] + nx * off;
-      pos[i * 3 + 1] = this.rest[i * 3 + 1] + ny * off;
-      pos[i * 3 + 2] = this.rest[i * 3 + 2] + nz * off;
-      garb[i * 4] = cover[i];
-      garb[i * 4 + 1] = spec.band ? 1 - THREE.MathUtils.smoothstep(m, spec.band * 0.9, spec.band) : 0;
-      // striscia della tuta sul fianco esterno della gamba
-      garb[i * 4 + 2] = spec.stripe && v.part === 'leg' && v.s < 1.85 ? THREE.MathUtils.smoothstep(nx * Math.sign(v.x), 0.9, 0.95) : 0;
-      if ((i & 1023) === 1023) yield;
-    }
-    // Taubin: passate alterne che lisciano senza far rimpicciolire il guscio
-    const p0 = new Float32Array(pos), tmp = new Float32Array(pos.length);
-    for (let it = 0; it < spec.smooth * 2; it++) {
-      const f = it % 2 ? -0.53 : 0.5;
-      tmp.set(p0);
-      for (let i = 0; i < n; i++) {
-        const nb = this.nbr[i];
-        if (!nb.length) continue;
-        for (let c = 0; c < 3; c++) {
-          let m = 0;
-          for (const j of nb) m += tmp[j * 3 + c];
-          p0[i * 3 + c] = tmp[i * 3 + c] + f * (m / nb.length - tmp[i * 3 + c]);
-        }
-        if ((i & 1023) === 1023) yield;
-      }
-    }
-    for (let i = 0; i < n; i++) { const r = this.weld[i]; pos[i * 3] = p0[r * 3]; pos[i * 3 + 1] = p0[r * 3 + 1]; pos[i * 3 + 2] = p0[r * 3 + 2]; }
-    // le scarpe non scendono sotto il piano del piede: lì c'è la suola
-    if (spec.slot === 'shoes') for (let i = 0; i < n; i++) pos[i * 3 + 1] = Math.max(pos[i * 3 + 1], this.ref.ground + 0.006);
-    const full = this.fullIndex.array, idx: number[] = [];
-    for (let t = 0; t < full.length; t += 3) if (cover[full[t]] >= 0.5 || cover[full[t + 1]] >= 0.5 || cover[full[t + 2]] >= 0.5) idx.push(full[t], full[t + 1], full[t + 2]);
-    // normali saldate (niente linee di luce sulle cuciture)
-    const nrm = new Float32Array(n * 3), va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
-    for (let t = 0; t < full.length; t += 3) {
-      va.fromArray(pos, full[t] * 3); vb.fromArray(pos, full[t + 1] * 3); vc.fromArray(pos, full[t + 2] * 3);
-      const fn = vb.sub(va).cross(vc.sub(va));
-      for (let k = 0; k < 3; k++) { const r = this.weld[full[t + k]] * 3; nrm[r] += fn.x; nrm[r + 1] += fn.y; nrm[r + 2] += fn.z; }
-      if ((t & 4095) === 4095 - 2) yield;
-    }
-    yield;
-    for (let i = 0; i < n; i++) { const r = this.weld[i] * 3; va.set(nrm[r], nrm[r + 1], nrm[r + 2]).normalize().toArray(nrm, i * 3); }
-
-    // dettagli in rilievo del capo
-    const d = new Detail();
-    const recipe = DETAILS[id];
-    if (recipe) recipe(d, this.ctx(pos, nrm, idx, cover));
-    yield;
-    const dn = d.count, tot = n + dn;
-    const P = new Float32Array(tot * 3), N = new Float32Array(tot * 3), UV = new Float32Array(tot * 2), G = new Float32Array(tot * 4), D = new Float32Array(tot * 4);
-    const sIdx = src.getAttribute('skinIndex'), sWgt = src.getAttribute('skinWeight'), sUv = src.getAttribute('uv');
-    const SI = new (sIdx.array.constructor as Uint16ArrayConstructor)(tot * 4), SW = new (sWgt.array.constructor as Float32ArrayConstructor)(tot * 4);
-    P.set(pos); N.set(nrm); G.set(garb); SI.set(sIdx.array as ArrayLike<number>); SW.set(sWgt.array as ArrayLike<number>);
-    for (let i = 0; i < n; i++) { UV[i * 2] = sUv.getX(i); UV[i * 2 + 1] = sUv.getY(i); D.set([1, 1, 1, 0], i * 4); }
-    if (dn) {
-      const dN = d.normals();
-      P.set(d.pos, n * 3); N.set(dN, n * 3); UV.set(d.uv, n * 2); D.set(d.col, n * 4);
-      for (let i = 0; i < dn; i++) {
-        const k = n + i, vi = d.vi[i];
-        G[k * 4] = 1; G[k * 4 + 1] = d.rib[i];
-        // valori grezzi: i pesi possono essere interi normalizzati
-        for (let c = 0; c < 4; c++) { SI[k * 4 + c] = (sIdx.array as ArrayLike<number>)[vi * 4 + c]; SW[k * 4 + c] = (sWgt.array as ArrayLike<number>)[vi * 4 + c]; }
-      }
-      for (const t of d.idx) idx.push(t + n);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(UV, 2));
-    geo.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4));
-    geo.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4, sWgt.normalized));
-    geo.setAttribute('garb', new THREE.BufferAttribute(G, 4));
-    geo.setAttribute('dcol', new THREE.BufferAttribute(D, 4));
-    geo.setIndex(idx);
-    return geo;
+  // ---------- worker condiviso da tutti i guardaroba ----------
+  private static w: Worker | null | undefined;
+  private static owners: Wardrobe[] = [];
+  /** avvia il worker subito (mentre si scaricano i modelli), così è pronto quando servono i primi vestiti */
+  static startWorker() { Wardrobe.worker(); }
+  private static worker() {
+    if (Wardrobe.w !== undefined) return Wardrobe.w;
+    try {
+      const w = new Worker(new URL('./shell.worker.ts', import.meta.url), { type: 'module' });
+      w.onmessage = (e: MessageEvent<{ id: number; k: string; shell: ShellData; ms: number }>) => {
+        Wardrobe.lastMs = e.data.ms;
+        Wardrobe.owners[e.data.id]?.done(e.data.k, e.data.shell);
+      };
+      // se il worker non parte (browser vecchio), si torna al calcolo qui a pezzi
+      w.onerror = () => {
+        Wardrobe.w = null;
+        for (const o of Wardrobe.owners) for (const k of o.pending) { const [id, u] = k.split('|'); o.queue.push({ k, spec: SPECS[id], id, under: Number(u) }); }
+      };
+      Wardrobe.w = w;
+    } catch { Wardrobe.w = null; }
+    return Wardrobe.w;
+  }
+  /** manda al worker i dati del corpo (una volta per guardaroba) */
+  private register() {
+    this.wid = Wardrobe.owners.push(this) - 1;
+    Wardrobe.worker()?.postMessage({ id: this.wid, body: this.data });
   }
 }

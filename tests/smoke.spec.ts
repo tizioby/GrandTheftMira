@@ -8,11 +8,9 @@ test('il gioco si apre senza errori', async ({ page }) => {
 
   await page.goto('./?gioca');
   await expect(page.locator('#game')).toBeVisible();
-  await page.waitForTimeout(4000);
-
-  // se il gioco espone lo stato di debug, controlla che stia girando
-  const frames = await page.evaluate(() => (window as any).__gtm?.frames ?? -1);
-  if (frames !== -1) expect(frames).toBeGreaterThan(5);
+  // il gioco deve disegnare (a freddo e con la grafica emulata il primo fotogramma arriva dopo 2-4 s)
+  await page.waitForFunction(() => ((window as any).__gtm?.frames ?? 0) > 5, null, { timeout: 20000 });
+  await page.waitForTimeout(1000);
 
   expect(errors, errors.join('\n')).toEqual([]);
 });
