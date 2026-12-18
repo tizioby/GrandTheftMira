@@ -92,7 +92,6 @@ export class Input {
           <radialGradient id="w-rim" cx="50%" cy="35%" r="65%"><stop offset="0" stop-color="#3a3b42"/><stop offset=".7" stop-color="#1d1e23"/><stop offset="1" stop-color="#0e0e11"/></radialGradient>
           <linearGradient id="w-spoke" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34353c"/><stop offset="1" stop-color="#18191d"/></linearGradient>
           <radialGradient id="w-hub" cx="50%" cy="30%"><stop offset="0" stop-color="#2c2d33"/><stop offset="1" stop-color="#111114"/></radialGradient>
-          <filter id="w-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
         </defs>
         <circle cx="100" cy="100" r="96" fill="rgba(14,14,17,.35)" stroke="rgba(255,45,149,.25)" stroke-width="1.5"/>
         <circle cx="100" cy="100" r="84" fill="none" stroke="url(#w-rim)" stroke-width="22"/>
@@ -100,12 +99,12 @@ export class Input {
         <circle cx="100" cy="100" r="95" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="1.2"/>
         <circle cx="100" cy="100" r="73" fill="none" stroke="rgba(0,0,0,.6)" stroke-width="1.2"/>
         <path d="M34 62 A84 84 0 0 1 62 34 M138 34 A84 84 0 0 1 166 62" fill="none" stroke="rgba(255,45,149,.35)" stroke-width="22" stroke-dasharray="1.5 4"/>
-        <path d="M91 16.5 A84 84 0 0 1 109 16.5" fill="none" stroke="#ff2d95" stroke-width="22" filter="url(#w-glow)" opacity=".8"/>
+        <path d="M89 16.8 A84 84 0 0 1 111 16.8" fill="none" stroke="rgba(255,45,149,.35)" stroke-width="30"/>
         <path d="M91 16.5 A84 84 0 0 1 109 16.5" fill="none" stroke="#ff2d95" stroke-width="22"/>
         <path d="M19 104 C45 100 62 98 74 106 L86 132 L114 132 L126 106 C138 98 155 100 181 104 L181 114 C158 112 142 114 132 122 L118 150 L82 150 L68 122 C58 114 42 112 19 114 Z" fill="url(#w-spoke)" stroke="rgba(255,255,255,.12)" stroke-width="1.2"/>
         <path d="M88 150 L92 180 L108 180 L112 150 Z" fill="url(#w-spoke)" stroke="rgba(255,255,255,.1)" stroke-width="1"/>
         <circle cx="100" cy="112" r="30" fill="url(#w-hub)" stroke="rgba(255,45,149,.55)" stroke-width="2"/>
-        <circle cx="100" cy="112" r="30" fill="none" stroke="#ff2d95" stroke-width="2" filter="url(#w-glow)" opacity=".7"/>
+        <circle cx="100" cy="112" r="31" fill="none" stroke="rgba(255,45,149,.3)" stroke-width="6"/>
         <text x="100" y="118" text-anchor="middle" font-size="17" font-weight="900" font-style="italic" fill="#ff2d95" font-family="system-ui" letter-spacing="1">GTM</text>
       </svg>`);
     this.wheelEl = wheel.querySelector('svg')!;
