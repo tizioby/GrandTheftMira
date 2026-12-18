@@ -99,6 +99,7 @@ export class Santiago {
   /** movimento a piedi o a nuoto, relativo alla direzione della telecamera */
   /** aimYaw: in mira guarda sempre lì e si sposta di lato senza girarsi */
   update(dt: number, input: Input, camYaw: number, world: Collider, aimYaw: number | null = null) {
+    if (this.tumbleT >= 0) { this.tumble(dt, world); return; }
     const mx = input.move.x, my = input.move.y;
     const mag = Math.min(1, Math.hypot(mx, my));
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
@@ -178,7 +179,7 @@ export class Santiago {
 
   /** salta (non in acqua e non già in aria); spende un po' di stamina */
   jump() {
-    if (this.airborne || this.swimming || this.dead) return false;
+    if (this.airborne || this.swimming || this.dead || this.tumbleT >= 0) return false;
     this.airborne = true; this.vy = JUMP_V;
     this.stamina = Math.max(0, this.stamina - 6);
     return true;
@@ -249,6 +250,54 @@ export class Santiago {
 
   /** solo animazione (es. seduto in auto); intanto la stamina si ricarica */
   animate(dt: number) { this.mixer.update(dt); this.stamina = Math.min(100, this.stamina + dt * 16); if (this.stamina >= 30) this.tired = false; }
+
+  // ---------- lancio fuori dall'auto in corsa ----------
+  /** tempo dall'inizio del lancio (-1 = in piedi) */
+  tumbleT = -1;
+  private tumbleV = new THREE.Vector2();
+  private tumbleEnd = 0;
+  /** si butta fuori dall'auto: rotola nella direzione in cui andava, resta a terra un attimo e si rialza */
+  bail(x: number, z: number, vx: number, vz: number) {
+    this.pos.set(x, 0, z);
+    this.tumbleV.set(vx, vz);
+    this.heading = Math.atan2(vx, vz);
+    this.speed = 0; this.airborne = false;
+    const sp = Math.hypot(vx, vz);
+    // giri interi più un quarto: finisce a pancia in giù
+    this.tumbleEnd = (Math.max(1, Math.min(3, Math.round(sp / 7))) + 0.25) * Math.PI * 2;
+    this.tumbleT = 0;
+    this.play('Idle_Loop', 0.1);
+  }
+  private static tv = new THREE.Vector3();
+  private tumble(dt: number, world: Collider) {
+    const t = (this.tumbleT += dt);
+    const ROLL = 0.95, LIE = 1.9, UP = 2.4;
+    // scivola e rallenta; gli edifici lo fermano
+    const k = Math.exp(-(t < ROLL ? 1.6 : 6) * dt);
+    this.tumbleV.multiplyScalar(k);
+    const r = resolveCircle(this.pos.x + this.tumbleV.x * dt, this.pos.z + this.tumbleV.y * dt, RADIUS, world.obstaclesNear(this.pos.x, this.pos.z, 2, this.near));
+    if (r.hit) this.tumbleV.multiplyScalar(0.3);
+    const B = world.bounds;
+    this.pos.x = THREE.MathUtils.clamp(r.x, B[0] + 0.5, B[2] - 0.5); this.pos.z = THREE.MathUtils.clamp(r.z, B[1] + 0.5, B[3] - 0.5);
+    const water = world.isWater(this.pos.x, this.pos.z);
+    // rotazione attorno al centro del corpo (alto 0,9 m): giri in avanti, poi a terra, poi in piedi
+    let a: number, yc: number;
+    if (t < ROLL) { const u = t / ROLL; a = this.tumbleEnd * (1 - (1 - u) ** 2); yc = 0.9 - 0.65 * u + Math.sin(u * Math.PI) * 0.35; }
+    else if (t < LIE) { a = this.tumbleEnd; yc = 0.25; }
+    else { const u = Math.min(1, (t - LIE) / (UP - LIE)); const e = u * u * (3 - 2 * u); a = this.tumbleEnd - e * Math.PI / 2; yc = 0.25 + 0.65 * e; }
+    if (water) yc -= 0.6;
+    this.root.rotation.order = 'YXZ';
+    this.root.rotation.set(a, this.heading, 0);
+    const off = Santiago.tv.set(0, 0.9, 0).applyEuler(this.root.rotation);
+    this.root.position.set(this.pos.x, yc, this.pos.z).sub(off);
+    this.mixer.update(dt);
+    if (t >= UP) {
+      this.tumbleT = -1;
+      this.root.rotation.set(0, this.heading, 0);
+      this.pos.y = water ? world.waterLevel - SWIM_DEPTH : 0;
+      this.sync();
+    }
+  }
 
   /** danni: incidenti, investimenti, annegamento */
   damage(n: number) { this.health = Math.max(0, this.health - n); }

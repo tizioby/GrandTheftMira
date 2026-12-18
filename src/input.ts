@@ -47,7 +47,7 @@ export class Input {
       const x = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0);
       const y = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
       if (x || y || !this.touch) {
-        const l = Math.hypot(x, y) || 1;
+        const l = this.drivingMode ? 1 : Math.hypot(x, y) || 1;
         this.move.x = x / l; this.move.y = y / l;
       }
     }
@@ -65,6 +65,7 @@ export class Input {
   private brakeTouch = false;
   private gas = false;
   private pedalBrake = false;
+  private handTouch = false;
   private wheelHeld = false;
   /** rotazione del volante in gradi (positivo = destra) */
   private wheelAngle = 0;
@@ -87,18 +88,36 @@ export class Input {
     this.footUi = [base, run, jump];
     // in auto: volante a sinistra, freno e acceleratore a destra
     const wheel = el('wheel', `<svg viewBox="0 0 200 200">
-        <defs><radialGradient id="wg" cx="50%" cy="40%"><stop offset="0" stop-color="#3a4250"/><stop offset="1" stop-color="#141920"/></radialGradient></defs>
-        <circle cx="100" cy="100" r="88" fill="none" stroke="url(#wg)" stroke-width="20"/>
-        <circle cx="100" cy="100" r="88" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2"/>
-        <path d="M100 12 a88 88 0 0 1 28 4.6" stroke="#ff3d81" stroke-width="20" fill="none"/>
-        <path d="M20 108 L72 104 L86 130 L114 130 L128 104 L180 108" stroke="#1c222b" stroke-width="16" fill="none" stroke-linejoin="round"/>
-        <circle cx="100" cy="108" r="26" fill="#1c222b" stroke="rgba(255,255,255,.2)" stroke-width="2"/>
-        <text x="100" y="114" text-anchor="middle" font-size="16" font-weight="800" fill="#ff3d81" font-family="system-ui">GTM</text>
+        <defs>
+          <radialGradient id="w-rim" cx="50%" cy="35%" r="65%"><stop offset="0" stop-color="#3a3b42"/><stop offset=".7" stop-color="#1d1e23"/><stop offset="1" stop-color="#0e0e11"/></radialGradient>
+          <linearGradient id="w-spoke" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34353c"/><stop offset="1" stop-color="#18191d"/></linearGradient>
+          <radialGradient id="w-hub" cx="50%" cy="30%"><stop offset="0" stop-color="#2c2d33"/><stop offset="1" stop-color="#111114"/></radialGradient>
+          <filter id="w-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+        </defs>
+        <circle cx="100" cy="100" r="96" fill="rgba(14,14,17,.35)" stroke="rgba(255,45,149,.25)" stroke-width="1.5"/>
+        <circle cx="100" cy="100" r="84" fill="none" stroke="url(#w-rim)" stroke-width="22"/>
+        <circle cx="100" cy="100" r="84" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="22" stroke-dasharray="2 5"/>
+        <circle cx="100" cy="100" r="95" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="1.2"/>
+        <circle cx="100" cy="100" r="73" fill="none" stroke="rgba(0,0,0,.6)" stroke-width="1.2"/>
+        <path d="M34 62 A84 84 0 0 1 62 34 M138 34 A84 84 0 0 1 166 62" fill="none" stroke="rgba(255,45,149,.35)" stroke-width="22" stroke-dasharray="1.5 4"/>
+        <path d="M91 16.5 A84 84 0 0 1 109 16.5" fill="none" stroke="#ff2d95" stroke-width="22" filter="url(#w-glow)" opacity=".8"/>
+        <path d="M91 16.5 A84 84 0 0 1 109 16.5" fill="none" stroke="#ff2d95" stroke-width="22"/>
+        <path d="M19 104 C45 100 62 98 74 106 L86 132 L114 132 L126 106 C138 98 155 100 181 104 L181 114 C158 112 142 114 132 122 L118 150 L82 150 L68 122 C58 114 42 112 19 114 Z" fill="url(#w-spoke)" stroke="rgba(255,255,255,.12)" stroke-width="1.2"/>
+        <path d="M88 150 L92 180 L108 180 L112 150 Z" fill="url(#w-spoke)" stroke="rgba(255,255,255,.1)" stroke-width="1"/>
+        <circle cx="100" cy="112" r="30" fill="url(#w-hub)" stroke="rgba(255,45,149,.55)" stroke-width="2"/>
+        <circle cx="100" cy="112" r="30" fill="none" stroke="#ff2d95" stroke-width="2" filter="url(#w-glow)" opacity=".7"/>
+        <text x="100" y="118" text-anchor="middle" font-size="17" font-weight="900" font-style="italic" fill="#ff2d95" font-family="system-ui" letter-spacing="1">GTM</text>
       </svg>`);
     this.wheelEl = wheel.querySelector('svg')!;
-    const brake = el('pedal p-brake', '<div class="pd-grip"></div><span>Freno</span>');
-    const gas = el('pedal p-gas', '<div class="pd-grip"></div><span>Gas</span>');
-    this.carUi = [wheel, brake, gas];
+    const pedal = (cls: string, label: string, w: number, h: number, holes: string) => el(`pedal ${cls}`, `<svg class="pd-plate" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+        <rect x="2" y="2" width="${w - 4}" height="${h - 4}" rx="10" class="pd-face"/>
+        <g class="pd-holes">${holes}</g>
+        <rect x="6" y="${h - 26}" width="${w - 12}" height="3" rx="1.5" class="pd-bar"/>
+      </svg><span>${label}</span>`);
+    const brake = pedal('p-brake', 'Freno', 92, 92, '<circle cx="17" cy="20" r="3.4"/><circle cx="32" cy="20" r="3.4"/><circle cx="47" cy="20" r="3.4"/><circle cx="62" cy="20" r="3.4"/><circle cx="17" cy="35" r="3.4"/><circle cx="32" cy="35" r="3.4"/><circle cx="47" cy="35" r="3.4"/><circle cx="62" cy="35" r="3.4"/><circle cx="17" cy="50" r="3.4"/><circle cx="32" cy="50" r="3.4"/><circle cx="47" cy="50" r="3.4"/><circle cx="62" cy="50" r="3.4"/><circle cx="17" cy="65" r="3.4"/><circle cx="32" cy="65" r="3.4"/><circle cx="47" cy="65" r="3.4"/><circle cx="62" cy="65" r="3.4"/>');
+    const gas = pedal('p-gas', 'Gas', 70, 140, '<circle cx="18" cy="22" r="3.4"/><circle cx="32" cy="22" r="3.4"/><circle cx="46" cy="22" r="3.4"/><circle cx="18" cy="37" r="3.4"/><circle cx="32" cy="37" r="3.4"/><circle cx="46" cy="37" r="3.4"/><circle cx="18" cy="52" r="3.4"/><circle cx="32" cy="52" r="3.4"/><circle cx="46" cy="52" r="3.4"/><circle cx="18" cy="67" r="3.4"/><circle cx="32" cy="67" r="3.4"/><circle cx="46" cy="67" r="3.4"/><circle cx="18" cy="82" r="3.4"/><circle cx="32" cy="82" r="3.4"/><circle cx="46" cy="82" r="3.4"/><circle cx="18" cy="97" r="3.4"/><circle cx="32" cy="97" r="3.4"/><circle cx="46" cy="97" r="3.4"/><circle cx="18" cy="112" r="3.4"/><circle cx="32" cy="112" r="3.4"/><circle cx="46" cy="112" r="3.4"/>');
+    const hand = el('tbtn b-hand', `<span class="ic">${icon('handbrake')}</span><span>Freno a mano</span>`, 'button') as HTMLButtonElement;
+    this.carUi = [wheel, brake, gas, hand];
     for (const e of this.carUi) e.style.display = 'none';
 
     const hold = (b: HTMLElement, set: (v: boolean) => void) => {
@@ -110,6 +129,7 @@ export class Input {
     hold(run, (v) => (this.runTouch = v));
     hold(gas, (v) => (this.gas = v));
     hold(brake, (v) => (this.pedalBrake = v));
+    hold(hand, (v) => (this.handTouch = v));
     this.actionButton.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.actionPressed = true; });
 
     // pollice sinistro: joystick a piedi, volante in auto; pollice destro: visuale
@@ -168,7 +188,7 @@ export class Input {
     if (this.keys.size) return;
     this.move.x = Math.max(-1, Math.min(1, this.wheelAngle / 110));
     this.move.y = this.gas ? 1 : this.pedalBrake ? -1 : 0;
-    this.brake = false;
+    this.brake = this.handTouch;
   }
 
   /** aggiorna i comandi touch secondo il contesto */
@@ -181,7 +201,7 @@ export class Input {
       this.drivingMode = driving;
       for (const e of this.footUi) e.style.display = driving ? 'none' : '';
       for (const e of this.carUi) e.style.display = driving ? '' : 'none';
-      this.wheelAngle = 0; this.gas = this.pedalBrake = false;
+      this.wheelAngle = 0; this.gas = this.pedalBrake = this.handTouch = false;
       this.move.x = this.move.y = 0;
     }
   }

@@ -10,7 +10,10 @@ import { FINISHES, COLORS_RIM, COLORS_STRIPE, HEADS, NEONS, PAINTS, rideHeight, 
 const MAX_FWD = 45; // m/s: la spinta del motore si annulla qui
 const MAX_REV = 8;
 const ACCEL = 14, BRAKE = 20, DRAG = 0.06, ROLL = 1.2;
-const GRIP = 9, GRIP_HANDBRAKE = 1.4;
+/** freno motore quando si lascia il gas */
+const ENGINE_BRAKE = 1.6;
+/** aderenza laterale (quanto in fretta sparisce lo scivolamento) e accelerazione laterale massima in curva */
+const GRIP = 11, GRIP_HANDBRAKE = 1.2, LAT_MAX = 15;
 
 export interface DriveInput { throttle: number; steer: number; handbrake: boolean }
 
@@ -62,6 +65,11 @@ export class Car {
   heading = 0;
   readonly vel = new THREE.Vector2(); // x, z
   steer = 0;
+  /** velocità di rotazione (rad/s): segue lo sterzo con un attimo di inerzia */
+  private yawRate = 0;
+  private lastVf = 0;
+  private pitch = 0;
+  private roll = 0;
   private body: THREE.Mesh;
   private spin = 0;
   private near: number[][] = [];
@@ -77,6 +85,8 @@ export class Car {
   mods: Mods | null = null;
   /** vernice di fabbrica */
   readonly basePaint: number;
+  /** lasciata in corsa: va avanti da sola finché non si ferma */
+  coasting = false;
   /** auto di Santiago (registrata in officina) */
   owned = false;
   private tune = tuning(null);
@@ -98,7 +108,7 @@ export class Car {
   }
 
   place(x: number, z: number, heading: number) {
-    this.pos.set(x, 0, z); this.heading = heading; this.vel.set(0, 0);
+    this.pos.set(x, 0, z); this.heading = heading; this.vel.set(0, 0); this.yawRate = 0;
     this.sync(0);
   }
 
@@ -107,30 +117,47 @@ export class Car {
   update(dt: number, input: DriveInput | null, world: ChunkManager) {
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     const rx = fz, rz = -fx; // lato sinistro (+x locale)
+    const grip = this.model.grip * this.tune.grip;
     let vf = this.vel.x * fx + this.vel.y * fz;
     let vl = this.vel.x * rx + this.vel.y * rz;
     const th = input?.throttle ?? 0;
     const st = input?.steer ?? 0;
-    const hb = input?.handbrake ?? !input;
+    if (this.coasting && Math.abs(this.speed) < 0.5) this.coasting = false;
+    const hb = input?.handbrake ?? !(input || this.coasting);
     const t = this.tune, vmax = MAX_FWD * this.model.vmax * t.vmax, acc = ACCEL * this.model.power * t.power;
 
     // motore, freno, retromarcia
     const brake = BRAKE * this.model.brake * t.brake;
     if (th > 0) vf += (vf < -0.3 ? brake : acc * (1 - (Math.max(0, vf) / vmax) ** 2)) * th * dt;
     else if (th < 0) vf += (vf > 0.3 ? -brake : -ACCEL * 0.6 * (1 - Math.max(0, -vf) / MAX_REV)) * -th * dt;
-    vf -= vf * DRAG * dt + Math.sign(vf) * Math.min(Math.abs(vf), ROLL * dt);
+    vf -= vf * DRAG * dt + Math.sign(vf) * Math.min(Math.abs(vf), (ROLL + (th === 0 && input ? ENGINE_BRAKE : 0)) * dt);
     if (hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), (input ? 5 : 12) * dt);
 
     // sterzo: meno angolo alle alte velocità
     const wb = this.model.axles[1] - this.model.axles[0];
-    const maxSteer = (0.62 * this.model.steerK) / (1 + Math.abs(vf) / (14 * this.model.grip * t.grip));
-    this.steer += (-st * maxSteer - this.steer) * Math.min(1, dt * 7);
-    this.heading += (vf / wb) * Math.tan(this.steer) * dt;
+    const sp = Math.abs(vf);
+    const maxSteer = (0.6 * this.model.steerK) / (1 + sp / (18 * grip));
+    const want = -st * maxSteer;
+    // il volante torna dritto più in fretta di quanto si giri
+    const back = Math.abs(want) < Math.abs(this.steer) || want * this.steer < 0;
+    this.steer += (want - this.steer) * Math.min(1, dt * (back ? 11 : 7));
+    // rotazione voluta dallo sterzo, limitata da quanto tengono le gomme (niente curve a gomito a 120 all'ora)
+    const drift = hb && !!input && sp > 6;
+    let yaw = (vf / wb) * Math.tan(this.steer);
+    const lim = (LAT_MAX * grip) / Math.max(sp, 1) * (drift ? 1.9 : 1);
+    yaw = THREE.MathUtils.clamp(drift ? yaw * 1.6 : yaw, -lim, lim);
+    this.yawRate += (yaw - this.yawRate) * Math.min(1, dt * (drift ? 4 : 10));
+    this.heading += this.yawRate * dt;
 
-    // aderenza laterale (con il freno a mano si scivola)
-    vl *= Math.exp(-(hb && input ? GRIP_HANDBRAKE : GRIP) * this.model.grip * t.grip * dt);
+    // la velocità resta dov'era: girando l'auto, una parte diventa scivolamento laterale che le gomme smorzano
+    // (con il freno a mano tengono poco e si va di traverso)
+    const vx = fx * vf + rx * vl, vz = fz * vf + rz * vl;
     const nfx = Math.sin(this.heading), nfz = Math.cos(this.heading);
     const nrx = nfz, nrz = -nfx;
+    vf = vx * nfx + vz * nfz;
+    vl = (vx * nrx + vz * nrz) * Math.exp(-(drift ? GRIP_HANDBRAKE : GRIP) * grip * dt);
+    // di traverso si perde un po' di velocità
+    vf -= Math.sign(vf) * Math.min(Math.abs(vf), Math.abs(vl) * 0.25 * dt);
     this.vel.set(nfx * vf + nrx * vl, nfz * vf + nrz * vl);
 
     // movimento e collisioni con edifici, decorazioni e altre auto (non con sé stessa)
@@ -144,14 +171,14 @@ export class Car {
       if (r.hit) {
         x += r.x - cx; z += r.z - cz;
         const into = this.vel.x * r.nx + this.vel.y * r.nz;
-        if (into < 0) { this.vel.x -= r.nx * into * 1.35; this.vel.y -= r.nz * into * 1.35; this.vel.multiplyScalar(THREE.MathUtils.clamp(0.68 + this.model.mass / 12000, 0.7, 0.9)); this.hits += -into; }
+        if (into < 0) { this.yawRate *= 0.5; this.vel.x -= r.nx * into * 1.35; this.vel.y -= r.nz * into * 1.35; this.vel.multiplyScalar(THREE.MathUtils.clamp(0.68 + this.model.mass / 12000, 0.7, 0.9)); this.hits += -into; }
       }
     }
     // acqua e bordo mappa: muro invisibile
     const B = world.bounds, h = this.model.L / 2 - 0.6;
     let blocked = x < B[0] + 1.5 || x > B[2] - 1.5 || z < B[1] + 1.5 || z > B[3] - 1.5;
     for (const off of [h, -h]) if (!blocked && world.isWater(x + nfx * off, z + nfz * off)) blocked = true;
-    if (blocked) { this.vel.multiplyScalar(-0.25); }
+    if (blocked) { this.vel.multiplyScalar(-0.25); this.yawRate = 0; }
     else { this.pos.x = x; this.pos.z = z; }
     this.sync(dt);
   }
@@ -162,9 +189,15 @@ export class Car {
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.heading;
     this.spin += (this.speed / this.model.r) * dt;
-    // leggero rollio della carrozzeria
-    const lat = this.vel.x * Math.cos(this.heading) - this.vel.y * Math.sin(this.heading);
-    this.body.rotation.z = THREE.MathUtils.clamp(-lat * this.steer * 0.02, -0.05, 0.05);
+    // la carrozzeria si inclina in curva e si abbassa davanti in frenata
+    if (dt > 0) {
+      const vf = this.speed, acc = (vf - this.lastVf) / dt;
+      this.lastVf = vf;
+      const k = Math.min(1, dt * 6);
+      this.pitch += (THREE.MathUtils.clamp(-acc * 0.004, -0.035, 0.045) - this.pitch) * k;
+      this.roll += (THREE.MathUtils.clamp(vf * this.yawRate * 0.004, -0.06, 0.06) - this.roll) * k;
+      this.body.rotation.set(this.pitch, 0, this.roll);
+    }
     // ingombro
     const s = Math.sin(this.heading), c = Math.cos(this.heading), hw = this.model.W / 2, hl = this.model.L / 2;
     let k = 0;

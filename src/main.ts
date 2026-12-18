@@ -414,8 +414,27 @@ function dying(dt: number) {
 }
 
 const carCard = new CarCard(hud);
+/** in corsa: Santiago si butta fuori, l'auto va avanti da sola */
+function bailOut() {
+  const c = car!;
+  const sp = Math.abs(c.speed);
+  driving = false; car = null;
+  carCard.hide();
+  if (c.owned) saveOwnCar();
+  c.coasting = true;
+  let side = 1, p = c.exitPoint(1);
+  if (world.obstaclesNear(p.x, p.z, 0.4).some((o) => o !== c.rect && insidePoly(p.x, p.z, o))) { side = -1; p = c.exitPoint(-1); }
+  // esce con la velocità dell'auto, un po' rallentato, più una spinta verso il lato della portiera
+  const lx = Math.cos(c.heading) * side, lz = -Math.sin(c.heading) * side;
+  scene.add(santiago.root);
+  santiago.bail(p.x, p.z, c.vel.x * 0.55 + lx * 2.5, c.vel.y * 0.55 + lz * 2.5);
+  santiago.damage(Math.min(45, 4 + sp * 1.1));
+  hurtCool = 2; // l'auto che se ne va non lo investe
+  follow.setMode(false);
+}
 function toggleCar(target?: Car) {
   if (!driving && target) {
+    if (santiago.tumbleT >= 0) return; // prima si rialza
     driving = true;
     car = myCar = target;
     vehicles.takeOver(target);
@@ -554,7 +573,7 @@ renderer.setAnimationLoop(() => {
     else input.setContext(false, nearCar || !!shop, 'Entra');
     if (action) {
       if (atGarage) enterGarage(atGarage);
-      else if (car) { if (Math.abs(car.speed) <= 3) toggleCar(); }
+      else if (car) { if (Math.abs(car.speed) <= 3) toggleCar(); else bailOut(); }
       else if (shopFirst && shop && shop.shop.t === 'casa') enterShop(homeDoor);
       else if (shopFirst && shop && shop.shop.t === 'officina') showToast('In officina si entra con l\'auto');
       else if (shopFirst && shop) enterShop(shop);
@@ -563,10 +582,11 @@ renderer.setAnimationLoop(() => {
       else if (items.current && items.start()) syncItem();
     }
     insideCar = driving;
+    // l'auto guidata si muove prima del traffico, che poi disegna le ruote di tutte (prima restavano indietro di un fotogramma)
+    if (car) car.update(dt, { throttle: input.move.y, steer: input.move.x, handbrake: input.brake }, world);
     people.update(dt, here.x, here.z, null);
     vehicles.update(dt, here.x, here.z, car, people.positions());
     if (car) {
-      car.update(dt, { throttle: input.move.y, steer: input.move.x, handbrake: input.brake }, world);
       // chi viene investito cade
       if (Math.abs(car.speed) > 4) for (const p of people.street) if (p.alive && Math.hypot(p.pos.x - car.pos.x, p.pos.z - car.pos.z) < car.model.L / 2) {
         const lx = (p.pos.x - car.pos.x) * Math.cos(car.heading) - (p.pos.z - car.pos.z) * Math.sin(car.heading);
