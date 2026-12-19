@@ -3,6 +3,7 @@
 // Reagiscono alle armi: scappano se vedono una pistola, alzano le mani e danno soldi se gliela punti addosso,
 // cadono se colpiti (da un proiettile o da un'auto), con schizzi e pozze di sangue.
 import * as THREE from 'three';
+import { useLod } from '../world/lod';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -82,6 +83,7 @@ export class Person {
   private legs: THREE.Object3D[];
   private neck: THREE.Object3D[];
   private meshes: THREE.Mesh[] = [];
+  private details: THREE.Mesh[] = [];
   private near: number[][] = [];
   private stuck = 0;
   private skip = 0;
@@ -105,7 +107,8 @@ export class Person {
     this.height = (t.female ? 0.93 : 0.97) + Math.random() * 0.08;
     model.scale.setScalar(this.height);
     this.root.add(model);
-    model.traverse((o) => { if ((o as THREE.Mesh).isMesh) { this.meshes.push(o as THREE.Mesh); o.frustumCulled = true; } });
+    model.traverse((o) => { if ((o as THREE.Mesh).isMesh) { this.meshes.push(o as THREE.Mesh); o.frustumCulled = true; if ((o as THREE.SkinnedMesh).isSkinnedMesh) useLod(o as THREE.Mesh, 12); } });
+    this.details = this.meshes.filter((m) => m.name === 'Eyes' || m.name === 'Eyebrows');
     this.mixer = new THREE.AnimationMixer(model);
     for (const c of t.clips) this.actions.set(c.name, this.mixer.clipAction(c));
     const bone = (n: string) => model.getObjectByName(n)!;
@@ -129,6 +132,8 @@ export class Person {
 
   place(x: number, z: number, heading: number) { this.pos.set(x, 0, z); this.heading = heading; this.sync(); }
   set shadows(on: boolean) { for (const m of this.meshes) m.castShadow = on; }
+  /** occhi e sopracciglia: inutili da lontano (due disegni in meno a testa) */
+  set face(on: boolean) { for (const m of this.details) m.visible = on; }
   get alive() { return this.state !== 'down'; }
 
   /** scappa da (x, z) */
@@ -737,6 +742,7 @@ export class People {
       if (p.lost) { p.lost = false; this.anchor(p); }
       p.update(dt, this.world, d > 30);
       p.shadows = d < 15;
+      p.face = d < 40;
     }
     const alive = this.street.filter((p) => p.state !== 'down').length;
     if (alive < MAX_STREET) this.spawnStreet(px, pz, alive < MAX_STREET / 2 ? 12 : SPAWN_MIN);

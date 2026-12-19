@@ -4,10 +4,11 @@
 import * as THREE from 'three';
 
 /** da cambiare quando si vuole rifare la prova su ogni dispositivo */
-const VERSION = '2';
+const VERSION = '3';
 const KEY = 'gtm-bench';
 const q = new URLSearchParams(location.search);
-export const benchWanted = () => q.has('bench') || (!['localhost', '127.0.0.1'].includes(location.hostname) && !q.has('gioca') && !q.has('prof') && localStorage.getItem(KEY) !== VERSION);
+/** indirizzo dedicato (/prova): Safari completa gli indirizzi già visitati e perde i parametri */
+export const benchWanted = () => q.has('bench') || location.pathname.endsWith('/prova') || (!['localhost', '127.0.0.1'].includes(location.hostname) && !q.has('gioca') && !q.has('prof') && localStorage.getItem(KEY) !== VERSION);
 
 export interface BenchParts {
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; hud: HTMLElement;
@@ -18,6 +19,9 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function runBench(p: BenchParts) {
   const aa = !q.has('noaa');
   const box = document.createElement('pre'); box.className = 'prof'; box.style.fontSize = '15px'; document.body.appendChild(box);
+  // velo trasparente: si può toccare lo schermo (per non farlo spegnere) senza muovere il gioco
+  const veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;z-index:399;touch-action:none'; document.body.appendChild(veil);
+  for (const e of ['pointerdown', 'touchstart']) veil.addEventListener(e, (ev) => ev.stopPropagation());
   const { renderer, scene, sun } = p;
   const px = renderer.getPixelRatio(), shadows = sun.castShadow;
   const size = (r: number) => { renderer.setPixelRatio(r); renderer.setSize(innerWidth, innerHeight, false); };
@@ -65,15 +69,20 @@ export async function runBench(p: BenchParts) {
   const tests: typeof all = aa ? all : [['senza antialias', nothing]];
   const send = (o: object) => fetch(import.meta.env.BASE_URL + '__prof', { method: 'POST', body: JSON.stringify(o) }).catch(() => {});
   for (const [i, [name, on]] of tests.entries()) {
-    box.textContent = `Prova automatica ${aa ? i + 1 : all.length + 1} di ${all.length + 1}\nnon toccare lo schermo`;
+    box.textContent = `Prova automatica ${aa ? i + 1 : all.length + 1} di ${all.length + 1}\ntocca lo schermo ogni tanto, così non si spegne`;
     const off = on();
-    await wait(900); // shader ricompilati e assestamento
-    const t: number[] = [];
-    await new Promise<void>((done) => {
-      let last = 0; const end = performance.now() + 2000;
-      const f = () => { const now = performance.now(); if (last) t.push(now - last); last = now; if (now < end) requestAnimationFrame(f); else done(); };
-      requestAnimationFrame(f);
-    });
+    await wait(600); // shader ricompilati e assestamento
+    let t: number[] = [];
+    // una pausa lunga (schermo spento, altra app) rovina la misura: si ripete
+    for (let k = 0; k < 20; k++) {
+      t = [];
+      await new Promise<void>((done) => {
+        let last = 0; const end = performance.now() + 1300;
+        const f = () => { const now = performance.now(); if (last) t.push(now - last); last = now; if (now < end) requestAnimationFrame(f); else done(); };
+        requestAnimationFrame(f);
+      });
+      if (t.length > 5 && Math.max(...t) < 400) break;
+    }
     const avg = t.reduce((a, b) => a + b, 0) / t.length;
     t.sort((a, b) => a - b);
     const info = renderer.info.render;
@@ -83,7 +92,8 @@ export async function runBench(p: BenchParts) {
   if (aa) { q.delete('bench'); location.search = `?bench&noaa`; return; }
   localStorage.setItem(KEY, VERSION);
   await send({ bench: 'FINE' });
+  veil.remove();
   box.textContent = 'Prova finita! Ora puoi giocare.';
   await wait(1500);
-  location.href = location.pathname + '?gioca';
+  location.href = '/?gioca';
 }

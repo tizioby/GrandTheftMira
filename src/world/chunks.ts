@@ -12,7 +12,8 @@ import { placeProps, type Props } from './props';
 interface ChunkData { buildings: BuildingData[]; roads: LineData[]; water: (PolyData | LineData)[]; areas: PolyData[]; rails: LineData[] }
 interface MapIndex { chunk: number; region: number; bounds: [number, number, number, number]; chunks: string[] }
 
-const LOD0_DIST = 140;
+/** fin dove gli edifici hanno finestre scavate e cornici: meno col raggio visivo corto del telefono */
+const lod0Dist = (viewDist: number) => (viewDist <= 200 ? 80 : 140);
 export type ShopDoor = NonNullable<ReturnType<typeof shopDoor>>;
 const SHOP_LABEL: Record<string, string> = { casa: 'N. COZZI', officina: 'OFFICINA', bar: 'BAR', ristorante: 'RISTORANTE', alimentari: 'ALIMENTARI', farmacia: 'FARMACIA', tabacchi: 'TABACCHI', negozio: 'NEGOZIO', vestiti: 'ABBIGLIAMENTO', parrucchiere: 'PARRUCCHIERE', armeria: 'ARMERIA' };
 const SHOP_COLOR: Record<string, string> = { casa: '#c9b27a', officina: '#1d3f6e', bar: '#5b1f1f', ristorante: '#2f3b22', alimentari: '#1f3b5b', farmacia: '#1d6b3a', tabacchi: '#22262b', negozio: '#3b2a4a', vestiti: '#6b2346', parrucchiere: '#2a5a6b', armeria: '#3a3a22' };
@@ -109,7 +110,7 @@ export class ChunkManager {
       const d = chunkDist(px, pz, c.i, c.j, S);
       if (d > viewDist + S * 1.5) { this.unload(c); continue; }
       if (!c.based) continue;
-      const want = d < LOD0_DIST ? 0 : 1;
+      const want = d < lod0Dist(viewDist) ? 0 : 1;
       if (c.lod !== want && this.job?.c !== c && !this.buildQueue.includes(c)) {
         if (c.lods[want]) this.setLod(c, want);
         else this.buildQueue.push(c);
@@ -140,7 +141,7 @@ export class ChunkManager {
           this.job = { c: a, lod: -1, steps: this.buildBase(a) };
         } else if (b) {
           this.buildQueue.splice(this.buildQueue.indexOf(b), 1);
-          const lod = dist(b) < LOD0_DIST ? 0 : 1;
+          const lod = dist(b) < lod0Dist(viewDist) ? 0 : 1;
           if (b.lods[lod]) { this.setLod(b, lod); continue; }
           this.job = { c: b, lod, steps: this.buildLod(b, lod) };
         } else return;

@@ -383,6 +383,16 @@ export function carWheel(r: number, style = 0) {
   if (!g) wheelCache.set(key, (g = wheelGeometry(r, style)));
   return g;
 }
+/** ruota semplice per le auto lontane: gomma e cerchio, senza razze */
+export function carWheelFar(r: number) {
+  const w = 0.22, out = new Mesh();
+  out.add(new THREE.CylinderGeometry(r, r, w, 12, 1, true), K.Tire, at(0, 0, 0, 0, 0, Math.PI / 2));
+  for (const s of [1, -1]) {
+    out.add(new THREE.RingGeometry(r * 0.62, r, 12), K.Tire, at(s * w / 2, 0, 0, 0, s * Math.PI / 2));
+    out.add(new THREE.CircleGeometry(r * 0.62, 10), K.Rim, at(s * (w / 2 - 0.01), 0, 0, 0, s * Math.PI / 2));
+  }
+  return out.build();
+}
 /** carrozzeria con le ruote, in un pezzo solo (auto parcheggiate) */
 export function carFull(mo: CarModel) {
   let g = fullCache.get(mo.id);

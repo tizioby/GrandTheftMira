@@ -5,6 +5,7 @@
 // Sopra il guscio, i dettagli in rilievo di ogni capo (clothes.ts: orli spessi, colletti, cappuccio, cerniere, tasche,
 // cinture, lacci, suole) finiscono nella stessa geometria: una draw call per capo.
 import * as THREE from 'three';
+import { addLod, useLod } from '../world/lod';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { SPECS, buildShell, shellSteps, type BodyData, type Fabric, type Part, type Ref, type ShellData, type Spec, type V } from './shellcore';
@@ -308,7 +309,7 @@ export class Wardrobe {
       geo = new THREE.BufferGeometry();
       for (const [n, a] of Object.entries(this.body.geometry.attributes)) geo.setAttribute(n, a);
       geo.setIndex(idx);
-      this.bodyGeos.set(key, geo);
+      this.bodyGeos.set(key, addLod(geo));
     }
     b.geometry = geo;
     let sm = this.skinMats.get(skin);
@@ -372,6 +373,8 @@ export class Wardrobe {
     const full = this.fullIndex.array, keep: number[] = [];
     for (let t = 0; t < full.length; t += 3) if (!(covered[full[t]] && covered[full[t + 1]] && covered[full[t + 2]])) keep.push(full[t], full[t + 1], full[t + 2]);
     this.body.geometry.setIndex(keep);
+    addLod(this.body.geometry);
+    for (const m of [this.body, ...this.worn.values()]) useLod(m, 14);
   }
 
   private hairMaterial(src: THREE.MeshStandardMaterial, color: THREE.Color) {
@@ -470,7 +473,7 @@ export class Wardrobe {
     geo.setAttribute('garb', new THREE.BufferAttribute(s.G, 4));
     geo.setAttribute('dcol', new THREE.BufferAttribute(s.D, 4));
     geo.setIndex(new THREE.BufferAttribute(s.idx, 1));
-    return geo;
+    return addLod(geo);
   }
 
   // ---------- worker condiviso da tutti i guardaroba ----------

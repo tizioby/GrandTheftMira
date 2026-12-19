@@ -1,9 +1,10 @@
 // Auto con fisica arcade 2D (modello a bicicletta con aderenza laterale).
 // Il modello (carrozzeria e ruote) viene da models.ts; le ruote di tutte le auto si disegnano insieme (WheelPool).
 import * as THREE from 'three';
+import { addLod, shareGeometry, useLod } from '../world/lod';
 import type { ChunkManager } from '../world/chunks';
 import { resolveCircle } from '../world/collide';
-import { carBody, carExtras, carMaterial, carWheel, wheelSpots, type CarModel, type CarLook } from './models';
+import { carBody, carExtras, carMaterial, carWheel, carWheelFar, wheelSpots, type CarModel, type CarLook } from './models';
 import { FINISHES, COLORS_RIM, COLORS_STRIPE, HEADS, NEONS, PAINTS, rideHeight, tuning, type Mods } from './mods';
 
 // la berlina arriva a circa 39 m/s (140 km/h); da 0 a 100 km/h in circa 3 secondi
@@ -31,6 +32,9 @@ function neonTexture() {
   return (neonTex = new THREE.CanvasTexture(c));
 }
 
+/** carrozzerie con la versione leggera per quando sono lontane */
+const bodyLods = new Map<string, THREE.BufferGeometry>();
+
 export class WheelPool {
   readonly root = new THREE.Group();
   private meshes = new Map<string, THREE.InstancedMesh>();
@@ -39,12 +43,12 @@ export class WheelPool {
   constructor() { const l = this.mat.userData.look as CarLook; l.rim.setRGB(1, 1, 1); l.rimInst.value = 1; }
   begin() { this.used.clear(); }
   /** ruota di raggio r, cerchio di disegno style e colore rim */
-  add(r: number, m: THREE.Matrix4, style = 0, rim = DEFAULT_RIM) {
-    const key = `${r}|${style}`;
+  add(r: number, m: THREE.Matrix4, style = 0, rim = DEFAULT_RIM, far = false) {
+    const key = `${r}|${far ? 'lontana' : style}`;
     let mesh = this.meshes.get(key);
     if (!mesh) {
-      mesh = new THREE.InstancedMesh(carWheel(r, style), this.mat, style ? 16 : 96);
-      mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+      mesh = new THREE.InstancedMesh(far ? carWheelFar(r) : carWheel(r, style), this.mat, style && !far ? 16 : 96);
+      mesh.castShadow = !far; mesh.receiveShadow = true; mesh.frustumCulled = false;
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3);
       this.meshes.set(key, mesh); this.root.add(mesh);
     }
@@ -97,7 +101,10 @@ export class Car {
   constructor(readonly model: CarModel, paint: number) {
     this.paint = new THREE.Color(paint);
     this.basePaint = this.paint.getHex();
-    this.body = new THREE.Mesh(carBody(model), carMaterial(this.paint));
+    let geo = bodyLods.get(model.id);
+    if (!geo) bodyLods.set(model.id, (geo = addLod(shareGeometry(carBody(model)), 0.25, 'cb')));
+    this.body = new THREE.Mesh(geo, carMaterial(this.paint));
+    useLod(this.body, 18);
     this.body.castShadow = true; this.body.receiveShadow = true;
     this.root.add(this.body);
     this.wheels = wheelSpots(model);
@@ -210,12 +217,12 @@ export class Car {
   private static p = new THREE.Vector3();
   private static one = new THREE.Vector3(1, 1, 1);
   /** mette le quattro ruote nel disegno comune */
-  drawWheels(pool: WheelPool) {
+  drawWheels(pool: WheelPool, far = false) {
     this.root.updateMatrixWorld();
     for (const w of this.wheels) {
       Car.e.set(w.x < 0 ? -this.spin : this.spin, (w.front ? this.steer : 0) + (w.x < 0 ? Math.PI : 0), 0);
       Car.m.compose(Car.p.set(w.x, this.model.r, w.z), Car.q.setFromEuler(Car.e), Car.one).premultiply(this.root.matrixWorld);
-      pool.add(this.model.r, Car.m, this.mods?.rim ?? 0, this.rimColor);
+      pool.add(this.model.r, Car.m, this.mods?.rim ?? 0, this.rimColor, far);
     }
   }
 

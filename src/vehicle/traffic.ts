@@ -151,7 +151,7 @@ export class Vehicles {
     let traffic = this.ai.size;
     for (let n = 0; n < 2 && traffic < MAX_TRAFFIC; n++, traffic++) this.spawn(px, pz, traffic < MAX_TRAFFIC / 2 ? 25 : SPAWN_MIN);
     this.pool.begin();
-    for (const c of this.cars) if (Math.hypot(c.pos.x - px, c.pos.z - pz) < 180) c.drawWheels(this.pool);
+    for (const c of this.cars) { const d = Math.hypot(c.pos.x - px, c.pos.z - pz); if (d < 180) c.drawWheels(this.pool, d > 22); }
     this.pool.end();
   }
 

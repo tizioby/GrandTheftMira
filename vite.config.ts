@@ -2,9 +2,12 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import fs from 'node:fs';
 
+/** cambia a ogni modifica del codice e a ogni riavvio: il telefono la confronta e si ricarica */
+let rev = String(Date.now());
 /** solo in sviluppo: riceve i numeri di ?prof dal telefono e li salva in .prof/log.jsonl (src/ui/prof.ts) */
 const profLog = {
   name: 'gtm-prof-log',
+  handleHotUpdate({ file }: { file: string }) { if (/\/src\/|index\.html$/.test(file)) rev = String(Date.now()); },
   configureServer(server: { middlewares: { use: ((path: string, fn: (req: NodeJS.ReadableStream & { method?: string }, res: { end: () => void }) => void) => void) & ((fn: (req: { url?: string; method?: string; socket: { remoteAddress?: string }; headers: Record<string, unknown> }, res: unknown, next: () => void) => void) => void) } }) {
     // richieste da altri dispositivi (il telefono): per capire cosa carica davvero
     server.middlewares.use((req, _res, next) => {
@@ -22,7 +25,7 @@ const profLog = {
       req.on('data', (c) => (body += c));
       req.on('end', () => {
         if (req.method === 'POST' && body) { fs.mkdirSync('.prof', { recursive: true }); fs.appendFileSync('.prof/log.jsonl', JSON.stringify({ at: new Date().toISOString(), ...JSON.parse(body) }) + '\n'); }
-        res.end();
+        (res as { end: (s: string) => void }).end(rev);
       });
     });
   },
@@ -32,7 +35,8 @@ const profLog = {
 export default defineConfig({
   base: './',
   build: { target: 'es2022', chunkSizeWarningLimit: 1500 },
-  server: { port: 5173 },
+  // le misure del telefono e i risultati dei test non sono codice: non devono far ricaricare le pagine
+  server: { port: 5173, watch: { ignored: ['**/.prof/**', '**/test-results/**', '**/dist/**'] } },
   plugins: [
     profLog,
     VitePWA({

@@ -3,6 +3,7 @@
 // dalla mappa del suolo, dalle strade, dall'acqua e dagli edifici di ogni blocco.
 // Si disegnano con InstancedMesh: pochi draw call per tutta la città, solo entro una certa distanza.
 import * as THREE from 'three';
+import { addLod, shareGeometry, useLod } from './lod';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInPoly } from './geo';
 import { WATER_Y, type LineData, type PolyData } from './terrain';
@@ -417,7 +418,9 @@ export class PropRenderer {
     this.carsReady = true;
     const mat = carMaterial();
     MODELS.forEach((mo, i) => {
-      this.kind([this.inst(carFull(mo), mat, true)], { range: 150, stride: 5, list: (p) => p.cars, variant: i, colors: mo.paints.map((c) => new THREE.Color(c)), bigShadow: true });
+      const inst = this.inst(addLod(shareGeometry(carFull(mo)), 0.25, 'cb'), mat, true);
+      useLod(inst, 18);
+      this.kind([inst], { range: 150, stride: 5, list: (p) => p.cars, variant: i, colors: mo.paints.map((c) => new THREE.Color(c)), bigShadow: true });
     });
     this.setShadows(this.shadowLevel);
     this.version = -1;
@@ -470,6 +473,7 @@ export class PropRenderer {
         if (mesh.instanceMatrix.count < n) {
           const bigger = new THREE.InstancedMesh(mesh.geometry, mesh.material, Math.ceil(n * 1.5));
           bigger.castShadow = mesh.castShadow; bigger.receiveShadow = true; bigger.frustumCulled = true;
+          if (mesh.geometry.userData.lodId) useLod(bigger, 18);
           this.root.remove(mesh); mesh.dispose(); this.root.add(bigger);
           k.meshes[mi] = mesh = bigger;
         }

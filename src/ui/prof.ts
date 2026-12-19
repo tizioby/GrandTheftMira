@@ -24,6 +24,8 @@ export class Profiler {
   private t0 = 0;
   private shown = 0;
   private lastJs = 0;
+  /** versione del codice sul server di sviluppo */
+  private rev = '';
   /** programmi, geometrie e texture della scheda grafica al giro prima: se crescono, il fotogramma lento li ha preparati */
   private gpu = [0, 0, 0];
   /** ultimo resoconto (anche per i test e per window.__gtm.prof) */
@@ -114,7 +116,11 @@ export class Profiler {
         calls: info.render.calls, tris: info.render.triangles, px: this.renderer.getPixelRatio(), w: innerWidth, h: innerHeight,
         state: this.state(), parts, spikes: this.spikes, ua: navigator.userAgent,
       });
-      fetch(import.meta.env.BASE_URL + '__prof', { method: 'POST', body, keepalive: true }).catch(() => {});
+      fetch(import.meta.env.BASE_URL + '__prof', { method: 'POST', body, keepalive: true }).then((r) => r.text()).then((rev) => {
+        // il codice sul PC è cambiato: Safari può tenere viva una pagina vecchia senza più collegamento, quindi si ricarica qui
+        if (this.rev && rev !== this.rev) location.reload();
+        this.rev = rev;
+      }).catch(() => {});
     }
     this.frames.length = 0; this.jsFrames.length = 0; this.spikes.length = 0;
     this.shown = now;
