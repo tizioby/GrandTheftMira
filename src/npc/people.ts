@@ -42,9 +42,12 @@ const PATHS = new Set(['footway', 'path', 'pedestrian', 'cycleway', 'track']);
 const MAX_STREET = 8;
 const SPAWN_MIN = 22, SPAWN_MAX = 70, DESPAWN = 95;
 const RADIUS = 0.3;
+/** metri entro cui un passante si accorge dell'arma che ha davanti, ed entro cui si arrende se gliela si punta */
+const SEE_GUN = 2.5, GIVE_UP = 3.5;
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const UP = new THREE.Vector3(0, 1, 0);
+const _hit = new THREE.Vector3(), _dir = new THREE.Vector3();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 const lerpDir = (out: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, t: number) => out.copy(a).lerp(b, t).normalize();
 
@@ -95,6 +98,11 @@ export class Person {
   private spinV = 0;
   private landed = false;
   private landT = 0;
+  /** sbalzato da un'auto: altezza da terra e velocità verticale */
+  private air = 0;
+  private vy = 0;
+  private ignore: number[] | null = null;
+  private bled = false;
   private limbs = [0, 0, 0, 0, 0];
   private flinch = 0;
   private flinchDir = new THREE.Vector2();
@@ -153,10 +161,16 @@ export class Person {
     this.speed = 0;
     return false;
   }
-  /** investito: vola via nella direzione dell'auto */
-  knockDown(fromX: number, fromZ: number, speed = 6) {
+  /**
+   * Investito: muore e viene sbalzato con velocità (vx, vz), staccandosi da terra.
+   * rect: ingombro dell'auto che l'ha preso, da ignorare nella caduta (altrimenti se lo trascina davanti).
+   */
+  runOver(vx: number, vz: number, rect: number[]) {
     if (!this.alive) return;
-    this.die(this.pos.x - fromX, this.pos.z - fromZ, Math.min(7, speed * 0.5));
+    const v = Math.hypot(vx, vz);
+    this.die(vx, vz, v);
+    this.ignore = rect;
+    this.vy = 2.6 + Math.min(2.4, v * 0.09);
   }
   private die(dx: number, dz: number, push: number) {
     const l = Math.hypot(dx, dz) || 1;
@@ -164,7 +178,8 @@ export class Person {
     this.fallDir.set(dx / l, dz / l);
     this.push = push; this.tilt = 0.12; this.tiltV = 0.8 + push * 0.45;
     this.spinV = (Math.random() - 0.5) * 2.5;
-    this.landed = false; this.landT = 0;
+    this.landed = false; this.landT = 0; this.bled = false;
+    this.air = this.vy = 0; this.ignore = null;
     this.limbs = this.limbs.map(() => Math.random() * 2 - 1);
     this.speed = 0;
     this.play('Idle_Loop', 0);
@@ -286,10 +301,19 @@ export class Person {
   private fall(dt: number, world: Collider) {
     if (this.push > 0.05) {
       const nx = this.pos.x + this.fallDir.x * this.push * dt, nz = this.pos.z + this.fallDir.y * this.push * dt;
-      const r = resolveCircle(nx, nz, RADIUS, world.obstaclesNear(nx, nz, 1.5, this.near));
+      const obs = world.obstaclesNear(nx, nz, 1.5, this.near), own = this.ignore ? obs.indexOf(this.ignore) : -1;
+      if (own >= 0) obs.splice(own, 1);
+      const r = resolveCircle(nx, nz, RADIUS, obs);
       if (!world.isWater(r.x, r.z)) { this.pos.x = r.x; this.pos.z = r.z; }
-      this.push *= Math.exp(-dt * (this.landed ? 9 : 2.5));
+      this.push *= Math.exp(-dt * (this.landed ? 9 : this.air > 0 ? 0.8 : 2.5));
     }
+    if (this.air > 0 || this.vy > 0) {
+      this.vy -= 13 * dt;
+      this.air = Math.max(0, this.air + this.vy * dt);
+      if (this.air === 0) this.vy = 0;
+    }
+    // la pozza di sangue dove il corpo si ferma
+    if (this.landT > 0 && !this.bled && this.push < 1.5) { this.bled = true; this.onLand?.(this); }
     this.heading += this.spinV * dt;
     this.spinV *= Math.exp(-dt * 2.5);
     if (this.landed) { this.landT += dt; return; }
@@ -297,7 +321,8 @@ export class Person {
     this.tilt += this.tiltV * dt;
     if (this.tilt >= Math.PI / 2) {
       this.tilt = Math.PI / 2;
-      if (this.landT === 0) { this.landT = 1e-3; this.onLand?.(this); }
+      if (this.air > 0) { this.tiltV = 0; return; } // steso in volo: tocca terra dopo
+      if (this.landT === 0) this.landT = 1e-3;
       this.tiltV = -this.tiltV * 0.25;
       if (Math.abs(this.tiltV) < 0.5) { this.landed = true; this.tiltV = 0; }
     }
@@ -367,7 +392,7 @@ export class Person {
       // ruota attorno ai piedi verso la direzione del colpo
       _q.setFromAxisAngle(_a.set(this.fallDir.y, 0, -this.fallDir.x), this.tilt);
       this.root.quaternion.premultiply(_q);
-      this.root.position.y = (this.tilt / (Math.PI / 2)) * 0.13;
+      this.root.position.y = (this.tilt / (Math.PI / 2)) * 0.13 + this.air;
     } else if (this.flinch > 0) {
       // sobbalzo del colpo
       _q2.setFromAxisAngle(_a.set(this.flinchDir.y, 0, -this.flinchDir.x), Math.sin((this.flinch / 0.3) * Math.PI) * 0.25);
@@ -621,18 +646,26 @@ export class People {
       if (d < r) p.flee(x, z);
     }
   }
-  /** chi vede un'arma in mano a qualcuno in (x, z): scappa se è vicino e guarda da quella parte (o se gli è addosso) */
+  /** chi vede un'arma in mano a qualcuno in (x, z): scappa solo se è a pochi passi e guarda da quella parte (o se gli è addosso) */
   seeGun(x: number, z: number, list: Person[]) {
     for (const p of list) {
       if (!p.alive || p.state === 'flee' || p.state === 'hands' || p.home) continue;
       const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
-      if (d > 8) continue;
+      if (d > SEE_GUN) continue;
       const facing = (dx * Math.sin(p.heading) + dz * Math.cos(p.heading)) / (d || 1);
-      if (d < 3 || facing > 0.5) p.flee(x, z);
+      if (d < 1.2 || facing > 0.5) p.flee(x, z);
     }
   }
-  /** pistola puntata addosso: mani alzate e consegna dei soldi (una volta sola); finita la minaccia scappa */
+  /** si arrende solo se ha Santiago davanti, a un paio di passi (chi è già con le mani alzate resta fermo finché è sotto tiro) */
+  private givesUp(p: Person, x: number, z: number) {
+    const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
+    if (p.state === 'hands') return d < GIVE_UP + 1.5;
+    if (d > (p.home ? GIVE_UP + 0.5 : GIVE_UP)) return false; // il negoziante sta dietro il banco
+    return (dx * Math.sin(p.heading) + dz * Math.cos(p.heading)) / (d || 1) > 0.4;
+  }
+  /** pistola puntata addosso da vicino: mani alzate e consegna dei soldi (una volta sola); finita la minaccia scappa */
   aimedAt(target: Person | null, x: number, z: number, list: Person[]) {
+    if (target && target.alive && !this.givesUp(target, x, z)) target = null;
     for (const p of list) {
       if (p === target && p.alive) {
         if (p.state !== 'hands') { p.state = 'hands'; p.timer = 0; }
@@ -652,6 +685,28 @@ export class People {
       } else if (p.state === 'hands' && p.giveT <= 0) {
         if (p.home) { p.state = 'stand'; } else p.flee(x, z);
       }
+    }
+  }
+
+  /** un'auto in corsa prende chi ha davanti o di fianco: muore, vola avanti e di lato (fuori dalla traiettoria) */
+  hitByCar(c: { pos: THREE.Vector3; heading: number; vel: THREE.Vector2; rect: number[]; model: { L: number; W: number } }) {
+    const v = c.vel.length();
+    if (v < 0.5) return;
+    const s = Math.sin(c.heading), k = Math.cos(c.heading);
+    for (const p of this.street) {
+      if (!p.alive) continue;
+      const dx = p.pos.x - c.pos.x, dz = p.pos.z - c.pos.z;
+      const lx = dx * k - dz * s, lz = dx * s + dz * k;
+      // un po' oltre l'ingombro: chi sta a piedi viene già tenuto fuori dalla sagoma dell'auto
+      if (Math.abs(lx) > c.model.W / 2 + RADIUS + 0.1 || Math.abs(lz) > c.model.L / 2 + RADIUS + 0.15) continue;
+      // quasi ferma: lo urta appena, si sposta e scappa
+      if (v < 3) { p.flee(c.pos.x, c.pos.z, 6); continue; }
+      const side = Math.abs(lx) < 0.1 ? (Math.random() < 0.5 ? 1 : -1) : Math.sign(lx);
+      // colpito dal muso (o dalla coda in retromarcia) parte più veloce dell'auto; strisciato dal fianco va soprattutto di lato
+      const front = lz * (c.vel.x * s + c.vel.y * k) > 0 && Math.abs(lz) > c.model.L / 2 - 1;
+      const f = front ? (Math.min(26, v * 1.05 + 1.5)) / v : 0.45, lat = 4.5 * side;
+      p.runOver(c.vel.x * f + k * lat, c.vel.y * f - s * lat, c.rect);
+      this.blood.spray(_hit.set(p.pos.x, 1, p.pos.z), _dir.set(c.vel.x / v, 0.2, c.vel.y / v), 18);
     }
   }
 

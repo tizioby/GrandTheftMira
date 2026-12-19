@@ -16,7 +16,7 @@ import { Vehicles } from './vehicle/traffic';
 import { MODELS } from './vehicle/models';
 import { pickModel } from './world/props';
 import { People, type Person } from './npc/people';
-import { Weapons, WEAPONS } from './player/weapons';
+import { Weapons, WEAPONS, type Weapon } from './player/weapons';
 import { CarCard } from './ui/carcard';
 import type { Collider } from './world/collide';
 import { Interior } from './world/interior';
@@ -137,6 +137,8 @@ function syncItem() {
 items.onChange = syncItem;
 syncItem();
 const aimTmp = new THREE.Vector3();
+/** coltello usato nel gesto in corso (null: pugno) */
+let stab: Weapon | null = null;
 /** a piedi: arma in mano, mira, spari; i passanti reagiscono */
 function combat(dt: number, collider: Collider, list: Person[], rects: number[][]) {
   const onFoot = !car && !santiago.swimming && !busy && !santiago.dead;
@@ -147,16 +149,19 @@ function combat(dt: number, collider: Collider, list: Person[], rects: number[][
   weapons.update(dt, onFoot, santiago.hand, santiago.heading, camera, collider, rects);
   if (weapons.armed && items.current) items.equip(null);
   if (weapons.usePressed && items.start()) syncItem();
-  // a mani nude: pugni (il colpo arriva a metà del gesto, a chi è davanti entro un metro)
-  if (weapons.punchPressed && onFoot) santiago.punch();
-  if (santiago.punchHit) {
+  // a mani nude pugni, col coltello un affondo (il colpo arriva a metà del gesto, a chi è davanti a un passo)
+  if (weapons.punchPressed && onFoot && santiago.punch(weapons.weapon.melee)) stab = weapons.weapon.melee ? weapons.weapon : null;
+  weapons.thrust = santiago.punching && !!stab;
+  if (santiago.punchHit && onFoot) {
     const fx = Math.sin(santiago.heading), fz = Math.cos(santiago.heading);
     for (const p of list) {
       if (!p.alive) continue;
       const dx = p.pos.x - santiago.pos.x, dz = p.pos.z - santiago.pos.z, d = Math.hypot(dx, dz);
-      if (d > 1.25 || (dx * fx + dz * fz) / (d || 1) < 0.55) continue;
-      p.hit(25, new THREE.Vector3(fx, 0, fz));
-      people.scare(santiago.pos.x, santiago.pos.z, 12, list);
+      if (d > (stab?.range ?? 1.25) || (dx * fx + dz * fz) / (d || 1) < 0.55) continue;
+      const dir = new THREE.Vector3(fx, 0, fz);
+      if (stab) people.shoot(p, new THREE.Vector3(p.pos.x - fx * 0.2, 1.15, p.pos.z - fz * 0.2), dir, stab.dmg);
+      else p.hit(25, dir);
+      people.scare(santiago.pos.x, santiago.pos.z, 5, list);
       break;
     }
   }
@@ -174,12 +179,13 @@ function combat(dt: number, collider: Collider, list: Person[], rects: number[][
       const h = people.pick(sh.from, sh.dir, sh.from.distanceTo(sh.to), list, 0, true);
       if (h) people.shoot(h.person, sh.from.clone().addScaledVector(sh.dir, h.t), sh.dir, sh.dmg);
     }
-    people.scare(sx, sz, 45, list);
+    people.scare(sx, sz, 14, list);
     follow.pitch -= weapons.kick;
   }
-  if (weapons.armed) people.seeGun(sx, sz, list);
+  // prima chi è sotto tiro (si arrende), poi gli altri che vedono l'arma (scappano)
   const target = weapons.aiming ? people.pick(camera.position, camera.getWorldDirection(aimTmp), 35, list, 0.03)?.person ?? null : null;
   people.aimedAt(target, sx, sz, list);
+  if (weapons.armed) people.seeGun(sx, sz, list);
 }
 /** prima di muovere Santiago: in mira guarda dove punta la telecamera */
 function aimSetup() {
@@ -619,14 +625,11 @@ function frame() {
     // l'auto guidata si muove prima del traffico, che poi disegna le ruote di tutte (prima restavano indietro di un fotogramma)
     if (car && pilot) pilot(dt, car);
     else if (car) car.update(dt, { throttle: input.move.y, steer: input.move.x, handbrake: input.brake }, world);
+    // gli investimenti prima di muovere i passanti (che altrimenti si scansano dalla sagoma dell'auto e non vengono mai presi)
+    for (const c of vehicles.cars) if (c === car || c.coasting) people.hitByCar(c);
     people.update(dt, here.x, here.z, null);
     vehicles.update(dt, here.x, here.z, car, people.positions());
     if (car) {
-      // chi viene investito cade
-      if (Math.abs(car.speed) > 4) for (const p of people.street) if (p.alive && Math.hypot(p.pos.x - car.pos.x, p.pos.z - car.pos.z) < car.model.L / 2) {
-        const lx = (p.pos.x - car.pos.x) * Math.cos(car.heading) - (p.pos.z - car.pos.z) * Math.sin(car.heading);
-        if (Math.abs(lx) < car.model.W / 2 + 0.3) p.knockDown(car.pos.x, car.pos.z, Math.abs(car.speed));
-      }
       santiago.animate(dt);
       focus.copy(car.pos);
       follow.aim = false;

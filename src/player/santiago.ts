@@ -210,11 +210,11 @@ export class Santiago {
     this.stamina = Math.max(0, this.stamina - 6);
     return true;
   }
-  /** tira un pugno (alterna jab sinistro e diretto destro); vero se è partito */
-  punch() {
+  /** tira un pugno (alterna jab sinistro e diretto destro; right: sempre il destro, per il coltello); vero se è partito */
+  punch(right = false) {
     if (this.punchT >= 0 && this.punchT < this.punchLen * 0.7) return false;
     if (this.airborne || this.swimming || this.tumbleT >= 0) return false;
-    this.punchLeft = !this.punchLeft;
+    this.punchLeft = !right && !this.punchLeft;
     const p = this.punchLeft ? PUNCHES.left : PUNCHES.right;
     this.shot(p.clip, p.from, p.speed, 0.06);
     this.punchT = 0;
@@ -222,6 +222,7 @@ export class Santiago {
     this.punchAt = (p.hit - p.from) / p.speed;
     return true;
   }
+  get punching() { return this.punchT >= 0; }
   /** il colpo arriva quando il braccio è teso: main controlla chi c'è davanti */
   get punchHit() { return this.punchT >= this.punchAt && this.punchT - this.lastDt < this.punchAt; }
   private punchT = -1;

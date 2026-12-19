@@ -1,16 +1,13 @@
 // Prova automatica (solo col server di sviluppo): scena congelata, spegne una cosa alla volta e misura quanto scende il
-// tempo per fotogramma. Parte da sola la prima volta che un altro dispositivo (il telefono) apre il gioco, o con ?bench.
+// tempo per fotogramma. Parte solo da /prova o con ?bench.
 // Numeri in .prof/log.jsonl, un invio per prova: se si interrompe, quelli fatti restano.
 import * as THREE from 'three';
 
-/** da cambiare quando si vuole rifare la prova su ogni dispositivo */
-const VERSION = '5';
-const KEY = 'gtm-bench';
 const q = new URLSearchParams(location.search);
 /** ?bench: scena ferma, una cosa spenta alla volta. Senza: giro in auto automatico, sempre uguale */
 export const benchStill = q.has('bench');
 /** indirizzo dedicato (/prova): Safari completa gli indirizzi già visitati e perde i parametri */
-export const benchWanted = () => q.has('bench') || location.pathname.endsWith('/prova') || (!['localhost', '127.0.0.1'].includes(location.hostname) && !q.has('gioca') && !q.has('prof') && localStorage.getItem(KEY) !== VERSION);
+export const benchWanted = () => q.has('bench') || location.pathname.endsWith('/prova');
 
 export interface BenchParts {
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; hud: HTMLElement;
@@ -52,7 +49,6 @@ export function startTour(route: number[], length: number) {
     if (s < length || over) return;
     over = true;
     const o = [...t].sort((x, y) => x - y), n = t.length, over20 = t.filter((x) => x > 20).length;
-    localStorage.setItem(KEY, VERSION);
     void send({ bench: 'GIRO', ms: +(t.reduce((x, y) => x + y, 0) / n).toFixed(2), p95: Math.round(o[Math.floor(n * 0.95)]), p99: Math.round(o[Math.floor(n * 0.99)]), max: Math.round(o[n - 1]), n, lenti: +((over20 / n) * 100).toFixed(1) })
       .then(() => { veil.remove(); box.textContent = 'Prova finita! Ora puoi giocare.'; return wait(1500); })
       .then(() => { location.href = '/?gioca'; });
@@ -130,7 +126,6 @@ export async function runBench(p: BenchParts) {
     off();
   }
   if (aa) { q.delete('bench'); location.search = `?bench&noaa`; return; }
-  localStorage.setItem(KEY, VERSION);
   await send({ bench: 'FINE' });
   veil.remove();
   box.textContent = 'Prova finita! Ora puoi giocare.';

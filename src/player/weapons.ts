@@ -1,7 +1,7 @@
 // Armi di Santiago, divise per categoria, ognuna con le sue statistiche (danno, cadenza, precisione, gittata,
 // caricatore, ricarica, ingrandimento del mirino). I modelli sono costruiti dal codice con pezzi semplici
 // (castello, canna, impugnatura, caricatore, calcio, cannocchiale) e dagli stessi pezzi si disegna la sagoma nel menu.
-// Comandi: ruota delle armi (ui/wheel.ts) dal pulsante in alto a destra o tenendo Tab (su PC anche 1-6 per categoria, 0 mani, Q arma dopo, R ricarica),
+// Comandi: ruota delle armi (ui/wheel.ts) dal pulsante in alto a destra o tenendo Tab (su PC anche 1-6 per categoria, 0 mani e coltello, Q arma dopo, R ricarica),
 // Mira e Spara su telefono, tasto destro e sinistro del mouse su PC. In mira: telecamera sopra la spalla e mirino.
 // Lo sparo è un raggio: colpisce passanti, auto, edifici o il suolo; si vedono lampo e traccia.
 import * as THREE from 'three';
@@ -11,19 +11,24 @@ import type { Collider } from '../world/collide';
 import { icon } from '../ui/icons';
 
 // ---------- pezzi dei modelli (canna verso +z, impugnatura in basso, origine nell'impugnatura) ----------
-type Mat = 'steel' | 'dark' | 'wood' | 'poly' | 'glass';
+type Mat = 'steel' | 'dark' | 'wood' | 'poly' | 'glass' | 'blade';
 interface Part { k: 'b' | 'c' | 'x'; s: [number, number, number]; p: [number, number, number]; rx?: number; m: Mat }
-const COLOR: Record<Mat, number> = { steel: 0x3a3d42, dark: 0x16171a, wood: 0x6b4426, poly: 0x2b2f26, glass: 0x0d1a22 };
-const SIL: Record<Mat, string> = { steel: '#e9eef5', dark: '#cfd6e0', wood: '#e0a866', poly: '#b9c4a6', glass: '#7fd0ff' };
+const COLOR: Record<Mat, number> = { steel: 0x3a3d42, dark: 0x16171a, wood: 0x6b4426, poly: 0x2b2f26, glass: 0x0d1a22, blade: 0xf2f5f8 };
+const SIL: Record<Mat, string> = { steel: '#e9eef5', dark: '#cfd6e0', wood: '#e0a866', poly: '#b9c4a6', glass: '#7fd0ff', blade: '#f4f7fb' };
 
 interface Spec {
   len: number; h: number; w?: number; bar: number; br?: number;
   mag: 'grip' | 'box' | 'curved' | 'drum' | 'tube' | 'cyl' | 'belt' | 'none'; magL?: number;
   stock?: 'wood' | 'metal' | 'fold' | 'poly'; stockL?: number;
-  guard?: number; guardM?: Mat; body?: Mat; scope?: number; double?: boolean;
+  guard?: number; guardM?: Mat; body?: Mat; scope?: number; double?: boolean; knife?: boolean;
 }
 /** pezzi del modello e posizione della bocca (y, z) */
 function parts(s: Spec): { list: Part[]; muzzle: [number, number] } {
+  // coltello: manico nella mano, guardia e lama in avanti
+  if (s.knife) return { list: [
+    { k: 'b', s: [0.022, 0.03, 0.115], p: [0, 0, 0], m: 'dark' }, { k: 'b', s: [0.03, 0.055, 0.012], p: [0, 0, 0.062], m: 'steel' },
+    { k: 'b', s: [0.005, 0.034, 0.15], p: [0, 0, 0.142], m: 'blade' }, { k: 'b', s: [0.005, 0.02, 0.05], p: [0, -0.004, 0.232], rx: -0.12, m: 'blade' },
+  ], muzzle: [0, 0.26] };
   const w = s.w ?? 0.04, br = s.br ?? 0.011, body = s.body ?? 'steel';
   const y0 = 0.045 + s.h / 2, z0 = s.len * 0.15, front = s.len * 0.65, by = y0 + s.h * 0.15;
   const L: Part[] = [];
@@ -87,6 +92,8 @@ function silhouette(list: Part[]) {
   return `<svg class="gun-sil" viewBox="${(x0 - pad).toFixed(3)} ${(y0 - pad).toFixed(3)} ${(x1 - x0 + pad * 2).toFixed(3)} ${(y1 - y0 + pad * 2).toFixed(3)}" preserveAspectRatio="xMidYMid meet">${shapes.join('')}</svg>`;
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
+
 // ---------- armi ----------
 export interface Weapon {
   id: string; name: string; cat: string; desc: string;
@@ -99,10 +106,12 @@ export interface Weapon {
   range: number; mag: number; reload: number;
   /** ingrandimento in mira */
   zoom: number;
+  /** arma bianca: niente mira né colpi, si usa da vicino */
+  melee?: boolean;
   spec: Spec;
 }
 export const CATEGORIES = [
-  { id: 'mani', name: 'Mani' },
+  { id: 'mani', name: 'Corpo a corpo' },
   { id: 'pistole', name: 'Pistole' },
   { id: 'mitragliette', name: 'Mitragliette' },
   { id: 'assalto', name: "Fucili d'assalto" },
@@ -132,12 +141,13 @@ export const WEAPONS: Weapon[] = [
   W('airone', 'Airone', 'precisione', 'Semiautomatico di precisione. Mirino 2,5×.', { dmg: 70, rps: 2.5, spread: 0.004, range: 160, mag: 10, reload: 2.4, zoom: 2.5 }, { len: 0.36, h: 0.075, bar: 0.36, mag: 'box', magL: 0.13, stock: 'poly', stockL: 0.3, guard: 0.22, guardM: 'poly', scope: 0.22, body: 'dark' }),
   W('martello', 'Martello', 'pesanti', 'Mitragliatrice: cento colpi, ricarica lunghissima.', { dmg: 36, rps: 12, auto: true, spread: 0.03, range: 90, mag: 100, reload: 4.5 }, { len: 0.42, h: 0.09, w: 0.05, bar: 0.42, br: 0.014, mag: 'belt', magL: 0.13, stock: 'poly', stockL: 0.28, guard: 0.18 }),
   W('rullo', 'Rullo', 'pesanti', 'Leggera, caricatore a tamburo da 75.', { dmg: 32, rps: 13, auto: true, spread: 0.034, range: 80, mag: 75, reload: 3.8 }, { len: 0.38, h: 0.08, bar: 0.34, br: 0.013, mag: 'drum', magL: 0.26, stock: 'wood', stockL: 0.3, guard: 0.16, guardM: 'wood' }),
+  { id: 'coltello', name: 'Coltello', cat: 'mani', desc: 'Silenzioso: due colpi da vicino bastano.', dmg: 55, rps: 1.9, auto: false, pellets: 1, spread: 0, range: 1.5, mag: 0, reload: 0, zoom: 1, melee: true, spec: { len: 0, h: 0, bar: 0, mag: 'none', knife: true } },
 ];
 const BUILT = new Map(WEAPONS.slice(1).map((w) => { const p = parts(w.spec); return [w.id, { ...p, svg: silhouette(p.list) }]; }));
 /** prezzi in armeria */
 export const PRICES: Record<string, number> = {
   vespa: 500, toro: 1400, mastino: 1900, calabrone: 2300, furetto: 3200, sciame: 3900, riccio: 4600, laguna: 6200, carabina: 7400,
-  ferro: 8800, pompa: 3500, doppietta: 2600, tempesta: 9500, falco: 12000, airone: 10500, martello: 16000, rullo: 14000,
+  ferro: 8800, pompa: 3500, doppietta: 2600, tempesta: 9500, falco: 12000, airone: 10500, martello: 16000, rullo: 14000, coltello: 150,
 };
 /** si parte con questa */
 const START = ['vespa'];
@@ -148,6 +158,7 @@ export const gunSvg = (id: string) => BUILT.get(id)?.svg ?? '';
 
 /** barre del menu: nome, valore da 0 a 1, testo */
 export function weaponBars(w: Weapon) {
+  if (w.melee) return [['Danno', w.dmg / 150, `${w.dmg}`], ['Velocità', w.rps / 4, `${w.rps.toLocaleString('it-IT')}/s`], ['Portata', w.range / 5, `${w.range.toLocaleString('it-IT')} m`]] as [string, number, string][];
   return [
     ['Danno', Math.min(1, (w.dmg * w.pellets) / 150), `${w.dmg * w.pellets}`],
     ['Cadenza', Math.min(1, w.rps / 15), `${w.rps.toLocaleString('it-IT')}/s`],
@@ -195,10 +206,15 @@ export class Weapons {
   /** armi di Santiago (le mani ci sono sempre), salvate in gtm-armi */
   readonly owned = new Set<string>(['none', ...((JSON.parse(localStorage.getItem('gtm-armi') || 'null') as string[] | null) ?? START)]);
   own(id: string) { this.owned.add(id); localStorage.setItem('gtm-armi', JSON.stringify([...this.owned].filter((x) => x !== 'none'))); this.ammo.set(id, WEAPONS.find((w) => w.id === id)!.mag); }
-  /** a mani nude (senza oggetto) il pulsante spara tira un pugno: main lo legge */
+  /** a mani nude (senza oggetto) o col coltello il pulsante spara dà un colpo: main lo legge */
   punchPressed = false;
   get weapon() { return WEAPONS[this.index]; }
   get armed() { return this.index > 0; }
+  /** arma da fuoco in mano (non mani nude né coltello) */
+  get firearm() { return this.armed && !this.weapon.melee; }
+  /** affondo col coltello in corso: la lama punta in avanti */
+  thrust = false;
+  private thrustK = 0;
   ammoOf(id: string) { return this.ammo.get(id) ?? 0; }
 
   constructor(hud: HTMLElement, canvas: HTMLCanvasElement, touch: boolean) {
@@ -236,12 +252,11 @@ export class Weapons {
       fire.addEventListener('pointerup', up); fire.addEventListener('pointercancel', up);
       this.ui.aim = aim; this.ui.fire = fire;
     }
-    // PC: 1-6 categoria (di nuovo per l'arma dopo nella stessa), 0 mani, Q arma dopo, R ricarica
+    // PC: 1-6 categoria (di nuovo per l'arma dopo nella stessa), 0 mani e coltello, Q arma dopo, R ricarica
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
       const n = Number(e.key);
-      if (e.key === '0') this.select(0);
-      else if (n >= 1 && n < CATEGORIES.length) {
+      if (e.key >= '0' && e.key <= '9' && n < CATEGORIES.length) {
         const cat = CATEGORIES[n].id, inCat = WEAPONS.map((w, i) => [w, i] as const).filter(([w]) => w.cat === cat && this.owned.has(w.id));
         const k = inCat.findIndex(([, i]) => i === this.index);
         if (inCat.length) this.select(inCat[(k + 1) % inCat.length][1]);
@@ -255,7 +270,7 @@ export class Weapons {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('mousedown', (e) => {
       if (e.button === 2) this.aimHeld = true;
-      if (e.button === 0 && (document.pointerLockElement === canvas || this.aimHeld || !this.armed)) { this.fireHeld = true; this.firePressed = true; }
+      if (e.button === 0 && (document.pointerLockElement === canvas || this.aimHeld || !this.firearm)) { this.fireHeld = true; this.firePressed = true; }
     });
     addEventListener('mouseup', (e) => { if (e.button === 2) this.aimHeld = false; if (e.button === 0) this.fireHeld = false; });
     this.select(0);
@@ -264,7 +279,7 @@ export class Weapons {
   select(i: number) {
     if (i !== this.index) this.reloadT = 0;
     this.index = i;
-    if (!this.armed) this.aimToggle = false;
+    if (!this.firearm) this.aimToggle = false;
     this.refresh(true);
     this.updateSel();
   }
@@ -276,12 +291,12 @@ export class Weapons {
       return;
     }
     const pic = this.armed ? BUILT.get(w.id)!.svg : `<span class="gun-sil fist">${icon('fist')}</span>`;
-    const ammo = !this.armed ? '' : this.reloadT > 0 ? `<em class="reloading">${icon('reload')} Ricarica</em>` : `<em>${this.ammo.get(w.id)} / ${w.mag}</em>`;
+    const ammo = !this.firearm ? '' : this.reloadT > 0 ? `<em class="reloading">${icon('reload')} Ricarica</em>` : `<em>${this.ammo.get(w.id)} / ${w.mag}</em>`;
     this.ui.sel.innerHTML = `${pic}<span class="ws-txt"><b>${w.name}</b>${ammo}</span>`;
   }
   private startReload() {
     const w = this.weapon;
-    if (!this.armed || this.reloadT > 0 || this.ammo.get(w.id) === w.mag) return;
+    if (!this.firearm || this.reloadT > 0 || this.ammo.get(w.id) === w.mag) return;
     this.reloadT = w.reload;
     this.updateSel();
   }
@@ -290,12 +305,12 @@ export class Weapons {
   private enabled = true;
   refresh(enabled = this.enabled) {
     this.enabled = enabled;
-    const show = enabled && this.armed;
+    const show = enabled && this.firearm;
     if (this.ui.aim) this.ui.aim.style.display = show ? '' : 'none';
     if (this.ui.fire) {
       this.ui.fire.style.display = enabled ? '' : 'none';
-      const label = this.armed ? 'Spara' : this.item ? 'Usa' : 'Pugno';
-      if (this.ui.fire.dataset.label !== label) { this.ui.fire.dataset.label = label; this.ui.fire.innerHTML = `<span class="ic">${icon(this.armed ? 'burst' : this.item ? 'food' : 'fist')}</span><span>${label}</span>`; }
+      const label = this.firearm ? 'Spara' : this.armed ? 'Colpisci' : this.item ? 'Usa' : 'Pugno';
+      if (this.ui.fire.dataset.label !== label) { this.ui.fire.dataset.label = label; this.ui.fire.innerHTML = `<span class="ic">${icon(this.firearm ? 'burst' : this.armed ? 'knife' : this.item ? 'food' : 'fist')}</span><span>${label}</span>`; }
     }
     this.ui.sel.style.display = enabled ? '' : 'none';
   }
@@ -318,7 +333,7 @@ export class Weapons {
     this.kick = 0;
     if (enabled !== this.enabled) this.refresh(enabled);
     const w = this.weapon;
-    this.aiming = enabled && this.armed && !this.blocked && (this.aimHeld || this.aimToggle);
+    this.aiming = enabled && this.firearm && !this.blocked && (this.aimHeld || this.aimToggle);
     this.ui.cross.classList.toggle('on', this.aiming);
     this.ui.cross.classList.toggle('scope', this.aiming && w.zoom > 2);
     this.ui.aim?.classList.toggle('on', this.aiming);
@@ -343,13 +358,21 @@ export class Weapons {
     this.firePressed = false;
     // telefono: con un oggetto in mano il pulsante è Usa; su PC gli oggetti si usano con E
     this.usePressed = enabled && !this.armed && !!this.item && pressed && !!this.ui.fire;
-    this.punchPressed = enabled && !this.armed && !this.item && pressed;
+    this.punchPressed = enabled && pressed && (this.armed ? !!w.melee : !this.item);
     if (!enabled || !this.armed) return;
 
     // l'arma in mano: in mira punta al centro dello schermo, altrimenti verso il basso davanti
     const gun = this.guns.get(w.id)!;
     const handPos = hand.getWorldPosition(new THREE.Vector3());
     const camDir = camera.getWorldDirection(new THREE.Vector3());
+    if (w.melee) {
+      // coltello: lama bassa in avanti, dritta nell'affondo
+      this.thrustK += ((this.thrust ? 1 : 0) - this.thrustK) * Math.min(1, dt * 18);
+      const d = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading)).multiplyScalar(0.6 + this.thrustK).add(new THREE.Vector3(0, -0.6 * (1 - this.thrustK), 0)).normalize();
+      gun.position.copy(handPos).addScaledVector(d, 0.1); // handPos è il polso: il manico sta nel palmo
+      gun.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), d, UP).multiply(new THREE.Matrix4().makeRotationY(Math.PI)));
+      return;
+    }
     const aimPoint = this.rayEnd(camera.position, camDir, Math.min(w.range, 150), world, carRects);
     const pt = this.personAt(camera.position, camDir, aimPoint.distanceTo(camera.position));
     if (pt !== null) aimPoint.copy(camera.position).addScaledVector(camDir, pt + 0.2);

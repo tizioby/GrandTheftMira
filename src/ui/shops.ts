@@ -7,9 +7,9 @@ import { HAIRS, TOPS, LEGS, SHOES, COLORS, type Look } from '../player/outfit';
 type Wardrobe = { look: Look; set(change: Partial<Look>): void };
 
 export function openArmeria(store: StoreMenu, weapons: Weapons, name: string) {
-  const cats = CATEGORIES.slice(1);
+  const cats = CATEGORIES;
   store.show(name, 'Armeria', () => cats.map((c) => {
-    const list = WEAPONS.filter((w) => w.cat === c.id);
+    const list = WEAPONS.filter((w) => w.cat === c.id && w.id !== 'none');
     const have = list.filter((w) => weapons.owned.has(w.id)).length;
     return { label: c.name, sub: `${have} su ${list.length}`, act: () => store.push(c.name, () => list.map((w): StoreRow => {
       const bars = weaponBars(w).slice(0, 3).map(([n, , t]) => `${n} ${t}`).filter((x) => !x.endsWith(' ')).join(' · ');

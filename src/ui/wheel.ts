@@ -1,7 +1,7 @@
-// Ruota delle armi e degli oggetti: otto spicchi (mani, sei categorie di armi, oggetti) attorno a un centro
+// Ruota delle armi e degli oggetti: otto spicchi (corpo a corpo, sei categorie di armi, oggetti) attorno a un centro
 // con nome, colpi o scorte e statistiche. Mentre è aperta il gioco va al rallentatore.
 // PC: tieni premuto Tab, muovi il mouse verso uno spicchio, rotella per cambiare arma nello spicchio, rilascia per prenderla.
-// Telefono: tocca l'arma in alto a destra, poi tocca o trascina su uno spicchio; le frecce al centro cambiano arma nello spicchio.
+// Telefono: tocca l'arma in alto a destra, poi tocca o trascina su uno spicchio; le frecce ai lati della ruota cambiano arma nello spicchio.
 import { WEAPONS, CATEGORIES, weaponBars, gunSvg, type Weapons } from '../player/weapons';
 import { ITEMS, type Items } from '../player/items';
 import { icon, type IconName } from './icons';
@@ -20,6 +20,7 @@ export class Wheel {
   private segs: SVGPathElement[] = [];
   private slots: HTMLElement[] = [];
   private center: HTMLElement;
+  private arrows: HTMLElement[] = [];
   private cursor = { x: 0, y: 0 };
   private dragging = false;
 
@@ -31,10 +32,12 @@ export class Wheel {
       const p = (r: number, a: number) => `${(200 + Math.cos(a) * r).toFixed(1)} ${(200 + Math.sin(a) * r).toFixed(1)}`;
       return `M${p(R1, a0)} A${R1} ${R1} 0 0 1 ${p(R1, a1)} L${p(R0, a1)} A${R0} ${R0} 0 0 0 ${p(R0, a0)}Z`;
     };
-    this.el.innerHTML = `<div class="wh-ring"><svg viewBox="0 0 400 400">${SLOTS.map((_, i) => `<path class="wh-seg" d="${seg(i)}"/>`).join('')}</svg><div class="wh-center"></div></div>`;
+    this.el.innerHTML = `<button class="wh-arrow l" aria-label="Arma precedente">${icon('left')}</button><div class="wh-ring"><svg viewBox="0 0 400 400">${SLOTS.map((_, i) => `<path class="wh-seg" d="${seg(i)}"/>`).join('')}</svg><div class="wh-center"></div></div><button class="wh-arrow r" aria-label="Arma successiva">${icon('right')}</button>`;
     hud.appendChild(this.el);
     this.ring = this.el.querySelector('.wh-ring')!;
     this.center = this.el.querySelector('.wh-center')!;
+    this.arrows = [...this.el.querySelectorAll('.wh-arrow')] as HTMLElement[];
+    this.arrows.forEach((b, i) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.cycle(i ? 1 : -1); }));
     this.segs = [...this.el.querySelectorAll('.wh-seg')] as SVGPathElement[];
     SLOTS.forEach((s, i) => {
       const a = (i / N) * Math.PI * 2 - Math.PI / 2;
@@ -63,8 +66,9 @@ export class Wheel {
     });
     this.el.addEventListener('pointermove', (e) => {
       if (document.pointerLockElement === this.canvas) return;
-      const p = pointAt(e);
-      if ((this.dragging || e.pointerType === 'mouse') && Math.hypot(p.x, p.y) > R0 * 0.7) this.highlight(p.x, p.y);
+      const p = pointAt(e), d = Math.hypot(p.x, p.y);
+      // fuori dalla ruota (verso le frecce) lo spicchio scelto non cambia
+      if ((this.dragging || e.pointerType === 'mouse') && d > R0 * 0.7 && d < R1 + 30) this.highlight(p.x, p.y);
     });
     this.el.addEventListener('pointerup', (e) => {
       if (!this.dragging) return;
@@ -161,19 +165,17 @@ export class Wheel {
     });
     // centro: cosa c'è nello spicchio scelto
     const e = this.chosen(this.hl), many = this.entries(this.hl).length > 1;
-    const arrows = many ? `<button class="wh-arrow l">${icon('left')}</button><button class="wh-arrow r">${icon('right')}</button>` : '';
+    for (const b of this.arrows) b.classList.toggle('off', !many);
     let body = `<b>${SLOTS[this.hl].name}</b><small>vuoto</small>`;
     if (e && 'w' in e) {
       const w = WEAPONS[e.w];
       body = `<small>${SLOTS[this.hl].name}</small><b>${w.name}</b>`;
-      if (e.w > 0) body += `<em>${this.weapons.ammoOf(w.id)} / ${w.mag}</em>` + weaponBars(w).slice(0, 4).map(([n, v, t]) => `<div class="bar"><span>${n}</span><i><u style="width:${Math.round(v * 100)}%"></u></i><em>${t}</em></div>`).join('');
+      if (e.w > 0) body += (w.melee ? '' : `<em>${this.weapons.ammoOf(w.id)} / ${w.mag}</em>`) + weaponBars(w).slice(0, 4).map(([n, v, t]) => `<div class="bar"><span>${n}</span><i><u style="width:${Math.round(v * 100)}%"></u></i><em>${t}</em></div>`).join('');
       else body += `<p>${w.desc}</p>`;
     } else if (e) {
       const it = ITEMS.find((i) => i.id === e.item)!;
       body = `<small>Oggetti</small><b>${it.name}</b><em>× ${this.items.count(it.id)}</em><p>${it.desc}</p>`;
     }
-    this.center.innerHTML = body + arrows;
-    this.center.querySelector('.l')?.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); this.cycle(-1); });
-    this.center.querySelector('.r')?.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); this.cycle(1); });
+    this.center.innerHTML = body;
   }
 }
