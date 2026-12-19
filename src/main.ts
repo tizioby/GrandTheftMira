@@ -37,7 +37,10 @@ import { openArmeria, openVestiti, openParrucchiere } from './ui/shops';
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const hud = document.getElementById('hud') as HTMLElement;
 const params = new URLSearchParams(location.search);
-const benching = import.meta.env.DEV && params.has('bench'); // prova automatica sul telefono (ui/bench.ts)
+// prova automatica sul telefono, solo col server di sviluppo (ui/bench.ts)
+const bench = import.meta.env.DEV ? await import('./ui/bench') : null;
+const benching = !!bench?.benchWanted();
+let frozen = false;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !(benching && params.has('noaa')), powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.95;
@@ -548,7 +551,7 @@ function frame() {
   if (store.open) { input.consumeAction(); input.consumeLook(); if (store.dressing) dressingView(); else { timer.getDelta(); renderer.render(interior.scene, camera); } return; }
   if (portrait.matches || pause.open || fullMap.open) { input.consumeAction(); input.mapPressed = false; return; }
   // con la ruota delle armi aperta il gioco va al rallentatore
-  const dt = Math.min(timer.getDelta(), 0.1) * (wheel.open ? 0.25 : 1);
+  const dt = frozen ? 1e-5 : Math.min(timer.getDelta(), 0.1) * (wheel.open ? 0.25 : 1);
   if (inGarage) {
     input.consumeAction(); input.consumeLook();
     garage.frame(dt, camera);
@@ -650,10 +653,13 @@ function frame() {
   debug.calls = renderer.info.render.calls; debug.tris = renderer.info.render.triangles;
 }
 renderer.setAnimationLoop(() => { prof.begin(); frame(); prof.end(); });
-if (benching) {
-  const go = setInterval(() => {
-    if (!ready || people.street.length < 8) return;
+if (bench && benching) {
+  // nel punto più lento del giro in auto misurato sull'iPhone, con la scena ferma
+  santiago.place(880, -87, Math.PI / 2); follow.yaw = santiago.heading + Math.PI; follow.snap();
+  const t0 = performance.now(), go = setInterval(() => {
+    if (!ready || portrait.matches || performance.now() - t0 < 6000 || world.pending || people.street.length < 8) return;
     clearInterval(go);
-    void import('./ui/bench').then((b) => b.runBench({ renderer, scene, people: people.root, props: props.root, cars: vehicles.root, city: world.root, santiago: santiago.root, sky: env.dome, sun: env.sun }));
+    frozen = true;
+    void bench.runBench({ renderer, scene, hud, people: people.root, props: props.root, cars: vehicles.root, city: world.root, santiago: santiago.root, sky: env.dome, sun: env.sun });
   }, 500);
 }
