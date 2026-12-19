@@ -4,9 +4,11 @@
 import * as THREE from 'three';
 
 /** da cambiare quando si vuole rifare la prova su ogni dispositivo */
-const VERSION = '3';
+const VERSION = '4';
 const KEY = 'gtm-bench';
 const q = new URLSearchParams(location.search);
+/** ?bench: scena ferma, una cosa spenta alla volta. Senza: giro in auto automatico, sempre uguale */
+export const benchStill = q.has('bench');
 /** indirizzo dedicato (/prova): Safari completa gli indirizzi già visitati e perde i parametri */
 export const benchWanted = () => q.has('bench') || location.pathname.endsWith('/prova') || (!['localhost', '127.0.0.1'].includes(location.hostname) && !q.has('gioca') && !q.has('prof') && localStorage.getItem(KEY) !== VERSION);
 
@@ -14,14 +16,53 @@ export interface BenchParts {
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; hud: HTMLElement;
   people: THREE.Object3D; props: THREE.Object3D; cars: THREE.Object3D; city: THREE.Object3D; santiago: THREE.Object3D; sky: THREE.Mesh; sun: THREE.DirectionalLight;
 }
+/** tappe del giro: le strade più lente misurate sull'iPhone, attorno a Mira Taglio */
+export const TOUR: [number, number][] = [[767, -51], [820, 39], [933, 19], [1077, -43], [1154, -100], [1078, -123], [880, -87], [767, -51]];
+const send = (o: object) => fetch(import.meta.env.BASE_URL + '__prof', { method: 'POST', body: JSON.stringify(o) }).catch(() => {});
+function label(text: string) {
+  const box = document.createElement('pre'); box.className = 'prof'; box.style.fontSize = '15px'; box.textContent = text; document.body.appendChild(box);
+  // velo trasparente: si può toccare lo schermo (per non farlo spegnere) senza muovere il gioco
+  const veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;z-index:399;touch-action:none'; document.body.appendChild(veil);
+  for (const e of ['pointerdown', 'touchstart']) veil.addEventListener(e, (ev) => ev.stopPropagation());
+  return { box, veil };
+}
+/** posizione lungo il percorso dopo s metri, con la direzione smussata nelle curve */
+function along(r: number[], s: number) {
+  for (let i = 2; i < r.length; i += 2) {
+    const dx = r[i] - r[i - 2], dz = r[i + 1] - r[i - 1], l = Math.hypot(dx, dz);
+    if (s <= l && l > 0) return { x: r[i - 2] + (dx * s) / l, z: r[i - 1] + (dz * s) / l };
+    s -= l;
+  }
+  return { x: r[r.length - 2], z: r[r.length - 1] };
+}
+/** guida l'auto lungo il percorso a 14 m/s e manda il riassunto dei fotogrammi; restituisce il passo da fare a ogni fotogramma */
+export function startTour(route: number[], length: number) {
+  const { box, veil } = label('Giro automatico');
+  const SPEED = 14, t: number[] = [];
+  let s = 0, last = 0, over = false;
+  return (dt: number, car: { place(x: number, z: number, h: number): void; vel: THREE.Vector2 }) => {
+    const now = performance.now();
+    if (last) t.push(now - last);
+    last = now;
+    s = Math.min(length, s + SPEED * dt);
+    const a = along(route, s), b = along(route, Math.min(length, s + 6));
+    if (b.x !== a.x || b.z !== a.z) { const h = Math.atan2(b.x - a.x, b.z - a.z); car.place(a.x, a.z, h); car.vel.set(Math.sin(h) * SPEED, Math.cos(h) * SPEED); }
+    const text = `Giro automatico ${Math.round((s / length) * 100)}%\ntocca lo schermo ogni tanto, così non si spegne`;
+    if (box.textContent !== text) box.textContent = text;
+    if (s < length || over) return;
+    over = true;
+    const o = [...t].sort((x, y) => x - y), n = t.length, over20 = t.filter((x) => x > 20).length;
+    localStorage.setItem(KEY, VERSION);
+    void send({ bench: 'GIRO', ms: +(t.reduce((x, y) => x + y, 0) / n).toFixed(2), p95: Math.round(o[Math.floor(n * 0.95)]), p99: Math.round(o[Math.floor(n * 0.99)]), max: Math.round(o[n - 1]), n, lenti: +((over20 / n) * 100).toFixed(1) })
+      .then(() => { veil.remove(); box.textContent = 'Prova finita! Ora puoi giocare.'; return wait(1500); })
+      .then(() => { location.href = '/?gioca'; });
+  };
+}
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function runBench(p: BenchParts) {
   const aa = !q.has('noaa');
-  const box = document.createElement('pre'); box.className = 'prof'; box.style.fontSize = '15px'; document.body.appendChild(box);
-  // velo trasparente: si può toccare lo schermo (per non farlo spegnere) senza muovere il gioco
-  const veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;z-index:399;touch-action:none'; document.body.appendChild(veil);
-  for (const e of ['pointerdown', 'touchstart']) veil.addEventListener(e, (ev) => ev.stopPropagation());
+  const { box, veil } = label('');
   const { renderer, scene, sun } = p;
   const px = renderer.getPixelRatio(), shadows = sun.castShadow;
   const size = (r: number) => { renderer.setPixelRatio(r); renderer.setSize(innerWidth, innerHeight, false); };
@@ -67,7 +108,6 @@ export async function runBench(p: BenchParts) {
     ['tutto 3', nothing],
   ];
   const tests: typeof all = aa ? all : [['senza antialias', nothing]];
-  const send = (o: object) => fetch(import.meta.env.BASE_URL + '__prof', { method: 'POST', body: JSON.stringify(o) }).catch(() => {});
   for (const [i, [name, on]] of tests.entries()) {
     box.textContent = `Prova automatica ${aa ? i + 1 : all.length + 1} di ${all.length + 1}\ntocca lo schermo ogni tanto, così non si spegne`;
     const off = on();

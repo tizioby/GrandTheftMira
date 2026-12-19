@@ -108,6 +108,12 @@ function garmentMaterial(spec: Spec, color: string) {
 }
 
 // ---------- il guardaroba ----------
+/**
+ * spazio che una maglia lascia ai pantaloni sotto: due misure sole (i pantaloni differiscono di pochi millimetri),
+ * così i gusci da calcolare sono meno della metà
+ */
+const legRoom = (look: Look) => { const o = SPECS[look.legs]?.offset ?? 0; return o === 0 ? 0 : o <= 0.016 ? 0.016 : 0.019; };
+
 export class Wardrobe {
   look: Look = { ...DEFAULT_LOOK };
   private body!: THREE.SkinnedMesh;
@@ -289,7 +295,7 @@ export class Wardrobe {
     for (const slot of ['legs', 'top', 'shoes'] as const) {
       const spec = SPECS[look[slot]];
       if (!spec) continue;
-      const under = slot === 'top' && !spec.tucked ? SPECS[look.legs]?.offset ?? 0 : 0;
+      const under = slot === 'top' && !spec.tucked ? legRoom(look) : 0;
       const sh = this.shellGeo(spec, look[slot], under);
       for (let i = 0; i < covered.length; i++) covered[i] |= sh.covered[i];
       const mk = `${look[slot]}|${look[`${slot}Color`]}`;
@@ -411,7 +417,7 @@ export class Wardrobe {
     for (const slot of ['legs', 'top', 'shoes'] as const) {
       const spec = SPECS[look[slot]];
       if (!spec) continue;
-      const under = slot === 'top' && !spec.tucked ? SPECS[look.legs]?.offset ?? 0 : 0;
+      const under = slot === 'top' && !spec.tucked ? legRoom(look) : 0;
       out.push({ k: `${look[slot]}|${under}`, spec, id: look[slot], under });
     }
     return out;

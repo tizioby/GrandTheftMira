@@ -128,14 +128,46 @@ export function buildShell(b: BodyData, spec: Spec, id: string, under: number): 
   for (;;) { const r = g.next(); if (r.done) return r.value; }
 }
 
+/**
+ * Raggio contro i triangoli del capo, numeri soltanto: il Raycaster di three.js qui costava fino a 1 s a capo sull'iPhone.
+ * Restituisce il triangolo più vicino (posizione nell'indice) e la distanza.
+ */
+function caster(pos: Float32Array, idx: number[]) {
+  const n = idx.length / 3, T = new Float64Array(n * 9), S = new Float64Array(n * 4);
+  for (let t = 0; t < n; t++) {
+    const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
+    let r = 0;
+    for (let k = 0; k < 3; k++) {
+      const A = pos[a + k], m = (S[t * 4 + k] = (A + pos[b + k] + pos[c + k]) / 3);
+      T[t * 9 + k] = A; T[t * 9 + 3 + k] = pos[b + k] - A; T[t * 9 + 6 + k] = pos[c + k] - A;
+      r += Math.max((A - m) ** 2, (pos[b + k] - m) ** 2, (pos[c + k] - m) ** 2);
+    }
+    S[t * 4 + 3] = r + 1e-9; // sfera attorno al triangolo (raggio al quadrato, per eccesso)
+  }
+  return (o: THREE.Vector3, d: THREE.Vector3, far: number) => {
+    let best = -1, bd = far;
+    for (let t = 0; t < n; t++) {
+      const sx = S[t * 4] - o.x, sy = S[t * 4 + 1] - o.y, sz = S[t * 4 + 2] - o.z, along = sx * d.x + sy * d.y + sz * d.z;
+      if (sx * sx + sy * sy + sz * sz - along * along > S[t * 4 + 3]) continue;
+      const i = t * 9, ax = T[i + 3], ay = T[i + 4], az = T[i + 5], bx = T[i + 6], by = T[i + 7], bz = T[i + 8];
+      const px = d.y * bz - d.z * by, py = d.z * bx - d.x * bz, pz = d.x * by - d.y * bx, det = ax * px + ay * py + az * pz;
+      if (det === 0) continue;
+      const wx = o.x - T[i], wy = o.y - T[i + 1], wz = o.z - T[i + 2], u = (wx * px + wy * py + wz * pz) / det;
+      if (u < 0 || u > 1) continue;
+      const qx = wy * az - wz * ay, qy = wz * ax - wx * az, qz = wx * ay - wy * ax, v = (d.x * qx + d.y * qy + d.z * qz) / det;
+      if (v < 0 || u + v > 1) continue;
+      const l = (bx * qx + by * qy + bz * qz) / det;
+      if (l >= 0 && l < bd) { bd = l; best = t * 3; }
+    }
+    return best < 0 ? null : { t: best, d: bd };
+  };
+}
+
 /** contesto per le ricette dei dettagli: superficie del capo nella posa di riposo */
 function ctx(b: BodyData, pos: Float32Array, nrm: Float32Array, idx: number[], cover: Float32Array): Ctx {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setIndex(idx.slice());
-  geo.computeBoundingSphere();
-  const probe = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-  const ray = new THREE.Raycaster();
+  const hitTri = caster(pos, idx);
   const tri = new THREE.Triangle(), bc = new THREE.Vector3();
   const bone = (name: string) => { const p = b.bones[name]; return p ? new THREE.Vector3(p[0], p[1], p[2]) : new THREE.Vector3(); };
   const torsoBones = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head'].map(bone).sort((x, y) => x.y - y.y);
@@ -158,19 +190,17 @@ function ctx(b: BodyData, pos: Float32Array, nrm: Float32Array, idx: number[], c
       return pts[k].clone().lerp(pts[k + 1], s - k);
     },
     cast: (origin, dir): Hit | null => {
-      ray.set(origin, dir.clone().normalize());
-      ray.far = 0.6;
-      const h = ray.intersectObject(probe, false)[0];
-      if (!h?.face) return null;
-      const { a, b: bb, c } = h.face;
+      const rd = dir.clone().normalize(), h = hitTri(origin, rd, 0.6);
+      if (!h) return null;
+      const a = idx[h.t], bb = idx[h.t + 1], c = idx[h.t + 2], point = origin.clone().addScaledVector(rd, h.d);
       tri.setFromAttributeAndIndices(geo.getAttribute('position') as THREE.BufferAttribute, a, bb, c);
-      tri.getBarycoord(h.point, bc);
+      tri.getBarycoord(point, bc);
       const n = new THREE.Vector3();
       for (const [v, w] of [[a, bc.x], [bb, bc.y], [c, bc.z]]) n.x += nrm[v * 3] * w, n.y += nrm[v * 3 + 1] * w, n.z += nrm[v * 3 + 2] * w;
       n.normalize();
-      if (n.dot(ray.ray.direction) < 0) n.negate();
+      if (n.dot(rd) < 0) n.negate();
       const vi = bc.x >= bc.y && bc.x >= bc.z ? a : bc.y >= bc.z ? bb : c;
-      return { p: h.point.clone(), n, vi };
+      return { p: point, n, vi };
     },
     covered: () => {
       const out: { p: THREE.Vector3; vi: number }[] = [];

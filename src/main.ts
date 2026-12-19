@@ -41,6 +41,8 @@ const params = new URLSearchParams(location.search);
 const bench = import.meta.env.DEV ? await import('./ui/bench') : null;
 const benching = !!bench?.benchWanted();
 let frozen = false;
+/** giro in auto automatico della prova: muove l'auto al posto del giocatore */
+let pilot: ((dt: number, c: Car) => void) | null = null;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !(benching && params.has('noaa')), powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.95;
@@ -615,7 +617,8 @@ function frame() {
     }
     insideCar = driving;
     // l'auto guidata si muove prima del traffico, che poi disegna le ruote di tutte (prima restavano indietro di un fotogramma)
-    if (car) car.update(dt, { throttle: input.move.y, steer: input.move.x, handbrake: input.brake }, world);
+    if (car && pilot) pilot(dt, car);
+    else if (car) car.update(dt, { throttle: input.move.y, steer: input.move.x, handbrake: input.brake }, world);
     people.update(dt, here.x, here.z, null);
     vehicles.update(dt, here.x, here.z, car, people.positions());
     if (car) {
@@ -654,11 +657,22 @@ function frame() {
 }
 renderer.setAnimationLoop(() => { prof.begin(); frame(); prof.end(); });
 if (bench && benching) {
-  // nel punto più lento del giro in auto misurato sull'iPhone, con la scena ferma
-  santiago.place(880, -87, Math.PI / 2); follow.yaw = santiago.heading + Math.PI; follow.snap();
+  // con ?bench la scena ferma nel punto più lento misurato sull'iPhone, altrimenti il giro in auto
+  const [x0, z0] = bench.benchStill ? [880, -87] : bench.TOUR[0];
+  santiago.place(x0, z0, Math.PI / 2); follow.yaw = santiago.heading + Math.PI; follow.snap();
   const t0 = performance.now(), go = setInterval(() => {
     if (!ready || portrait.matches || performance.now() - t0 < 6000 || world.pending || people.street.length < 8) return;
     clearInterval(go);
+    if (!bench.benchStill) {
+      void (async () => {
+        const { findRoute, routeLength } = await import('./world/route'), r: number[] = [];
+        for (let i = 1; i < bench.TOUR.length; i++) { const [a, b] = [bench.TOUR[i - 1], bench.TOUR[i]]; r.push(...((await findRoute({ x: a[0], z: a[1] }, { x: b[0], z: b[1] })) ?? [])); }
+        const mo = MODELS[0], c = vehicles.add(new Car(mo, mo.paints[0]));
+        c.place(r[0], r[1], 0); toggleCar(c); follow.snap();
+        pilot = bench.startTour(r, routeLength(r));
+      })();
+      return;
+    }
     frozen = true;
     void bench.runBench({ renderer, scene, hud, people: people.root, props: props.root, cars: vehicles.root, city: world.root, santiago: santiago.root, sky: env.dome, sun: env.sun });
   }, 500);
