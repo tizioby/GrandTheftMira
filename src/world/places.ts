@@ -2,13 +2,16 @@
 // Sono due edifici veri della mappa: a caricamento gli si dà un ingresso come ai negozi (porta e insegna).
 import { shopDoor, type BuildingData } from './buildings';
 
-export interface Place { t: 'casa' | 'officina'; n: string; /** centro dell'edificio */ cx: number; cz: number; /** punto della porta */ x: number; z: number }
+export interface Place { t: 'casa' | 'officina' | 'caserma'; n: string; /** centro dell'edificio */ cx: number; cz: number; /** punto della porta */ x: number; z: number }
 export const HOME: Place = { t: 'casa', n: 'Casa di Nicolò', cx: 3063.7, cz: -1650.9, x: 3049.4, z: -1672.4 };
 export const GARAGE: Place = { t: 'officina', n: 'Officina Cozzi', cx: 3071.6, cz: -1691.3, x: 3069.2, z: -1697.3 };
-export const PLACES = [HOME, GARAGE];
+/** caserma della polizia (posto inventato, in un edificio vicino alla piazza): da qui si esce dopo un arresto */
+export const STATION: Place = { t: 'caserma', n: 'Polizia', cx: 85.1, cz: 8.8, x: 83.6, z: 4.7 };
+export const PLACES = [HOME, GARAGE, STATION];
 const POLY: Record<string, BuildingData> = {
   casa: { p: [3053, -1674.8, 3069.4, -1649.5, 3070.5, -1650.1, 3076.8, -1640.5, 3075.4, -1639.6, 3077.7, -1636.1, 3072.3, -1632.7, 3061.9, -1648.9, 3059.2, -1647.2, 3050.7, -1660.2, 3051.6, -1660.8, 3045.7, -1670], h: 12.8, l: 4, k: 'res', r: '', c: 0 },
   officina: { p: [3056, -1692.1, 3082.4, -1702.5, 3087.2, -1690.6, 3060.8, -1680.2], h: 7.2, l: 1, k: 'ind', r: '', c: 0 },
+  caserma: { p: [73.1, 5.9, 94.1, 3.5, 94.1, 4.6, 94.6, 8.3, 95.1, 13.2, 72.7, 15.7, 72.1, 10.3], h: 9.7, l: 3, k: 'res', r: 'hip', c: 708 },
 };
 /** ingresso del posto anche se il suo blocco non è caricato (per il risveglio a casa) */
 export function placeDoor(p: Place) { return shopDoor({ ...POLY[p.t], s: { t: p.t, n: p.n, x: p.x, z: p.z } })!; }

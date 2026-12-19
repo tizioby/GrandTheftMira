@@ -7,6 +7,7 @@ import type { ChunkManager } from '../world/chunks';
 import { TRAFFIC_ROADS, pickModel, type PropRenderer, type Props } from '../world/props';
 import { Car, WheelPool } from './car';
 import { MODELS } from './models';
+import type { LineData } from '../world/terrain';
 import { buildRoadGraph, nodeKey, type RoadNode } from '../world/roadgraph';
 
 type Node = RoadNode;
@@ -20,7 +21,10 @@ export class Vehicles {
   readonly pool = new WheelPool();
   readonly cars: Car[] = [];
   private ai = new Map<Car, Ai>();
-  private edges: [Node, Node, number][] = [];
+  /** tratti di strada carrabile (nodi, larghezza, strada) e nodi del grafo: li usa anche la polizia */
+  edges: [Node, Node, number, LineData][] = [];
+  graph = new Map<string, Node>();
+  maxTraffic = MAX_TRAFFIC;
   private graphVersion = -1;
   /** chiamato quando Santiago prende un'auto del traffico: il guidatore scende */
   onDriverOut?: (car: Car) => void;
@@ -81,10 +85,26 @@ export class Vehicles {
     if (this.ai.delete(car)) this.onDriverOut?.(car);
   }
 
+  /** una pattuglia del traffico passa alla polizia */
+  release(car: Car) { this.ai.delete(car); }
+  /** un'auto che nessuno guida più entra nel traffico, sul tratto più vicino */
+  adopt(car: Car) {
+    let best: Ai | null = null, bd = 25;
+    for (const [a, b, w] of this.edges) {
+      const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((car.pos.x - a.x) * dx + (car.pos.z - a.z) * dz) / l2));
+      const d = Math.hypot(car.pos.x - a.x - dx * t, car.pos.z - a.z - dz * t);
+      if (d >= bd) continue;
+      const fwd = dx * Math.sin(car.heading) + dz * Math.cos(car.heading) >= 0;
+      bd = d; best = { from: fwd ? a : b, to: fwd ? b : a, w, turn: 0, stuck: 0 };
+    }
+    if (best) this.ai.set(car, best);
+  }
+
   // ---------- grafo delle strade ----------
   private buildGraph() {
     const g = buildRoadGraph(this.world.chunks, (r) => !r.nr && TRAFFIC_ROADS.has(r.t ?? ''));
-    this.edges = g.edges.map(([a, b, r]) => [a, b, r.w]);
+    this.edges = g.edges.map(([a, b, r]) => [a, b, r.w, r]);
+    this.graph = g.map;
     // le auto del traffico ritrovano i loro nodi nel grafo nuovo
     for (const [car, ai] of this.ai) {
       const a = g.map.get(nodeKey(ai.from.x, ai.from.z)), b = g.map.get(nodeKey(ai.to.x, ai.to.z));
@@ -143,13 +163,13 @@ export class Vehicles {
     this.world.dynamic = this.cars.map((c) => c.rect);
     for (const c of [...this.cars]) {
       const d = Math.hypot(c.pos.x - px, c.pos.z - pz);
-      if (c !== driving && !c.owned && d > (this.ai.has(c) ? DESPAWN : 320)) { this.remove(c); continue; }
+      if (c !== driving && !c.owned && !c.controlled && d > (this.ai.has(c) ? DESPAWN : 320)) { this.remove(c); continue; }
       const ai = this.ai.get(c);
       if (ai) this.drive(c, ai, dt, people, px, pz, d);
-      else if (c !== driving) c.update(dt, null, this.world);
+      else if (c !== driving && !c.controlled) c.update(dt, null, this.world);
     }
     let traffic = this.ai.size;
-    for (let n = 0; n < 2 && traffic < MAX_TRAFFIC; n++, traffic++) this.spawn(px, pz, traffic < MAX_TRAFFIC / 2 ? 25 : SPAWN_MIN);
+    for (let n = 0; n < 2 && traffic < this.maxTraffic; n++, traffic++) this.spawn(px, pz, traffic < MAX_TRAFFIC / 2 ? 25 : SPAWN_MIN);
     this.pool.begin();
     for (const c of this.cars) { const d = Math.hypot(c.pos.x - px, c.pos.z - pz); if (d < 180) c.drawWheels(this.pool, d > 22); }
     this.pool.end();

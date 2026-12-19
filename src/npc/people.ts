@@ -20,7 +20,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROAD_Y } from '../world/terrain';
 
 type Anim = 'Idle_Loop' | 'Walk_Loop' | 'Jog_Fwd_Loop' | 'Sprint_Loop';
-type State = 'walk' | 'idle' | 'flee' | 'hands' | 'down' | 'stand' | 'wander' | 'armed';
+type State = 'walk' | 'idle' | 'flee' | 'hands' | 'down' | 'stand' | 'wander' | 'armed' | 'go';
 
 interface Template { scene: THREE.Object3D; clips: THREE.AnimationClip[]; wardrobe: Wardrobe; female: boolean; starters: Look[] }
 
@@ -30,6 +30,27 @@ const HAIR_F = ['Hair_Long', 'Hair_Buns', 'Hair_BuzzedFemale', 'Hair_Long', 'Hai
 const TOPS = ['tshirt', 'polo', 'shirt', 'hoodie', 'tracktop', 'jacket', 'leather', 'tank'];
 const LEGS = ['jeans', 'cargo', 'chino', 'track', 'shorts', 'jeans', 'chino'];
 const SHOES = ['sneakers', 'hightop', 'boots', 'dress', 'sneakers'];
+/** divisa degli agenti, e quella della squadra speciale */
+const UNIFORM: Look = { hair: 'Hair_Buzzed', hairColor: '#1a1a1a', beard: false, top: 'jacket', topColor: '#1c2f57', legs: 'cargo', legsColor: '#2a3550', shoes: 'boots', shoesColor: '#151515' };
+const SQUAD: Look = { ...UNIFORM, topColor: '#17181c', legsColor: '#17181c' };
+/** berretto d'ordinanza: calotta, fascia e visiera (colori nei vertici) */
+let capGeo: THREE.BufferGeometry | null = null;
+const CAP_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+function cap() {
+  if (capGeo) return capGeo;
+  const part = (g: THREE.BufferGeometry, hex: number) => {
+    const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv');
+    return g;
+  };
+  return (capGeo = mergeGeometries([
+    part(new THREE.CylinderGeometry(0.108, 0.106, 0.05, 18).scale(1, 1, 1.18), 0xf2f4f7),
+    part(new THREE.CylinderGeometry(0.135, 0.112, 0.055, 18).scale(1, 1, 1.15).translate(0, 0.05, 0.004), 0x1c2f57),
+    part(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 18, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 0.95).rotateX(0.28).translate(0, -0.03, 0.085), 0x101116),
+    part(new THREE.BoxGeometry(0.035, 0.035, 0.012).translate(0, 0.02, 0.13), 0xd9b23a),
+  ])!);
+}
 /** aspetti preparati durante il caricamento, per ognuno dei due corpi */
 const STARTERS = 4;
 function randomLook(female: boolean): Look {
@@ -131,6 +152,14 @@ export class Person {
   private aimAt = new THREE.Vector3();
   /** testa esplosa */
   headless = false;
+  /** agente di polizia: si muove come dice police.ts */
+  cop = false;
+  /** agente: dove va (v = velocità, 0 = fermo e girato da quella parte), se vede Santiago, prossima occhiata */
+  goal: { x: number; z: number; v: number } | null = null;
+  sees = false;
+  lookT = 0;
+  /** muore (lo sa la polizia) */
+  onDeath?: (p: Person) => void;
   /** posto fisso (negoziante) */
   home: { x: number; z: number; heading: number } | null = null;
 
@@ -165,7 +194,7 @@ export class Person {
 
   place(x: number, z: number, heading: number) { this.pos.set(x, 0, z); this.heading = heading; this.sync(); }
   headPos(out: THREE.Vector3) { return this.neck[1].getWorldPosition(out).add(_a.set(0, 0.1, 0)); }
-  set shadows(on: boolean) { for (const m of this.meshes) m.castShadow = on; }
+  set shadows(on: boolean) { for (const m of this.meshes) m.castShadow = on && !(this.cop && this.details.includes(m)); }
   /** occhi e sopracciglia: inutili da lontano (due disegni in meno a testa) */
   set face(on: boolean) { for (const m of this.details) m.visible = on; }
   get alive() { return this.state !== 'down'; }
@@ -176,15 +205,39 @@ export class Person {
     if (this.state === 'armed') return true;
     this.brave ??= Math.random() < this.braveP;
     if (!this.brave) return false;
+    this.draw(pick(SIDEARMS), fx);
+    this.threat.set(x, z);
+    return true;
+  }
+  /** tira fuori l'arma */
+  draw(g: { id: string; dmg: number; rps: number }, fx: THREE.Group) {
     if (!this.gun) {
-      const g = pick(SIDEARMS), mesh = new THREE.Mesh(gunGeo(g.id), GUN_MAT);
+      const mesh = new THREE.Mesh(gunGeo(g.id), GUN_MAT);
       mesh.castShadow = true; mesh.visible = false;
       this.gun = { mesh, dmg: g.dmg, rps: g.rps };
     }
+    this.gun.mesh.geometry = gunGeo(g.id); this.gun.dmg = g.dmg; this.gun.rps = g.rps;
     fx.add(this.gun.mesh);
     this.state = 'armed'; this.giveT = 0; this.armT = 0; this.blindT = 0; this.shotT = DRAW + 0.15 + Math.random() * 0.3;
-    this.threat.set(x, z);
-    return true;
+  }
+  /** agente: mette via l'arma */
+  holster() { this.chase = false; this.state = 'go'; }
+  /** mette il berretto sull'osso della testa */
+  wearCap() {
+    this.root.updateMatrixWorld(true);
+    const h = this.neck[1], m = new THREE.Mesh(cap(), CAP_MAT);
+    // in un inseguimento ce ne sono sei vicini: modello leggero già da 6 m, e da lontano niente occhi né capelli
+    for (const q of this.meshes) {
+      if ((q as THREE.SkinnedMesh).isSkinnedMesh) useLod(q, 6);
+      else if (!this.details.includes(q)) { q.castShadow = false; this.details.push(q); }
+    }
+    m.position.copy(this.headPos(new THREE.Vector3())).y += 0.075 * this.height;
+    m.position.z += 0.012;
+    m.scale.setScalar(this.height);
+    m.updateMatrix();
+    m.applyMatrix4(h.matrixWorld.clone().invert());
+    h.add(m);
+    this.meshes.push(m);
   }
   /** ogni frame mentre combatte: sta di fronte al bersaglio e spara se lo vede. Ritorna il colpo sparato. */
   fight(dt: number, target: THREE.Vector3, moving: number, canHit: boolean, world: Collider): NpcShot | null {
@@ -197,12 +250,12 @@ export class Person {
       .some((p) => (world.topOf?.(p) ?? Infinity) > 1.3 && segmentHitsPoly(this.pos.x, this.pos.z, target.x, target.z, p) < 1);
     this.blindT = sees ? 0 : this.blindT + dt;
     this.chase = !this.home && this.armT > DRAW && (!sees || d > 14) && d > 3;
-    if (this.blindT > GIVE_UP_FIGHT) { this.calm(); return null; }
+    if (this.blindT > GIVE_UP_FIGHT && !this.cop) { this.calm(); return null; }
     this.aimAt.copy(target);
     if (!sees || this.shotT > 0 || this.armT < DRAW) return null;
     this.shotT = (1 / g.rps) * (0.8 + Math.random() * 0.5);
     // da vicino prende spesso, da lontano o se Santiago corre molto meno
-    const hit = Math.random() < Math.max(0.12, 0.7 - d * 0.03) * (moving > 4.5 ? 0.5 : moving > 2.5 ? 0.75 : 1);
+    const hit = Math.random() < Math.max(0.12, 0.7 - d * 0.03) * (this.cop ? 0.55 : 1) * (moving > 4.5 ? 0.5 : moving > 2.5 ? 0.75 : 1);
     const from = g.mesh.localToWorld(new THREE.Vector3(0, 0.06, 0.2)), to = target.clone();
     if (!hit) to.add(new THREE.Vector3((Math.random() - 0.5) * 1.6, 0.3 + Math.random() * 0.6, (Math.random() - 0.5) * 1.6)).addScaledVector(new THREE.Vector3(dx / d, 0, dz / d), 4);
     return { from, to, dmg: g.dmg, hit };
@@ -226,7 +279,7 @@ export class Person {
     if (!this.alive) { this.spinV += (Math.random() - 0.5) * 2; return false; }
     this.hp -= damage;
     if (this.hp <= 0) { this.die(dir.x, dir.z, 1.2 + damage / 60); return true; }
-    if (this.state === 'armed') { this.flinch = 0.3; this.flinchDir.set(dir.x, dir.z).normalize(); this.shotT = Math.max(this.shotT, 0.35); return false; }
+    if (this.state === 'armed' || this.cop) { this.flinch = 0.3; this.flinchDir.set(dir.x, dir.z).normalize(); this.shotT = Math.max(this.shotT, 0.35); return false; }
     // ferito: sobbalza e scappa via dal tiratore
     this.flinch = 0.3; this.flinchDir.set(dir.x, dir.z).normalize();
     this.flee(this.pos.x - dir.x * 10, this.pos.z - dir.z * 10, 18);
@@ -254,6 +307,8 @@ export class Person {
   private die(dx: number, dz: number, push: number) {
     const l = Math.hypot(dx, dz) || 1;
     this.state = 'down'; this.timer = 0; this.hp = 0; this.giveT = 0;
+    this.sees = false; this.goal = null;
+    this.onDeath?.(this);
     this.fallDir.set(dx / l, dz / l);
     this.push = push; this.tilt = 0.12; this.tiltV = 0.8 + push * 0.45;
     this.spinV = (Math.random() - 0.5) * 2.5;
@@ -341,8 +396,17 @@ export class Person {
         break;
       case 'armed':
         turnTo = Math.atan2(this.threat.x - this.pos.x, this.threat.y - this.pos.z) + (this.chase && this.stuck > 0.3 ? (this.side * Math.PI) / 2.5 : 0);
-        want = this.chase ? 3 : 0;
+        want = this.chase ? (this.cop ? 4.4 : 3) : 0;
         break;
+      case 'go': {
+        // agente: verso dove gli dice police.ts, girando attorno agli ostacoli
+        const g = this.goal;
+        if (!g) break;
+        turnTo = Math.atan2(g.x - this.pos.x, g.z - this.pos.z) + (g.v && this.stuck > 0.25 ? (this.side * Math.PI) / 2.3 : 0);
+        want = Math.hypot(g.x - this.pos.x, g.z - this.pos.z) < 0.6 ? 0 : g.v;
+        if (this.stuck > 1.6) { this.side = -this.side; this.stuck = 0.3; }
+        break;
+      }
       case 'down': {
         this.timer += dt * 2; // conta il tempo da a terra (timer cresce)
         this.fall(dt, world);
@@ -352,7 +416,7 @@ export class Person {
     if (this.flinch > 0) this.flinch -= dt;
     if (turnTo !== null) {
       const d = Math.atan2(Math.sin(turnTo - this.heading), Math.cos(turnTo - this.heading));
-      this.heading += d * Math.min(1, dt * (this.state === 'flee' || this.state === 'armed' ? 8 : 5));
+      this.heading += d * Math.min(1, dt * (this.state === 'flee' || this.state === 'armed' || this.state === 'go' ? 8 : 5));
     }
     this.speed += (want - this.speed) * Math.min(1, dt * 6);
     if (this.speed > 0.01 && this.state !== 'down') {
@@ -522,7 +586,7 @@ export class Person {
     this.root.removeFromParent();
     this.gun?.mesh.removeFromParent();
     // ogni scheletro ha una texture delle ossa sulla scheda grafica: va liberata
-    for (const m of this.meshes) (m as THREE.SkinnedMesh).skeleton?.dispose();
+    for (const m of this.meshes) (m as THREE.SkinnedMesh).skeleton?.dispose?.();
     // le geometrie dei vestiti e i materiali sono condivisi; l'indice del corpo è in cache
   }
 }
@@ -682,6 +746,11 @@ export class People {
   onEmptyTill?: () => void;
   /** dove sta Santiago, quanto corre e se lo si può colpire (non in auto, non morto): lo dice main */
   readonly foe = { pos: new THREE.Vector3(), speed: 0, ok: false };
+  /** quanti passanti al massimo (meno durante un inseguimento) */
+  maxStreet = MAX_STREET;
+  /** qualcuno è morto, o è stato ferito ma è vivo (per la polizia) */
+  onDeath?: (p: Person) => void;
+  onHurt?: (p: Person) => void;
   /** un passante ha sparato */
   onShot?: (s: NpcShot) => void;
   /** il negoziante (primo della lista nei negozi) */
@@ -735,6 +804,7 @@ export class People {
       // alcuni aspetti pronti subito (durante il caricamento), così i primi passanti sono già vari
       for (let i = 0; i < STARTERS; i++) { const l = randomLook(female); tp.starters.push(l); wardrobe.prepare(l); }
       // nel worker (in parallelo al caricamento); senza worker qui, tutto insieme
+      wardrobe.prepare(UNIFORM);
       while (wardrobe.warming) wardrobe.warm(1000);
       await wardrobe.whenReady();
       // tutti gli altri vestiti si preparano poi in sottofondo nel worker, senza toccare i fotogrammi
@@ -743,17 +813,36 @@ export class People {
   }
 
   /** un passante nuovo con un aspetto a caso */
-  create() {
+  create(dressed?: Look) {
     const t = pick(this.templates);
     // solo vestiti già calcolati: così nascere costa meno di un millisecondo (prima 20-60 ms, gli scatti in giro)
     let look = randomLook(t.female);
     for (let i = 0; i < 30 && !t.wardrobe.ready(look); i++) look = randomLook(t.female);
     if (!t.wardrobe.ready(look)) look = { ...pick(t.starters), hairColor: pick(COLORS.hair), topColor: pick(COLORS.top), legsColor: pick(COLORS.legs), shoesColor: pick(COLORS.shoes) };
+    if (dressed) look = { ...dressed, hair: t.female ? 'Hair_BuzzedFemale' : dressed.hair, hairColor: pick(COLORS.hair) };
     const p = new Person(t, look, pick(SKIN));
+    p.onDeath = (q) => this.onDeath?.(q);
     // la pozza sotto il busto (il corpo cade ruotando attorno ai piedi)
     p.onLand = (q) => this.blood.pool(q.pos.x + q.fallDir.x * 0.95 * q.height, q.pos.z + q.fallDir.y * 0.95 * q.height, this.shop.includes(q) ? 0.02 : undefined);
     return p;
   }
+
+  /** un agente in (x, z): in strada, o dentro un negozio */
+  addCop(x: number, z: number, heading: number, special = false, room?: Interior) {
+    const p = this.create(special ? SQUAD : UNIFORM);
+    p.cop = true; p.hp = special ? 170 : 120; p.state = 'go';
+    p.wearCap();
+    p.place(x, z, heading);
+    if (room) { this.shop.push(p); room.scene.add(p.root); } else { this.street.push(p); this.root.add(p.root); }
+    return p;
+  }
+  /** toglie subito un agente (risalito in auto, o non serve più) */
+  dropCop(p: Person) {
+    const i = this.street.indexOf(p);
+    if (i >= 0) { this.street.splice(i, 1); p.dispose(); }
+  }
+  /** caccia finita: l'agente rimasto a piedi se ne va sul marciapiede come un passante */
+  releaseCop(p: Person) { if (p.alive) { p.goal = null; p.sees = false; p.state = 'walk'; p.lost = true; } }
 
   private spawnStreet(px: number, pz: number, minD: number) {
     const E = this.graph.edges;
@@ -842,7 +931,7 @@ export class People {
   /** tutti quelli entro r metri da (x, z) che vedono o sentono: scappano */
   scare(x: number, z: number, r: number, list = this.street) {
     for (const p of list) {
-      if (!p.alive || p.state === 'hands' || p.state === 'armed' || p.home) continue;
+      if (!p.alive || p.cop || p.state === 'hands' || p.state === 'armed' || p.home) continue;
       const d = Math.hypot(p.pos.x - x, p.pos.z - z);
       if (d < r) p.flee(x, z);
     }
@@ -850,7 +939,7 @@ export class People {
   /** chi vede un'arma in mano a qualcuno in (x, z): scappa solo se è a pochi passi e guarda da quella parte (o se gli è addosso) */
   seeGun(x: number, z: number, list: Person[]) {
     for (const p of list) {
-      if (!p.alive || p.state === 'flee' || p.state === 'hands' || p.state === 'armed' || p.home) continue;
+      if (!p.alive || p.cop || p.state === 'flee' || p.state === 'hands' || p.state === 'armed' || p.home) continue;
       const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
       if (d > SEE_GUN) continue;
       const facing = (dx * Math.sin(p.heading) + dz * Math.cos(p.heading)) / (d || 1);
@@ -870,7 +959,7 @@ export class People {
   aimedAt(target: Person | null, x: number, z: number, list: Person[]) {
     if (target && target.alive && !this.givesUp(target, x, z)) target = null;
     for (const p of list) {
-      if (p.state === 'armed') continue;
+      if (p.state === 'armed' || p.cop) continue;
       if (p === target && p.alive) {
         if (p.state !== 'hands' && p.fightBack(x, z, this.fx)) continue;
         if (p.state !== 'hands') { p.state = 'hands'; p.timer = 0; }
@@ -905,6 +994,7 @@ export class People {
       // un po' oltre l'ingombro: chi sta a piedi viene già tenuto fuori dalla sagoma dell'auto
       if (Math.abs(lx) > c.model.W / 2 + RADIUS + 0.1 || Math.abs(lz) > c.model.L / 2 + RADIUS + 0.15) continue;
       // quasi ferma: lo urta appena, si sposta e scappa
+      if (v < 3 && p.cop) continue;
       if (v < 3) { p.flee(c.pos.x, c.pos.z, 6); continue; }
       const side = Math.abs(lx) < 0.1 ? (Math.random() < 0.5 ? 1 : -1) : Math.sign(lx);
       // colpito dal muso (o dalla coda in retromarcia) parte più veloce dell'auto; strisciato dal fianco va soprattutto di lato
@@ -919,7 +1009,8 @@ export class People {
   shoot(p: Person, point: THREE.Vector3, dir: THREE.Vector3, damage: number) {
     const head = point.y > 1.5 * p.height;
     const killed = p.hit(head ? damage * 3 : damage, dir);
-    if (!killed) p.fightBack(this.foe.pos.x, this.foe.pos.z, this.fx); // ferito: c'è chi risponde al fuoco
+    if (!killed) this.onHurt?.(p);
+    if (!killed && !p.cop) p.fightBack(this.foe.pos.x, this.foe.pos.z, this.fx); // ferito: c'è chi risponde al fuoco
     this.blood.spray(point, dir, head ? 26 : 16);
     return killed;
   }
@@ -1015,19 +1106,19 @@ export class People {
     }
     for (let i = this.street.length - 1; i >= 0; i--) {
       const p = this.street[i], d = Math.hypot(p.pos.x - px, p.pos.z - pz);
-      if (d > DESPAWN || (p.state === 'down' && p.timer > 60 && d > 30)) { p.dispose(); this.street.splice(i, 1); continue; }
+      if (d > (p.cop ? 170 : DESPAWN) || (p.state === 'down' && p.timer > 60 && d > 30)) { p.dispose(); this.street.splice(i, 1); continue; }
       if (p.lost) { p.lost = false; this.anchor(p); }
       this.fighting(p, dt, this.world);
       p.update(dt, this.world, d > 30);
       p.shadows = d < 15;
-      p.face = d < 40;
+      p.face = d < (p.cop ? 5 : 40);
     }
-    const alive = this.street.filter((p) => p.state !== 'down').length;
-    if (alive < MAX_STREET) this.spawnStreet(px, pz, alive < MAX_STREET / 2 ? 12 : SPAWN_MIN);
+    const alive = this.street.filter((p) => p.state !== 'down' && !p.cop).length;
+    if (alive < this.maxStreet) this.spawnStreet(px, pz, alive < MAX_STREET / 2 ? 12 : SPAWN_MIN);
   }
 
   private fighting(p: Person, dt: number, world: Collider) {
-    if (p.state !== 'armed') return;
+    if (p.state !== 'armed' || p.cop) return; // gli agenti li muove police.ts
     const s = p.fight(dt, this.foe.pos, this.foe.speed, this.foe.ok, world);
     if (s) this.onShot?.(s);
   }

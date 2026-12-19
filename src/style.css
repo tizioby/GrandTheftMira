@@ -461,3 +461,20 @@ body.menu-open #hud, body.menu-open #osm-credit { display: none; }
 .hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 120px 30px rgba(190,0,20,.75); }
 .hurt.on { animation: hurt .5s ease-out; }
 @keyframes hurt { from { opacity: 1; } to { opacity: 0; } }
+
+/* polizia: stelle, ricerca, arresto */
+.wanted { position: fixed; left: 50%; top: calc(26px + var(--st)); transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+.wanted.on { display: flex; }
+.wt-stars { display: flex; gap: 3px; }
+.wt-stars i { width: 22px; height: 22px; color: rgba(20,21,26,.72); filter: drop-shadow(0 0 1px rgba(255,255,255,.5)); }
+.wt-stars svg { width: 100%; height: 100%; display: block; }
+.wt-stars i.on { color: var(--pink); filter: drop-shadow(0 0 6px rgba(255,45,149,.8)); }
+.wanted.lost .wt-stars i.on { animation: wanted .8s steps(2) infinite; }
+@keyframes wanted { from { opacity: 1; } to { opacity: .15; } }
+.wt-note { display: none; flex-direction: column; align-items: center; gap: 3px; padding: 4px 10px; border-radius: 8px; background: rgba(18,19,23,.78); font: 700 11px system-ui, sans-serif; color: #fff; white-space: nowrap; }
+.wt-note.on { display: flex; }
+.wt-note u { width: 100%; height: 3px; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; }
+.wt-note b { display: block; height: 100%; width: 0; background: #6ea0ff; }
+.wanted.arrest .wt-note b { background: #ff3b4e; }
+.death.busted { background: radial-gradient(circle, rgba(0,20,70,.2), rgba(0,10,50,.7)); }
+.death.busted b { color: #6ea0ff; }

@@ -29,6 +29,8 @@ export interface CarModel {
   paints: number[];
   /** guida: aderenza, sterzo e freni rispetto alla berlina; peso in kg */
   grip: number; steerK: number; brake: number; mass: number;
+  /** auto di servizio: livrea e lampeggianti (livery.ts) */
+  police?: boolean;
 }
 
 /** forma di base di una carrozzeria (misure in metri, distanze dal muso) */
@@ -138,6 +140,11 @@ export const MODELS: CarModel[] = [
   model('mulo', 'Torva Mulo', VAN, 0.75, 0.75, WORK),
   model('facchino', 'Nembo Facchino', VAN, 0.72, 0.72, WORK, { sL: 0.92, sH: 0.97, feel: { mass: 2000, steerK: 0.85 } }),
 ];
+
+/** auto di servizio: fuori da MODELS, così non nascono nel traffico e nei parcheggi */
+export const POLICE_CAR: CarModel = { ...model('pattuglia', 'Nembo Prefetto Polizia', SEDAN, 1.25, 1.08, [0x1b4f9c], { sL: 1.08, sH: 1.03, sW: 1.04, r: 0.34, feel: { grip: 1.2, brake: 1.25, mass: 1700 } }), police: true };
+export const POLICE_VAN: CarModel = { ...model('blindato', 'Torva Mulo Polizia', VAN, 1.0, 0.92, [0x16305c], { feel: { grip: 1.0, brake: 1.15, mass: 2900 } }), police: true };
+export const modelById = (id: string) => [...MODELS, POLICE_CAR, POLICE_VAN].find((m) => m.id === id);
 
 // ---------- profili ----------
 /** curva liscia (Hermite monotona) per i punti chiave */

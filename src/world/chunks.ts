@@ -16,8 +16,8 @@ interface MapIndex { chunk: number; region: number; bounds: [number, number, num
 /** fin dove gli edifici hanno finestre scavate e cornici: meno col raggio visivo corto del telefono */
 const lod0Dist = (viewDist: number) => (viewDist <= 200 ? 80 : 140);
 export type ShopDoor = NonNullable<ReturnType<typeof shopDoor>>;
-const SHOP_LABEL: Record<string, string> = { casa: 'N. COZZI', officina: 'OFFICINA', bar: 'BAR', ristorante: 'RISTORANTE', alimentari: 'ALIMENTARI', farmacia: 'FARMACIA', tabacchi: 'TABACCHI', negozio: 'NEGOZIO', vestiti: 'ABBIGLIAMENTO', parrucchiere: 'PARRUCCHIERE', armeria: 'ARMERIA' };
-const SHOP_COLOR: Record<string, string> = { casa: '#c9b27a', officina: '#1d3f6e', bar: '#5b1f1f', ristorante: '#2f3b22', alimentari: '#1f3b5b', farmacia: '#1d6b3a', tabacchi: '#22262b', negozio: '#3b2a4a', vestiti: '#6b2346', parrucchiere: '#2a5a6b', armeria: '#3a3a22' };
+const SHOP_LABEL: Record<string, string> = { casa: 'N. COZZI', officina: 'OFFICINA', bar: 'BAR', ristorante: 'RISTORANTE', alimentari: 'ALIMENTARI', farmacia: 'FARMACIA', tabacchi: 'TABACCHI', negozio: 'NEGOZIO', vestiti: 'ABBIGLIAMENTO', parrucchiere: 'PARRUCCHIERE', armeria: 'ARMERIA', caserma: 'POLIZIA' };
+const SHOP_COLOR: Record<string, string> = { casa: '#c9b27a', officina: '#1d3f6e', bar: '#5b1f1f', ristorante: '#2f3b22', alimentari: '#1f3b5b', farmacia: '#1d6b3a', tabacchi: '#22262b', negozio: '#3b2a4a', vestiti: '#6b2346', parrucchiere: '#2a5a6b', armeria: '#3a3a22', caserma: '#1b4f9c' };
 
 /** insegna del negozio disegnata su canvas */
 function signMesh(d: ShopDoor) {

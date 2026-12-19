@@ -1,0 +1,549 @@
+// Polizia: reati, testimoni che chiamano, stelle (1-5), pattuglie che inseguono sulle strade, agenti a piedi, arresto,
+// posti di blocco. C'è sempre, anche fuori dalle missioni.
+// Gli agenti sono Person (people.ts) con `cop`: si colpiscono, si investono e si frugano come tutti gli altri.
+// Chi non è visto da nessun agente per un po' (meglio se fuori dalla zona di ricerca) perde le stelle.
+import * as THREE from 'three';
+import type { ChunkManager } from '../world/chunks';
+import { resolveCircle, segmentHitsPoly, type Collider } from '../world/collide';
+import type { Interior } from '../world/interior';
+import type { RoadNode } from '../world/roadgraph';
+import { Car } from '../vehicle/car';
+import { POLICE_CAR, POLICE_VAN } from '../vehicle/models';
+import { flashLights } from '../vehicle/livery';
+import type { Vehicles } from '../vehicle/traffic';
+import type { People, Person } from './people';
+
+export type Crime = 'aggressione' | 'furto' | 'rapina' | 'spari' | 'omicidio' | 'agente' | 'agente ucciso';
+/** stelle di ogni reato, ed entro quanti metri lo si nota (gli spari si sentono anche senza vedere) */
+const CRIMES: Record<Crime, { stars: number; r: number; loud?: boolean }> = {
+  aggressione: { stars: 1, r: 25 }, furto: { stars: 1, r: 25 }, rapina: { stars: 2, r: 25 }, spari: { stars: 2, r: 55, loud: true },
+  omicidio: { stars: 3, r: 30 }, agente: { stars: 2, r: 60, loud: true }, 'agente ucciso': { stars: 4, r: 60, loud: true },
+};
+/** secondi che un testimone impiega a chiamare */
+const CALL_TIME = 4;
+/** per numero di stelle: pattuglie, secondi tra un arrivo e l'altro, raggio della ricerca, secondi nascosto per far perdere le tracce */
+const UNITS = [0, 1, 2, 3, 3, 3], EVERY = [0, 6, 5, 4, 3.5, 3], SEARCH = [0, 80, 110, 140, 175, 210], HIDE = [0, 18, 26, 36, 48, 60];
+/** agenti a piedi tutti insieme (vincolo dell'iPhone), secondi addosso per l'arresto */
+const MAX_OUT = matchMedia('(pointer: coarse)').matches ? 4 : 6, ARREST = 3;
+const PISTOL = { id: 'vespa', dmg: 5, rps: 1.4 }, SMG = { id: 'sciame', dmg: 3, rps: 4 }, RIFLE = { id: 'carabina', dmg: 6, rps: 2.6 };
+
+/** cosa fa Santiago in questo momento (lo riempie main) */
+export interface Suspect {
+  pos: THREE.Vector3; speed: number; car: Car | null; inside: Interior | null;
+  /** non si può prendere né colpire: morto, in una dissolvenza, già arrestato */
+  off: boolean; armed: boolean; swimming: boolean; outfit: string; camera: THREE.Camera;
+}
+interface Unit {
+  car: Car; van: boolean; crew: number; out: Person[]; block: boolean; age: number;
+  path: { x: number; z: number }[]; pathT: number; goal: { x: number; z: number } | null;
+  stuck: number; rev: number; fails: number; /** secondi in cui, dopo una manovra, torna prima al centro della strada */ fix: number; wait: number; sees: boolean; seeT: number;
+}
+interface Call { stars: number; t: number; who: Person; others: Person[]; x: number; z: number; shop: boolean }
+
+const near: number[][] = [];
+/** linea libera tra due punti (muri degli edifici; banconi e tavoli non coprono) */
+function clearLine(w: Collider, ax: number, az: number, bx: number, bz: number) {
+  const d = Math.hypot(bx - ax, bz - az);
+  return !w.buildingsNear((ax + bx) / 2, (az + bz) / 2, d / 2 + 1, near).some((p) => (w.topOf?.(p) ?? Infinity) > 1.3 && segmentHitsPoly(ax, az, bx, bz, p) < 1);
+}
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export class Police {
+  stars = 0;
+  /** un agente lo vede in questo momento */
+  seen = false;
+  /** ultimo posto in cui l'hanno visto: lì cercano */
+  readonly last = new THREE.Vector2();
+  /** 0..1: quanto manca a far perdere le tracce, e all'arresto */
+  get hidden() { return this.stars ? Math.min(1, this.hideT / HIDE[this.stars]) : 0; }
+  get arresting() { return this.arrestT / ARREST; }
+  get radius() { return SEARCH[this.stars]; }
+  /** testimone al telefono (si può fermare) */
+  call: Call | null = null;
+  onBusted?: () => void;
+  onClear?: () => void;
+  readonly units: Unit[] = [];
+  /** agenti entrati in un negozio */
+  private squad: Person[] = [];
+  private hideT = 0;
+  private unseenT = 99;
+  private arrestT = 0;
+  private spawnT = 0;
+  private blockT = 12;
+  private enterT = 0;
+  private time = 0;
+  private kills = 0;
+  private copKills = 0;
+  /** Santiago ha sparato o minacciato da poco: gli agenti sparano */
+  private hot = 0;
+  private ramT = 0;
+  /** urti dell'auto di Santiago fino al fotogramma scorso */
+  private bumps = 0;
+  private s!: Suspect;
+  private outfit = '';
+  private lastCar: Car | null = null;
+  private wasInside = false;
+  private chased = false;
+  private mark: THREE.Sprite;
+
+  constructor(private world: ChunkManager, private vehicles: Vehicles, private people: People) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#ff2d95'; g.beginPath(); g.arc(32, 32, 30, 0, 7); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(new Path2D('M24 14h16v36H24zM30 44h4'));
+    this.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+    this.mark.scale.setScalar(0.34); this.mark.visible = false; this.mark.renderOrder = 5;
+    people.fx.add(this.mark);
+  }
+
+  // ---------- reati ----------
+  /** c'è stato un reato in (x, z): lo vede un agente (subito) o un testimone (che chiama); senza testimoni non succede niente */
+  crime(kind: Crime, x: number, z: number, victim: Person | null = null) {
+    const C = CRIMES[kind];
+    let stars = C.stars;
+    if (kind === 'omicidio' && this.kills + 1 >= 5) stars = 5; // strage
+    if (kind === 'omicidio') this.kills++;
+    if (kind === 'agente ucciso' && ++this.copKills >= 3) stars = 5;
+    if (kind === 'spari' || kind === 'agente' || kind === 'agente ucciso') this.hot = 12;
+    const inside = this.s?.inside ?? null, w: Collider = inside ?? this.world, list = inside ? this.people.shop : this.people.street;
+    const notices = (px: number, pz: number, r: number) => Math.hypot(px - x, pz - z) < r && (C.loud || clearLine(w, px, pz, x, z));
+    if (kind === 'agente' || kind === 'agente ucciso') return this.raise(stars, x, z);
+    if (list.some((p) => p.cop && p.alive && notices(p.pos.x, p.pos.z, Math.max(45, C.r)))) return this.raise(stars, x, z);
+    if (!inside && this.vehicles.cars.some((c) => c.model.police && c !== this.s?.car && (this.vehicles.isTraffic(c) || this.units.some((u) => u.car === c && u.crew)) && notices(c.pos.x, c.pos.z, Math.max(50, C.r)))) return this.raise(stars, x, z);
+    // testimoni: i più vicini per primi; la vittima, se è viva, è il primo
+    const who = list.filter((p) => p.alive && !p.cop && p.state !== 'armed' && (p === victim || notices(p.pos.x, p.pos.z, C.r)))
+      .sort((a, b) => (a === victim ? -1 : b === victim ? 1 : Math.hypot(a.pos.x - x, a.pos.z - z) - Math.hypot(b.pos.x - x, b.pos.z - z)));
+    if (this.call) {
+      this.call.stars = Math.max(this.call.stars, stars);
+      for (const p of who) if (p !== this.call.who && !this.call.others.includes(p)) this.call.others.push(p);
+      return;
+    }
+    if (!who.length || stars <= this.stars && this.seen) return;
+    this.call = { stars, t: CALL_TIME, who: who[0], others: who.slice(1), x, z, shop: !!inside };
+  }
+  /** Santiago sale su una pattuglia in servizio: chi era dentro viene buttato fuori */
+  stolen(car: Car) {
+    const u = this.units.find((q) => q.car === car);
+    car.controlled = false;
+    if (u) for (let i = 0; u.crew > 0 && this.onFoot() < MAX_OUT; i++, u.crew--) { const p = car.exitPoint(i % 2 ? -1 : 1); u.out.push(this.people.addCop(p.x, p.z, car.heading, u.van)); }
+    this.crime('agente', car.pos.x, car.pos.z);
+  }
+  /** stelle subito (allarme, agente presente) */
+  raise(stars: number, x: number, z: number) {
+    if (!this.stars) { this.spawnT = EVERY[stars]; this.enterT = 9; this.blockT = 12; }
+    this.stars = Math.min(5, Math.max(this.stars, stars));
+    this.last.set(x, z);
+    this.hideT = 0;
+    this.unseenT = 0;
+  }
+  private updateCall(dt: number) {
+    const c = this.call, m = this.mark;
+    m.visible = false;
+    if (!c) return;
+    const list = c.shop ? this.people.shop : this.people.street, here = list.includes(c.who);
+    if (here && !c.who.alive) {
+      // fermato: se c'è un altro testimone vivo chiama lui
+      const next = c.others.find((p) => p.alive && list.includes(p));
+      if (!next) { this.call = null; return; }
+      c.others.splice(c.others.indexOf(next), 1);
+      c.who = next; c.t = Math.max(c.t, 2.5);
+    }
+    if (here && c.who.state === 'hands') return; // sotto tiro non telefona
+    c.t -= dt;
+    if (here && c.shop === !!this.s.inside && c.who.root.visible) { c.who.headPos(m.position).y += 0.42; m.visible = true; }
+    if (c.t <= 0) { this.call = null; m.visible = false; this.raise(c.stars, c.x, c.z); }
+  }
+
+  // ---------- ogni fotogramma ----------
+  update(dt: number, s: Suspect) {
+    this.s = s;
+    this.time += dt; this.hot = Math.max(0, this.hot - dt); this.ramT -= dt;
+    flashLights(this.time);
+    this.updateCall(dt);
+    this.vehicles.maxTraffic = this.stars >= 3 ? 7 : 14;
+    this.people.maxStreet = this.stars >= 3 ? 4 : 8;
+    if (s.inside) this.indoor(dt, s.inside); else { this.outdoor(dt); this.wasInside = false; }
+    if (!this.stars) return;
+    // visto da chi?
+    const cops = (s.inside ? this.squad : this.units.flatMap((u) => u.out)).filter((p) => p.alive);
+    this.seen = !s.off && (cops.some((p) => p.sees) || (!s.inside && this.units.some((u) => u.sees)));
+    if (this.seen) { this.unseenT = 0; this.hideT = 0; this.last.set(s.pos.x, s.pos.z); }
+    else {
+      this.unseenT += dt;
+      // per un paio di secondi la radio dice ancora dove sta andando
+      if (!s.inside && this.unseenT < 2.5) this.last.set(s.pos.x, s.pos.z);
+      const out = s.inside ? 0.6 : Math.hypot(s.pos.x - this.last.x, s.pos.z - this.last.y) > this.radius ? 1 : 0.4;
+      this.hideT += dt * out;
+      // cambiarsi o cambiare auto senza farsi vedere aiuta
+      if (s.outfit !== this.outfit && this.outfit) this.hideT += HIDE[this.stars] * 0.5;
+      if (s.car && s.car !== this.lastCar && this.lastCar) this.hideT += HIDE[this.stars] * 0.35;
+      if (this.hideT >= HIDE[this.stars]) { this.clear(); this.onClear?.(); }
+    }
+    this.outfit = s.outfit; if (s.car) this.lastCar = s.car;
+    // arresto: un agente addosso e Santiago fermo (con tre stelle o più sparano e basta)
+    const still = s.car ? Math.abs(s.speed) < 1.5 : s.speed < 1.2 && !s.swimming;
+    const grab = s.car ? s.car.model.W / 2 + 1.7 : 1.9;
+    const held = !s.off && !this.lethal && still && cops.some((p) => Math.hypot(p.pos.x - s.pos.x, p.pos.z - s.pos.z) < grab);
+    this.arrestT = held ? this.arrestT + dt : Math.max(0, this.arrestT - dt * 1.5);
+    if (this.arrestT >= ARREST) { this.arrestT = 0; this.onBusted?.(); }
+  }
+  /** gli agenti sparano: da tre stelle, o da due se Santiago è armato e ha appena sparato */
+  get lethal() { return this.stars >= 3 || (this.stars === 2 && (this.hot > 0 || !!this.s?.armed)); }
+
+  /** stelle a zero: gli agenti tornano in auto e le pattuglie si mescolano al traffico */
+  clear() {
+    this.stars = 0; this.hideT = this.arrestT = 0; this.seen = false; this.kills = this.copKills = 0; this.hot = 0; this.call = null; this.mark.visible = false;
+  }
+  /** via tutto subito (morte, arresto) */
+  reset() {
+    this.clear();
+    for (const u of this.units) { for (const p of u.out) this.people.dropCop(p); if (u.car !== this.s?.car && u.car.controlled) this.vehicles.remove(u.car); }
+    this.units.length = 0; this.squad.length = 0;
+  }
+  /** segni sulla minimappa */
+  blips() {
+    const out: { x: number; z: number; car: boolean }[] = [];
+    if (this.stars) for (const u of this.units) { if (u.crew) out.push({ x: u.car.pos.x, z: u.car.pos.z, car: true }); for (const p of u.out) if (p.alive) out.push({ x: p.pos.x, z: p.pos.z, car: false }); }
+    return out;
+  }
+
+  // ---------- nei negozi ----------
+  private indoor(dt: number, room: Interior) {
+    if (!this.wasInside) {
+      this.wasInside = true; this.squad = []; this.chased = this.stars > 0 && this.unseenT < 3;
+      this.enterT = 8;
+    }
+    this.squad = this.squad.filter((p) => this.people.shop.includes(p));
+    // entrano se l'hanno visto entrare o se la chiamata viene da qui; a casa no
+    if (this.stars && room.kind === 'shop') {
+      if (!this.chased && this.unseenT < 1) { this.chased = true; this.enterT = Math.max(this.enterT, 8); }
+      if (this.chased && this.squad.filter((p) => p.alive).length < Math.min(4, this.stars + 1)) {
+        this.enterT -= dt;
+        if (this.enterT <= 0) {
+          const p = this.people.addCop(room.door.x + (Math.random() - 0.5) * 0.8, room.door.z, Math.PI, this.stars >= 5, room);
+          this.squad.push(p);
+          this.enterT = this.squad.length % 2 ? 0.9 : 11;
+        }
+      }
+    }
+    for (const p of this.squad) if (p.alive) this.act(p, dt, room);
+  }
+
+  // ---------- agenti a piedi ----------
+  private act(p: Person, dt: number, w: Collider) {
+    const s = this.s, d = Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z);
+    p.lookT -= dt;
+    if (p.lookT <= 0) { p.lookT = 0.2 + Math.random() * 0.1; p.sees = !s.off && this.stars > 0 && d < 45 && clearLine(w, p.pos.x, p.pos.z, s.pos.x, s.pos.z); }
+    this.spread(p, w);
+    if (!this.stars || s.off) { if (p.state === 'armed') p.holster(); p.goal = null; return; }
+    const tx = p.sees ? s.pos.x : this.last.x, tz = p.sees ? s.pos.z : this.last.y;
+    if (this.lethal && (p.sees || p.state === 'armed')) {
+      if (p.state !== 'armed') p.draw(this.stars >= 5 ? RIFLE : this.stars >= 4 ? SMG : PISTOL, this.people.fx);
+      const shot = p.fight(dt, _t.set(tx, s.car ? 1.05 : s.pos.y + 1.25, tz), s.speed, p.sees && (!s.car || this.stars >= 3), w);
+      if (shot) this.people.onShot?.(shot);
+      return;
+    }
+    if (p.state === 'armed') p.holster();
+    // di corsa verso Santiago, o a cercarlo dove l'hanno visto l'ultima volta
+    if (p.sees) { const stop = s.car ? s.car.model.W / 2 + 0.9 : 1.1; p.goal = d > stop ? { x: tx, z: tz, v: Math.min(5.3, s.speed + 0.6 + (d - stop) * 2.5) } : { x: tx, z: tz, v: 0 }; }
+    else if (!p.goal || Math.hypot(p.goal.x - p.pos.x, p.goal.z - p.pos.z) < 2 || Math.random() < dt * 0.12) {
+      const a = Math.random() * 6.28, r = Math.random() * 18;
+      p.goal = { x: this.last.x + Math.cos(a) * r, z: this.last.y + Math.sin(a) * r, v: 3 };
+    }
+  }
+
+  /** non sta addosso a Santiago né ai colleghi */
+  private spread(p: Person, w: Collider) {
+    const s = this.s;
+    let x = p.pos.x, z = p.pos.z;
+    const away = (ox: number, oz: number, r: number) => { const dx = x - ox, dz = z - oz, d = Math.hypot(dx, dz); if (d < r) { const k = d > 0.01 ? (r - d) / d : 0; x += d > 0.01 ? dx * k : r; z += dz * k; } };
+    for (const q of s.inside ? this.people.shop : this.people.street) if (q !== p && q.cop && q.alive) away(q.pos.x, q.pos.z, 0.75);
+    if (!s.car) away(s.pos.x, s.pos.z, 0.8);
+    if (x === p.pos.x && z === p.pos.z) return;
+    const r = resolveCircle(x, z, 0.3, w.obstaclesNear(x, z, 1.5, near));
+    if (!w.isWater(r.x, r.z)) { p.pos.x = r.x; p.pos.z = r.z; }
+  }
+
+  // ---------- pattuglie ----------
+  private outdoor(dt: number) {
+    const s = this.s;
+    this.push();
+    for (let i = this.units.length - 1; i >= 0; i--) if (!this.drive(this.units[i], dt)) this.units.splice(i, 1);
+    if (!this.stars || s.off) return;
+    const active = this.units.filter((u) => !u.block && u.crew + u.out.filter((p) => p.alive).length > 0).length;
+    this.spawnT -= dt;
+    if (active < UNITS[this.stars] && this.spawnT <= 0) this.spawnT = this.deploy() ? EVERY[this.stars] : 0.6;
+    this.blockT -= dt;
+    if (this.stars >= 4 && s.car && s.speed > 10 && this.blockT <= 0 && !this.units.some((u) => u.block)) this.blockT = this.roadblock() ? 25 : 1.5;
+  }
+  /** Santiago urta una pattuglia: la botta la sposta (così si sfondano i posti di blocco e non si resta chiusi) */
+  private push() {
+    const me = this.s.car;
+    if (!me) return;
+    const hit = me === this.lastCar ? me.hits - this.bumps : 0;
+    this.bumps = me.hits;
+    if (hit < 1.5) return;
+    const fx = Math.sin(me.heading), fz = Math.cos(me.heading);
+    let best: Car | null = null, bd = 6.5;
+    for (const { car } of this.units) if (car !== me && car.controlled) { const d = Math.hypot(car.pos.x - me.pos.x, car.pos.z - me.pos.z); if (d < bd) { bd = d; best = car; } }
+    if (!best) return;
+    const dx = (best.pos.x - me.pos.x) / (bd || 1), dz = (best.pos.z - me.pos.z) / (bd || 1), k = Math.min(9, hit * 0.75 + 1) * Math.min(1.3, me.model.mass / best.model.mass);
+    best.shove(dx * k, dz * k, (dx * fz - dz * fx > 0 ? 1 : -1) * Math.min(1.6, k * 0.25));
+  }
+  private unit(car: Car, van: boolean, crew: number, block = false): Unit {
+    car.controlled = true;
+    if (car.kit) car.kit.on = true;
+    const u: Unit = { car, van, crew, out: [], block, age: 0, path: [], pathT: 0, goal: null, stuck: 0, rev: 0, fails: 0, fix: 0, wait: 0, sees: false, seeT: Math.random() * 0.3 };
+    this.units.push(u);
+    return u;
+  }
+  /** manda una pattuglia: se ce n'è già una nel traffico vicino si muove lei, altrimenti arriva da fuori vista */
+  private deploy() {
+    const s = this.s, L = this.last;
+    const cruising = this.vehicles.cars.find((c) => c.model === POLICE_CAR && this.vehicles.isTraffic(c) && Math.hypot(c.pos.x - L.x, c.pos.z - L.y) < 170);
+    if (cruising) { this.vehicles.release(cruising); this.unit(cruising, false, 2); return true; }
+    const E = this.vehicles.edges;
+    if (!E.length) return false;
+    const view = s.camera.getWorldDirection(new THREE.Vector3());
+    const van = this.stars >= 5 && !this.units.some((u) => u.van);
+    for (let k = 0; k < 14; k++) {
+      const [a, b, w] = E[Math.floor(Math.random() * E.length)];
+      const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, dL = Math.hypot(x - L.x, z - L.y), d = Math.hypot(x - s.pos.x, z - s.pos.z);
+      if (w < 5 || dL > 190 || d < 75 || this.world.isWater(x, z)) continue;
+      const dot = ((x - s.camera.position.x) * view.x + (z - s.camera.position.z) * view.z) / d;
+      if (dot > 0.4 && d < 130) continue; // non deve comparire davanti agli occhi
+      if (this.vehicles.cars.some((c) => Math.hypot(c.pos.x - x, c.pos.z - z) < 10)) continue;
+      const path = this.route({ x, z }, { x: L.x, z: L.y });
+      if (!path || path.length < 2) continue;
+      const mo = van ? POLICE_VAN : POLICE_CAR, car = this.vehicles.add(new Car(mo, mo.paints[0]));
+      const p = path.find((q) => Math.hypot(q.x - x, q.z - z) > 6) ?? path[path.length - 1], h = Math.atan2(p.x - x, p.z - z);
+      car.place(x, z, h); car.vel.set(Math.sin(h) * 10, Math.cos(h) * 10);
+      this.unit(car, van, van ? 4 : 2).path = path;
+      return true;
+    }
+    return false;
+  }
+  /** due auto di traverso sulla strada davanti a Santiago, meglio se su un ponte */
+  private roadblock() {
+    const s = this.s, v = s.car!.vel, l = v.length();
+    if (l < 8) return false;
+    let best: [RoadNode, RoadNode, number] | null = null, score = -1;
+    for (const [a, b, w, r] of this.vehicles.edges) {
+      const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, dx = x - s.pos.x, dz = z - s.pos.z, d = Math.hypot(dx, dz);
+      if (d < 110 || d > 210 || w < 5) continue;
+      const along = (dx * v.x + dz * v.y) / (d * l), L = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      if (along < 0.85) continue;
+      // conta anche che la strada vada nella sua direzione
+      const q = along + (r.b ? 0.5 : 0) + Math.abs(((b.x - a.x) * v.x + (b.z - a.z) * v.y) / (L * l)) * 0.4 + Math.random() * 0.1;
+      if (q > score) { score = q; best = [a, b, w]; }
+    }
+    if (!best) return false;
+    const [a, b, w] = best, L = Math.hypot(b.x - a.x, b.z - a.z) || 1, x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+    let ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
+    if (ux * v.x + uz * v.y < 0) { ux = -ux; uz = -uz; }
+    if (this.vehicles.cars.some((c) => c !== s.car && Math.hypot(c.pos.x - x, c.pos.z - z) < 7)) return false;
+    const n = w >= 7.5 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const off = n === 1 ? 0 : (i ? 1 : -1) * 2.45, car = this.vehicles.add(new Car(POLICE_CAR, POLICE_CAR.paints[0]));
+      car.place(x - uz * off, z + ux * off, Math.atan2(-uz, ux) + (i ? 0.18 : -0.18));
+      const u = this.unit(car, false, 0, true);
+      if (this.onFoot() < MAX_OUT) {
+        // gli agenti stanno dietro l'auto
+        const p = this.people.addCop(x - uz * off * 0.8 + ux * 2.2, z + ux * off * 0.8 + uz * 2.2, Math.atan2(-ux, -uz), false);
+        u.out.push(p);
+      }
+    }
+    return true;
+  }
+  private onFoot() { return this.units.reduce((n, u) => n + u.out.filter((p) => p.alive).length, 0); }
+
+  /** vero finché la pattuglia esiste */
+  private drive(u: Unit, dt: number): boolean {
+    const s = this.s, c = u.car;
+    u.age += dt;
+    u.out = u.out.filter((p) => this.people.street.includes(p));
+    for (const p of u.out) if (p.alive) this.act(p, dt, this.world);
+    const alive = u.out.filter((p) => p.alive), mine = c.controlled && c !== s.car;
+    const d = Math.hypot(c.pos.x - s.pos.x, c.pos.z - s.pos.z);
+    // rubata o rimasta senza nessuno: l'auto torna un'auto qualsiasi
+    if (!mine) { if (c.kit) c.kit.on = c === s.car && this.stars > 0; u.crew = 0; u.sees = false; return alive.length > 0; }
+    if (!u.crew && !alive.length) { c.controlled = false; if (c.kit) c.kit.on = false; return false; }
+    // troppo lontana da dove cercano: la sostituisce un'altra più vicina
+    const far = Math.hypot(c.pos.x - this.last.x, c.pos.z - this.last.y);
+    if (d > 260 || (this.stars && far > 240) || (u.block && u.age > 40 && d > 90) || (u.fails > 3 && d > 55 && !u.sees)) {
+      if (alive.some((p) => Math.hypot(p.pos.x - s.pos.x, p.pos.z - s.pos.z) < 55)) return this.park(u, dt);
+      for (const p of u.out) this.people.dropCop(p);
+      this.vehicles.remove(c);
+      return false;
+    }
+    // finito tutto: gli agenti risalgono e l'auto va nel traffico
+    if (!this.stars) {
+      u.sees = false;
+      if (c.kit) c.kit.on = false;
+      this.board(u, alive, dt);
+      if (!alive.length || u.wait > 12) {
+        for (const p of alive) this.people.releaseCop(p);
+        u.out = [];
+        c.controlled = false;
+        if (u.crew) this.vehicles.adopt(c);
+        return false;
+      }
+      c.update(dt, null, this.world);
+      return true;
+    }
+    if (u.block) { c.update(dt, null, this.world); return true; }
+    // vista dall'auto
+    u.seeT -= dt;
+    if (u.seeT <= 0) { u.seeT = 0.25; u.sees = u.crew > 0 && !s.off && d < 70 && clearLine(this.world, c.pos.x, c.pos.z, s.pos.x, s.pos.z); }
+    const fleeing = !!s.car && Math.abs(s.speed) > 4;
+    // agenti fuori: se Santiago riparte in auto, o si allontana, risalgono
+    if (alive.length) {
+      if ((fleeing && d > 14) || d > 48) this.board(u, alive, dt); else { u.wait = 0; return this.park(u, dt); }
+      if (u.out.some((p) => p.alive) && !(u.crew && u.wait > 5)) return this.park(u, dt);
+      if (u.out.length) { u.out = u.out.filter((p) => p.alive && !p.goal); }
+    }
+    u.wait = 0;
+    // arrivata (o la strada è chiusa a pochi metri): si ferma e scendono
+    const close = !fleeing && u.sees && d < (u.fails >= 2 ? 28 : s.car ? 9 : 15);
+    if (close) {
+      c.update(dt, { throttle: 0, steer: 0, handbrake: true }, this.world);
+      if (Math.abs(c.speed) < 2) while (u.crew > 0 && this.onFoot() < MAX_OUT) {
+        const p = c.exitPoint(u.crew % 2 ? 1 : -1), back = u.crew > 2 ? 1.2 : 0;
+        u.out.push(this.people.addCop(p.x - Math.sin(c.heading) * back, p.z - Math.cos(c.heading) * back, c.heading, u.van));
+        u.crew--;
+      }
+      return true;
+    }
+    this.chase(u, dt, d, fleeing);
+    return true;
+  }
+  private park(u: Unit, dt: number) { u.car.update(dt, { throttle: 0, steer: 0, handbrake: true }, this.world); return true; }
+  /** gli agenti corrono all'auto e salgono */
+  private board(u: Unit, alive: Person[], dt: number) {
+    u.wait += dt;
+    for (const p of alive) {
+      if (p.state === 'armed') p.holster();
+      const c = u.car, e = c.exitPoint(Math.cos(c.heading) * (p.pos.x - c.pos.x) - Math.sin(c.heading) * (p.pos.z - c.pos.z) > 0 ? 1 : -1);
+      p.goal = { x: e.x, z: e.z, v: 5.3 };
+      if (Math.hypot(p.pos.x - c.pos.x, p.pos.z - c.pos.z) < 2.3) { u.crew++; u.out.splice(u.out.indexOf(p), 1); alive.splice(alive.indexOf(p), 1); this.people.dropCop(p); break; }
+    }
+  }
+
+  /** guida verso Santiago: sulle strade col percorso più corto, dritto quando lo ha davanti */
+  private chase(u: Unit, dt: number, d: number, fleeing: boolean) {
+    const s = this.s, c = u.car, v = c.speed;
+    let tx: number, tz: number, want: number;
+    if (u.sees && d < 32) {
+      const lead = fleeing ? 0.35 : 0;
+      tx = s.pos.x + (s.car ? s.car.vel.x * lead : 0); tz = s.pos.z + (s.car ? s.car.vel.y * lead : 0);
+      // con tre stelle o più sperona, altrimenti gli sta dietro
+      want = fleeing ? Math.abs(s.speed) + (this.stars >= 3 ? 9 : (d - 9) * 0.6) : Math.max(5, (d - 7) * 1.1);
+      u.path = []; u.pathT = 0;
+    } else {
+      u.pathT -= dt;
+      const fresh = this.unseenT < 4;
+      if (u.pathT <= 0 || !u.path.length) {
+        if (fresh) u.goal = { x: this.last.x, z: this.last.y };
+        else if (!u.goal || Math.hypot(u.goal.x - c.pos.x, u.goal.z - c.pos.z) < 18 || !u.path.length) {
+          // perso di vista: gira per la zona
+          const a = Math.random() * 6.28, r = Math.random() * this.radius * 0.8;
+          u.goal = { x: this.last.x + Math.cos(a) * r, z: this.last.y + Math.sin(a) * r };
+        }
+        u.path = this.route({ x: c.pos.x + Math.sin(c.heading) * 5, z: c.pos.z + Math.cos(c.heading) * 5 }, u.goal!) ?? [];
+        u.pathT = fresh ? 1.1 + Math.random() * 0.4 : 6;
+      }
+      const P = u.path;
+      while (P.length > 1 && (Math.hypot(P[0].x - c.pos.x, P[0].z - c.pos.z) < 6 || (P[1].x - P[0].x) * (c.pos.x - P[0].x) + (P[1].z - P[0].z) * (c.pos.z - P[0].z) > 0)) P.shift();
+      if (!P.length) { c.update(dt, { throttle: 0, steer: 0, handbrake: true }, this.world); u.goal = null; u.pathT = Math.min(u.pathT, 0.5); return; }
+      // punto da seguire un po' avanti, e velocità giusta per le curve in arrivo
+      const look = 6 + Math.abs(v) * 0.35;
+      want = fresh ? 27 : 14;
+      tx = P[0].x; tz = P[0].z;
+      let px = c.pos.x, pz = c.pos.z, run = 0, ang = c.heading, found = false;
+      for (const q of P) {
+        const l = Math.hypot(q.x - px, q.z - pz), a = Math.atan2(q.x - px, q.z - pz), turn = l > 1 ? Math.abs(wrap(a - ang)) : 0;
+        if (turn > 0.2) want = Math.min(want, Math.sqrt(Math.max(5.5, 21 - 13 * turn) ** 2 + 2 * 9 * Math.max(0, run - 4)));
+        if (!found && run + l >= look) { const k = (look - run) / l; tx = px + (q.x - px) * k + Math.cos(a) * -1.1; tz = pz + (q.z - pz) * k + Math.sin(a) * 1.1; found = true; }
+        run += l; px = q.x; pz = q.z; if (l > 1) ang = a;
+        if (run > 60) break;
+      }
+      if (!found) { tx = px; tz = pz; want = Math.min(want, 9); }
+    }
+    if (u.fix > 0) { u.fix -= dt; const q = this.centre(c, tx, tz); if (q) { tx = q.x; tz = q.z; want = Math.min(want, 7); } }
+    // auto ferme o lente davanti: si passa di fianco
+    const fx = Math.sin(c.heading), fz = Math.cos(c.heading), reach = 8 + Math.abs(v) * 0.7;
+    let side = 0, gap = Infinity;
+    for (const o of this.vehicles.cars) {
+      if (o === c || o === s.car) continue;
+      const dx = o.pos.x - c.pos.x, dz = o.pos.z - c.pos.z, f = dx * fx + dz * fz, l = dx * fz - dz * fx;
+      if (f > 0 && f < reach && Math.abs(l) < 2.1 && f < gap) { gap = f; side = l > 0.15 ? -1 : 1; }
+    }
+    if (gap < Infinity) { tx += fz * side * 2.9; tz -= fx * side * 2.9; want = Math.min(want, Math.max(5, gap * 1.1)); }
+    const diff = wrap(Math.atan2(tx - c.pos.x, tz - c.pos.z) - c.heading);
+    if (Math.abs(diff) > 0.7) want = Math.min(want, 8);
+    const input = { throttle: THREE.MathUtils.clamp((want - v) * 0.6, -1, 1), steer: THREE.MathUtils.clamp(-diff * 2.4, -1, 1), handbrake: false };
+    // incastrata: un po' di retromarcia sterzando dall'altra parte
+    if (u.rev > 0) { u.rev -= dt; input.throttle = -0.9; input.steer = THREE.MathUtils.clamp(diff * 2.4, -1, 1) || 0.6; if (u.rev <= 0) u.stuck = 0; }
+    else if (Math.abs(v) < 1 && want > 3) { u.stuck += dt; if (u.stuck > 1.1) { u.rev = 1.1 + Math.random() * 0.5 + Math.min(1.5, u.fails * 0.5); u.fix = u.rev + 2.2; u.fails++; u.pathT = 0; } }
+    else { u.stuck = 0; if (Math.abs(v) > 7) u.fails = Math.max(0, u.fails - dt * 0.5); }
+    const before = c.hits;
+    c.update(dt, input, this.world);
+    // speronata: la botta sposta anche l'auto di Santiago
+    const hit = c.hits - before;
+    if (s.car && hit > 2 && this.ramT <= 0 && d < 5.8) {
+      this.ramT = 0.6;
+      const dx = (s.pos.x - c.pos.x) / d, dz = (s.pos.z - c.pos.z) / d, k = Math.min(7, hit * 0.5) * Math.min(1.4, c.model.mass / s.car.model.mass);
+      s.car.shove(dx * k, dz * k, (Math.random() < 0.5 ? 1 : -1) * Math.min(1.1, k * 0.16));
+    }
+  }
+
+  /** punto al centro della strada più vicina, 6 m più avanti verso (tx, tz) */
+  private centre(c: Car, tx: number, tz: number) {
+    let best: { x: number; z: number } | null = null, bd = 9;
+    for (const [a, b] of this.vehicles.edges) {
+      const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, t = Math.max(0, Math.min(l, ((c.pos.x - a.x) * dx + (c.pos.z - a.z) * dz) / l));
+      const x = a.x + (dx / l) * t, z = a.z + (dz / l) * t, d = Math.hypot(c.pos.x - x, c.pos.z - z);
+      if (d >= bd) continue;
+      const k = (tx - x) * dx + (tz - z) * dz >= 0 ? 6 : -6;
+      bd = d; best = { x: x + (dx / l) * k, z: z + (dz / l) * k };
+    }
+    return best;
+  }
+
+  /** percorso sul grafo del traffico (A*), coppie di punti senza la partenza; null se non c'è strada */
+  private route(from: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number }[] | null {
+    const nodes = this.vehicles.graph;
+    let a: RoadNode | null = null, b: RoadNode | null = null, da = 120, db = 200;
+    for (const n of nodes.values()) {
+      const p = Math.hypot(n.x - from.x, n.z - from.z), q = Math.hypot(n.x - to.x, n.z - to.z);
+      if (p < da) { da = p; a = n; }
+      if (q < db) { db = q; b = n; }
+    }
+    if (!a || !b) return null;
+    const goal = b, h = (n: RoadNode) => Math.hypot(n.x - goal.x, n.z - goal.z);
+    const cost = new Map<RoadNode, number>([[a, 0]]), prev = new Map<RoadNode, RoadNode>(), done = new Set<RoadNode>();
+    const heap: [number, RoadNode][] = [[h(a), a]];
+    const push = (e: [number, RoadNode]) => { let i = heap.push(e) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => {
+      const top = heap[0], l = heap.pop()!;
+      if (heap.length) { heap[0] = l; for (let i = 0; ;) { let m = i; for (const k of [2 * i + 1, 2 * i + 2]) if (k < heap.length && heap[k][0] < heap[m][0]) m = k; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } }
+      return top[1];
+    };
+    while (heap.length) {
+      const n = pop();
+      if (n === goal) break;
+      if (done.has(n)) continue;
+      done.add(n);
+      const g = cost.get(n)!;
+      for (const m of n.links) {
+        const c = g + Math.hypot(m.x - n.x, m.z - n.z);
+        if (c < (cost.get(m) ?? Infinity)) { cost.set(m, c); prev.set(m, n); push([c + h(m), m]); }
+      }
+    }
+    if (a !== goal && !prev.has(goal)) return null;
+    const out: { x: number; z: number }[] = [];
+    for (let n: RoadNode | undefined = goal; n; n = prev.get(n)) out.push({ x: n.x, z: n.z });
+    return out.reverse();
+  }
+}
+const _t = new THREE.Vector3();

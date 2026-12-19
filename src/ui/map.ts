@@ -3,7 +3,7 @@
 // e una panoramica di tutta Mira per quando la mappa è rimpicciolita.
 
 import { ICONS, drawIcon, icon, type IconName } from './icons';
-import { HOME, GARAGE } from '../world/places';
+import { HOME, GARAGE, STATION } from '../world/places';
 import { findRoute, routeLength } from '../world/route';
 
 const BASE = import.meta.env.BASE_URL;
@@ -94,6 +94,7 @@ export class MapData {
       this.markers.push({ kind: 'shop', x: s.x, z: s.z, label: s.n || kind, sub: kind, icon });
     }
     this.markers.push({ kind: 'place', x: HOME.x, z: HOME.z, label: 'Casa', sub: 'Appartamento di Nicolò', icon: 'home' });
+    this.markers.push({ kind: 'place', x: STATION.x, z: STATION.z, label: 'Polizia', sub: 'Caserma', icon: 'shield' });
     this.markers.push({ kind: 'place', x: GARAGE.x, z: GARAGE.z, label: 'Officina Cozzi', sub: 'Modifiche e registrazione', icon: 'wrench' });
     for (const m of mis.missioni) this.markers.push({ kind: 'mission', x: m.inizio.x, z: m.inizio.z, label: `${m.numero}. ${m.titolo}`, sub: m.inizio.luogo, icon: String(m.numero) });
   }
@@ -165,6 +166,8 @@ export class Minimap {
   private g = this.cv.getContext('2d')!;
   private hp: SVGCircleElement; private st: SVGCircleElement;
   private zoom = 1.1;
+  /** polizia: zona di ricerca (blink: non lo vedono) e agenti */
+  police: { area: { x: number; z: number; r: number; hot: boolean } | null; blips: { x: number; z: number; car: boolean }[] } = { area: null, blips: [] };
   onOpen: () => void = () => {};
 
   constructor(hud: HTMLElement, private data: MapData) {
@@ -212,6 +215,16 @@ export class Minimap {
     g.imageSmoothingQuality = 'high';
     this.data.drawWorld(g, px, pz, s, r * 1.5);
     this.data.drawRoute(g, px, pz, s, 3.5 * dpr);
+    const A = this.police.area, blink = performance.now() % 800 < 400;
+    if (A) {
+      g.beginPath(); g.arc((A.x - px) * s, (A.z - pz) * s, A.r * s, 0, Math.PI * 2);
+      g.fillStyle = A.hot ? (blink ? 'rgba(255,45,70,.2)' : 'rgba(70,130,255,.2)') : 'rgba(70,130,255,.16)'; g.fill();
+      g.strokeStyle = 'rgba(110,160,255,.7)'; g.lineWidth = 1.5 * dpr; g.stroke();
+    }
+    for (const b of this.police.blips) {
+      g.beginPath(); g.arc((b.x - px) * s, (b.z - pz) * s, (b.car ? 4.5 : 3) * dpr, 0, Math.PI * 2);
+      g.fillStyle = blink === b.car ? '#ff3b4e' : '#4d8dff'; g.fill(); g.strokeStyle = '#0e0e11'; g.lineWidth = dpr; g.stroke();
+    }
     g.rotate(-rot);
     // segnalini: dentro il cerchio, le missioni restano sul bordo anche se lontane
     const cos = Math.cos(rot), sin = Math.sin(rot);

@@ -5,6 +5,7 @@ import { addLod, shareGeometry, useLod } from '../world/lod';
 import type { ChunkManager } from '../world/chunks';
 import { resolveCircle } from '../world/collide';
 import { carBody, carExtras, carMaterial, carWheel, carWheelFar, wheelSpots, type CarModel, type CarLook } from './models';
+import { PoliceKit } from './livery';
 import { FINISHES, COLORS_RIM, COLORS_STRIPE, HEADS, NEONS, PAINTS, rideHeight, tuning, type Mods } from './mods';
 
 // la berlina arriva a circa 39 m/s (140 km/h); da 0 a 100 km/h in circa 3 secondi
@@ -91,6 +92,10 @@ export class Car {
   readonly basePaint: number;
   /** lasciata in corsa: va avanti da sola finché non si ferma */
   coasting = false;
+  /** guidata dalla polizia (npc/police.ts) */
+  controlled = false;
+  /** livrea e lampeggianti delle auto di servizio */
+  readonly kit: PoliceKit | null = null;
   /** auto di Santiago (registrata in officina) */
   owned = false;
   private tune = tuning(null);
@@ -107,6 +112,7 @@ export class Car {
     useLod(this.body, 18);
     this.body.castShadow = true; this.body.receiveShadow = true;
     this.root.add(this.body);
+    if (model.police) { this.kit = new PoliceKit(model); this.body.add(this.kit.root); }
     this.wheels = wheelSpots(model);
     this.radius = model.W / 2 - 0.08;
     const off = model.L / 2 - this.radius;
@@ -190,6 +196,8 @@ export class Car {
     else { this.pos.x = x; this.pos.z = z; }
     this.sync(dt);
   }
+  /** botta presa da un'altra auto */
+  shove(vx: number, vz: number, yaw: number) { this.vel.x += vx; this.vel.y += vz; this.yawRate += yaw; }
   /** somma delle velocità d'urto (per i passanti e i danni futuri) */
   hits = 0;
 

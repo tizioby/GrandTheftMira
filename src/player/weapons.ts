@@ -215,6 +215,8 @@ export class Weapons {
   /** affondo col coltello in corso: la lama punta in avanti */
   thrust = false;
   private thrustK = 0;
+  /** arrestato: caricatori vuoti e arma via */
+  seize() { for (const id of this.ammo.keys()) this.ammo.set(id, 0); this.select(0); }
   ammoOf(id: string) { return this.ammo.get(id) ?? 0; }
 
   constructor(hud: HTMLElement, canvas: HTMLCanvasElement, touch: boolean) {

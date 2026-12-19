@@ -88,6 +88,7 @@ export class PauseMenu {
     this.el.querySelector('.w-back')!.addEventListener('click', () => this.pane(null));
     this.wardrobeRows(this.el.querySelector('.w-rows')!);
     addEventListener('keydown', (e) => {
+      if (document.body.classList.contains('garage-open')) return; // in officina Esc torna indietro
       if (e.code === 'Escape' || e.code === 'KeyP') this.toggle(!this.open);
     });
   }

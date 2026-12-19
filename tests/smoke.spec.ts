@@ -194,3 +194,28 @@ test('menu principale: si apre dopo il caricamento e Gioca entra in partita', as
   await expect(page.locator('#hud')).toBeVisible();
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('polizia: un testimone chiama, arriva una pattuglia, poi smettono di cercarlo', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'solo PC');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.waitForFunction(() => { const t = (window as any).__gtm?.three; return t?.vehicles.edges.length > 0 && t.people.street.length > 0 && (window as any).__gtm.frames > 30; });
+  // un passante accanto a Santiago vede un'aggressione
+  const called = await page.evaluate(() => {
+    const t = (window as any).__gtm.three, p = t.people.street[0], s = t.santiago.pos;
+    p.place(s.x + 2, s.z, 0);
+    t.police.crime('aggressione', s.x, s.z, p);
+    return t.police.call?.stars;
+  });
+  expect(called).toBe(1);
+  // coi pochi fotogrammi della grafica software il tempo del gioco va piano: si accorcia la telefonata e l'arrivo
+  await page.evaluate(() => { const p = (window as any).__gtm.three.police; p.call.t = 0.1; });
+  await page.waitForFunction(() => (window as any).__gtm.three.police.stars === 1);
+  await expect(page.locator('.wt-stars i.on')).toHaveCount(1);
+  await page.evaluate(() => { (window as any).__gtm.three.police.spawnT = 0; });
+  await page.waitForFunction(() => (window as any).__gtm.three.police.units.length > 0, null, { timeout: 20000 });
+  await page.evaluate(() => (window as any).__gtm.three.police.clear());
+  await expect(page.locator('.wanted')).toBeHidden();
+  expect(errors, errors.join('\n')).toEqual([]);
+});
