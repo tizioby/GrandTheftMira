@@ -349,6 +349,64 @@ try {
 } catch (e) { console.warn('niente negozi:', (e as Error).message); }
 console.log(`negozi agganciati: ${ns}`);
 
+// ---------- banche e gioiellerie ----------
+// Nomi inventati (niente marchi veri da rapinare). Dove c'è già un negozio adatto cambia tipo; nei centri si sceglie
+// un edificio senza negozio, con la facciata sulla strada. Si fanno per ultime, così gli altri negozi restano dove sono.
+{
+  const SECURE: { t: 'banca' | 'gioielleria'; n: string; x: number; z: number; convert?: boolean }[] = [
+    { t: 'banca', n: 'Cassa della Riviera', x: 20, z: 60 },
+    { t: 'banca', n: 'Banca del Brenta', x: 3673.7, z: -1993, convert: true }, // qui una banca c'è davvero
+    { t: 'banca', n: 'Banco di Malcontenta', x: 6150, z: -420 },
+    { t: 'gioielleria', n: 'Oro di Mira', x: -60, z: -60 },
+    { t: 'gioielleria', n: 'Gioielli Donà', x: 3025, z: -1455 },
+    { t: 'gioielleria', n: 'Aurum', x: 7020, z: -2880, convert: true },
+    { t: 'gioielleria', n: 'Perla Nera', x: 7040, z: -2810, convert: true },
+    { t: 'gioielleria', n: 'Diamanti Veneti', x: 7005, z: -2905, convert: true },
+  ];
+  const allB = [...chunks.values()].flatMap((c) => c.buildings as any[]), roads = [...chunks.values()].flatMap((c) => c.roads as any[]).filter((r) => r.w >= 5);
+  const PLACES: [number, number][] = [[3063.7, -1650.9], [3071.6, -1691.3], [85.1, 8.8]]; // casa, officina, caserma (src/world/places.ts)
+  const segD = (x: number, z: number, ax: number, az: number, bx: number, bz: number) => { const ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(x - ax - t * ex, z - az - t * ez); };
+  const inPoly = (x: number, z: number, p: number[]) => { let on = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) on = !on; return on; };
+  /** metri dal bordo della strada carrabile più vicina */
+  const roadD = (x: number, z: number) => Math.min(...roads.filter((r) => Math.hypot(r.p[0] - x, r.p[1] - z) < 400).flatMap((r) => { const out: number[] = []; for (let k = 0; k + 3 < r.p.length; k += 2) out.push(segD(x, z, r.p[k], r.p[k + 1], r.p[k + 2], r.p[k + 3]) - r.w / 2); return out; }));
+  /** davanti alla porta (x, z) ci sono 3 m liberi e poi la strada? (non un muro in comune col palazzo accanto, né il cortile dietro) */
+  const openFront = (b: any, x: number, z: number, nx: number, nz: number) => {
+    if (inPoly(x + nx * 0.5, z + nz * 0.5, b.p)) { nx = -nx; nz = -nz; }
+    const near = allB.filter((o) => Math.hypot(o.p[0] - x, o.p[1] - z) < 150);
+    for (const d of [0.5, 1.2, 2, 3]) for (const e of [-0.8, 0, 0.8]) if (near.some((o) => inPoly(x + nx * d - nz * e, z + nz * d + nx * e, o.p))) return false;
+    return roadD(x + nx * 2, z + nz * 2) < roadD(x, z) - 1.4;
+  };
+  const done = new Set<any>();
+  for (const w of SECURE) {
+    if (w.convert) {
+      const shops = allB.flatMap((b) => [b.s, ...(b.ss ?? [])]).filter((q: any) => q && !done.has(q) && ['negozio', 'vestiti'].includes(q.t));
+      const q = shops.sort((p: any, r: any) => Math.hypot(p.x - w.x, p.z - w.z) - Math.hypot(r.x - w.x, r.z - w.z))[0];
+      q.t = w.t; q.n = w.n; done.add(q);
+      console.log(`${w.n}: ${q.x}, ${q.z}`);
+      continue;
+    }
+    let best: { b: any; x: number; z: number; d: number } | null = null;
+    for (const b of allB) {
+      const p = b.p, n = p.length / 2;
+      if (b.s || b.k === 'small' || b.h < 6 || Math.hypot(p[0] - w.x, p[1] - w.z) > 400) continue;
+      let cx = 0, cz = 0;
+      for (let i = 0; i < n; i++) { cx += p[2 * i] / n; cz += p[2 * i + 1] / n; }
+      if (PLACES.some(([x, z]) => Math.hypot(cx - x, cz - z) < 12)) continue;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, mx = (p[2 * i] + p[2 * j]) / 2, mz = (p[2 * i + 1] + p[2 * j + 1]) / 2;
+        if (Math.hypot(p[2 * j] - p[2 * i], p[2 * j + 1] - p[2 * i + 1]) < 9) continue;
+        const near = roadD(mx, mz);
+        const d = Math.hypot(mx - w.x, mz - w.z);
+        const L = Math.hypot(p[2 * j] - p[2 * i], p[2 * j + 1] - p[2 * i + 1]);
+        if (near > 2 && near < 9 && (!best || d < best.d) && openFront(b, mx, mz, (p[2 * j + 1] - p[2 * i + 1]) / L, -(p[2 * j] - p[2 * i]) / L)) best = { b, x: mx, z: mz, d };
+      }
+    }
+    if (!best) { console.warn(`${w.n}: nessun edificio adatto`); continue; }
+    best.b.s = { t: w.t, n: w.n, x: r2(best.x), z: r2(best.z) }; done.add(best.b.s);
+    console.log(`${w.n}: ${best.x.toFixed(1)}, ${best.z.toFixed(1)} (a ${best.d.toFixed(0)} m dal punto voluto)`);
+  }
+}
+
 // ---------- scrittura ----------
 rmSync('public/map', { recursive: true, force: true });
 mkdirSync('public/map', { recursive: true });

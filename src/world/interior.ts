@@ -16,7 +16,7 @@ import type { ShopDoor } from './chunks';
 import { WEAPONS, gunGeometry } from '../player/weapons';
 
 const WALL = 0.3;
-export type PointId = 'frigo' | 'armadio' | 'letto' | 'sigarette' | 'armi' | 'vestiti' | 'capelli';
+export type PointId = 'frigo' | 'armadio' | 'letto' | 'sigarette' | 'armi' | 'vestiti' | 'capelli' | 'trapano' | 'caveau' | 'gioielli';
 type Rnd = () => number;
 type FloorKind = 'terrazzo' | 'parquet' | 'scacchi' | 'piastrelle';
 /** colori di un negozio: pareti (low: fascia bassa di un altro colore), pavimento, insegna, luce */
@@ -36,15 +36,16 @@ const TINTS: Record<FloorKind, string[]> = {
 const SIZES: Record<string, [number, number, number, number]> = {
   bar: [10.5, 14, 12, 16], ristorante: [12, 15.5, 14, 18], alimentari: [12, 16, 14, 18], farmacia: [10, 13, 11, 14], tabacchi: [9.5, 12, 10.5, 13.5],
   negozio: [10.5, 14.5, 12, 16], vestiti: [11, 14.5, 13, 17], parrucchiere: [8.5, 10.5, 11, 14], armeria: [11, 13.5, 12, 15],
+  banca: [14.5, 16.5, 17.5, 19.5], gioielleria: [11, 12.5, 12.5, 14.5],
 };
 const FLOORS: Record<string, FloorKind[]> = {
   bar: ['terrazzo', 'scacchi', 'parquet', 'piastrelle'], ristorante: ['terrazzo', 'parquet', 'piastrelle'], alimentari: ['piastrelle', 'terrazzo', 'scacchi'],
-  farmacia: ['piastrelle', 'terrazzo'], vestiti: ['parquet', 'terrazzo'], parrucchiere: ['scacchi', 'piastrelle', 'terrazzo'], armeria: ['parquet'],
+  farmacia: ['piastrelle', 'terrazzo'], vestiti: ['parquet', 'terrazzo'], parrucchiere: ['scacchi', 'piastrelle', 'terrazzo'], armeria: ['parquet'], banca: ['terrazzo', 'scacchi'], gioielleria: ['parquet', 'terrazzo'],
 };
 const LAMPS: Record<string, string[]> = {
   bar: ['lantern_chandelier_01', 'modern_ceiling_lamp_01', 'ceiling_fan', 'Chandelier_02'], ristorante: ['Chandelier_02', 'lantern_chandelier_01', 'modern_ceiling_lamp_01'],
   armeria: ['lantern_chandelier_01', 'ceiling_fan', 'lampSquareCeiling'], vestiti: ['modern_ceiling_lamp_01', 'Chandelier_02', 'lampSquareCeiling'],
-  parrucchiere: ['modern_ceiling_lamp_01', 'lampSquareCeiling', 'Chandelier_02'],
+  parrucchiere: ['modern_ceiling_lamp_01', 'lampSquareCeiling', 'Chandelier_02'], banca: ['modern_ceiling_lamp_01', 'Chandelier_02'], gioielleria: ['Chandelier_02', 'modern_ceiling_lamp_01'],
 };
 /** cose grandi da appoggiare alle pareti, per tipo di negozio */
 const STANDING: Record<string, string[]> = {
@@ -57,7 +58,11 @@ const STANDING: Record<string, string[]> = {
   vestiti: ['ArmChair_01', 'Ottoman_01', 'pottedPlant', 'GothicCabinet_01', 'sofa_02', 'lampSquareFloor', 'vintage_suitcase', 'drawer_cabinet'],
   parrucchiere: ['pottedPlant', 'sofa_02', 'ArmChair_01', 'drawer_cabinet', 'lampSquareFloor', 'Ottoman_01', 'speaker'],
   armeria: ['old_military_crate', 'wooden_military_crate', 'Barrel_01', 'ammo_box', 'GothicCabinet_01', 'metal_toolbox', 'wooden_crate_01', 'vintage_grandfather_clock_01'],
+  banca: ['pottedPlant', 'sofa_02', 'ArmChair_01', 'drawer_cabinet', 'vintage_grandfather_clock_01', 'lampSquareFloor', 'pottedPlant'],
+  gioielleria: ['ArmChair_01', 'pottedPlant', 'Ottoman_01', 'vintage_grandfather_clock_01', 'painted_wooden_cabinet_02'],
 };
+/** banche e gioiellerie: pareti sobrie */
+const RICH: [string, string | null][] = [['#e9e4d8', '#4a3324'], ['#dfe3e2', '#2f3d4a'], ['#ece2cf', '#5a3030'], ['#e2ddd0', '#2f4a3d']];
 /** cose da appendere */
 const HANGING: Record<string, string[]> = {
   bar: ['dartboard', 'wall_clock', 'fancy_picture_frame_01', 'vintage_telephone_wall_clock', 'ornate_mirror_01', 'bull_head', 'lampWall'],
@@ -91,12 +96,20 @@ export class Interior implements Collider {
   keeper = { x: 0, z: 0, heading: 0 };
   spots: [number, number][] = [];
   /** cose con cui si interagisce (frigo, letto, banco dell'armeria, specchio...) */
-  points: { id: PointId; x: number; z: number; label: string }[] = [];
+  points: { id: PointId; x: number; z: number; label: string; /** quale vetrina o mucchio */ i?: number }[] = [];
   /** appartamento: dove ci si sveglia (accanto al letto) */
   bedSpot = { x: 0, z: 0, heading: 0 };
   kind: 'shop' | 'home' = 'shop';
   /** cassa: posizione (sul bancone) e cassetto che si apre */
   register: { x: number; z: number; drawer: THREE.Mesh; out: THREE.Vector3; open: number } | null = null;
+  /** dove stanno le guardie (banche e gioiellerie) */
+  posts: { x: number; z: number; heading: number }[] = [];
+  /** caveau: porta blindata, ostacolo finché è chiusa, trapano, mucchi di soldi */
+  private vault: { door: THREE.Group; drill: THREE.Mesh; solid: number[]; open: boolean; point: { x: number; z: number }; stacks: THREE.Mesh[] } | null = null;
+  /** vetrine della gioielleria: ingombro (x0, z0, x1, z1), punto da cui si prende, resistenza del vetro (0 = rotta) */
+  private cases: { r: number[]; px: number; pz: number; hp: number; m: THREE.Matrix4 }[] = [];
+  private caseMesh: Record<'glass' | 'jewels' | 'shards', THREE.InstancedMesh> | null = null;
+  private baseLight = 0xffffff;
   private solids: number[][] = [];
   /** altezza degli ostacoli bassi (banconi, tavoli): telecamera e proiettili ci passano sopra */
   private tops = new Map<number[], number>();
@@ -151,14 +164,16 @@ export class Interior implements Collider {
     const rnd = seeded(Math.floor(shop.x * 131) * 31 + Math.floor(shop.z * 71));
     const t = shop.shop.t, [w0, w1, d0, d1] = SIZES[t] ?? SIZES.negozio;
     this.reset(w0 + rnd() * (w1 - w0), d0 + rnd() * (d1 - d0), 3.5, 2.5);
-    const [wall, low] = pickOf(t === 'armeria' ? [['#cdbf9f', '#4a3324'], ['#b9b39c', '#39422f'], ['#c7b299', '#2e2a28']] as [string, string][] : WALLS, rnd);
+    const [wall, low] = pickOf(isRich(t) ? RICH : t === 'armeria' ? [['#cdbf9f', '#4a3324'], ['#b9b39c', '#39422f'], ['#c7b299', '#2e2a28']] as [string, string][] : WALLS, rnd);
     const floor = pickOf(FLOORS[t] ?? (['terrazzo', 'parquet', 'piastrelle', 'scacchi'] as FloorKind[]), rnd);
     const theme: Theme = { wall, low, floor, tint: pickOf(TINTS[floor], rnd), accent: pickOf(ACCENTS, rnd), light: pickOf([0xffe2b8, 0xffd6a0, 0xfff0dc, 0xf4f1ff], rnd) };
     this.shell(shop, theme, true);
     this.keepClear(-1.2, this.d / 2 - 2.8, 1.2, this.d / 2);
     this.mirrored = rnd() < 0.5;
-    this.sign(name || t, theme.accent);
-    if (t === 'bar') this.bar(rnd);
+    this.sign(name || t, theme.accent, t === 'banca' ? -this.d / 2 + 4.4 : -this.d / 2);
+    if (t === 'banca') this.bank(wall);
+    else if (t === 'gioielleria') this.jeweller(rnd);
+    else if (t === 'bar') this.bar(rnd);
     else if (t === 'ristorante') this.restaurant(rnd);
     else if (t === 'vestiti') this.clothes(rnd);
     else if (t === 'parrucchiere') this.salon(rnd);
@@ -169,8 +184,8 @@ export class Interior implements Collider {
     this.f('trashcan', -this.w / 2 + 0.4, this.d / 2 - 0.45);
     this.f('pottedPlant', this.w / 2 - 0.45, this.d / 2 - 0.5);
     this.hang(HANGING[t] ?? HANG_ALL, 5 + Math.floor(rnd() * 4), rnd);
-    this.hangPosters(4 + Math.floor(rnd() * 4), theme.accent, rnd);
-    this.stand(STANDING[t] ?? STANDING.negozio, 8 + Math.floor(rnd() * 5), rnd);
+    if (!isRich(t)) this.hangPosters(4 + Math.floor(rnd() * 4), theme.accent, rnd);
+    this.stand(STANDING[t] ?? STANDING.negozio, (isRich(t) ? 4 : 8) + Math.floor(rnd() * 5), rnd);
     this.recolor(rnd);
     this.bake();
     if (this.mirrored) this.flip();
@@ -200,12 +215,13 @@ export class Interior implements Collider {
     this.mirrored = false;
     this.solids = []; this.tops.clear(); this.placed = []; this.taken = []; this.clear = []; this.boxes = []; this.stock.clear();
     this.points = []; this.register = null; this.spots = []; this.kind = 'shop';
+    this.posts = []; this.vault = null; this.cases = []; this.caseMesh = null;
     this.at = { x: 0, z: 0, r: 0 };
   }
   /** la stanza vista allo specchio (la scena si ribalta da sola, gli ostacoli e i punti vanno ribaltati qui) */
   private flip() {
     this.content.scale.x = -1;
-    const tops = new Map<number[], number>();
+    const tops = new Map<number[], number>(), vaultAt = this.vault ? this.solids.indexOf(this.vault.solid) : -1;
     this.solids = this.solids.map((p) => {
       const q: number[] = [];
       for (let i = p.length - 2; i >= 0; i -= 2) q.push(-p[i], p[i + 1]);
@@ -217,6 +233,9 @@ export class Interior implements Collider {
     this.clear = this.clear.map((b) => new THREE.Box3(new THREE.Vector3(-b.max.x, b.min.y, b.min.z), new THREE.Vector3(-b.min.x, b.max.y, b.max.z)));
     this.keeper = { x: -this.keeper.x, z: this.keeper.z, heading: -this.keeper.heading };
     for (const p of this.points) p.x = -p.x;
+    for (const p of this.posts) { p.x = -p.x; p.heading = -p.heading; }
+    for (const c of this.cases) { c.r = [-c.r[2], c.r[1], -c.r[0], c.r[3]]; c.px = -c.px; }
+    if (this.vault) { this.vault.point.x = -this.vault.point.x; this.vault.solid = this.solids[vaultAt]; }
     if (this.register) this.register.x = -this.register.x;
   }
   private floor(kind: FloorKind) {
@@ -234,6 +253,7 @@ export class Interior implements Collider {
     floor.rotation.x = -Math.PI / 2; floor.userData.own = true; floor.receiveShadow = true;
     this.content.add(floor);
     this.lights.forEach((l, i) => { l.position.set((i ? 1 : -1) * W * 0.12, H - 1.4, (i ? 1 : -1) * D * 0.25); l.color.set(th.light); });
+    this.baseLight = th.light;
     const walls = new GeoBuilder();
     const up = hex(th.wall), low = th.low ? hex(th.low) : up;
     const quad = (a: V3, b: V3, n: V3, len: number) => {
@@ -266,7 +286,7 @@ export class Interior implements Collider {
     this.solids.push(rect(-hw - WALL, -hd - WALL, hw + WALL, -hd), rect(-hw - WALL, -hd, -hw, hd), rect(hw, -hd, hw + WALL, hd), rect(-hw - WALL, hd, hw + WALL, hd + WALL));
   }
   /** insegna al neon col nome del negozio, in alto sulla parete di fondo */
-  private sign(text: string, color: string) {
+  private sign(text: string, color: string, z: number) {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 160;
     const g = c.getContext('2d')!;
     let px = 96;
@@ -278,7 +298,7 @@ export class Interior implements Collider {
     g.shadowBlur = 8; g.fillStyle = 'rgba(255,255,255,.82)'; g.fillText(text, 512, 84);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 0.75), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
-    m.position.set(0, this.h - 0.45, -this.d / 2 + 0.04); m.userData.own = m.userData.tex = true;
+    m.position.set(z > -this.d / 2 ? 2.8 : 0, this.h - 0.45, z + 0.04); m.userData.own = m.userData.tex = true; // in banca sopra gli sportelli
     if (this.mirrored) m.scale.x = -1; // nella stanza specchiata la scritta resta dritta
     this.content.add(m);
   }
@@ -739,6 +759,142 @@ export class Interior implements Collider {
     this.displays(60, [-hw + 1.5, -0.5, hw - 1.5, hd - 1.5], ['binoculars', 'ammo_box', 'katana_stand_01', 'metal_toolbox', 'medical_box', 'ammo_box'], 3, rnd);
   }
 
+  /** banca: atrio con pilastri, sportelli a destra, porta del caveau in fondo a sinistra */
+  private bank(wall: string) {
+    const hd = this.d / 2, hw = this.w / 2, H = this.h, zp = -hd + 4.4, xr = -hw + 5.6, vx = -hw + 2.8, DW = 0.8, T = 0.35;
+    const paint = new THREE.Color(wall).getHex(), dark = 0x3b2a20, steel = 0x8d949c;
+    // tramezzo: pieno a destra (uffici chiusi), con l'apertura della porta blindata a sinistra
+    this.box((xr + hw) / 2, 0, (zp - hd) / 2, hw - xr, H, zp + hd, paint);
+    this.box((-hw + vx - DW) / 2, 0, zp - T / 2, vx - DW + hw, H, T, steel);
+    this.box((vx + DW + xr) / 2, 0, zp - T / 2, xr - vx - DW, H, T, steel);
+    this.box(vx, 2.3, zp - T / 2, DW * 2, H - 2.3, T, steel, false);
+    this.box((xr + hw) / 2, 0, zp + 0.02, hw - xr, 1.1, 0.04, dark, false);
+    this.keepClear(-hw, -hd, xr, zp + 3);
+    // caveau: cassette di sicurezza alle pareti, quattro tavolini coi soldi
+    for (let i = 0; i < 11; i++) for (let j = 0; j < 6; j++) {
+      this.box(-hw + 0.42 + i * 0.47, 0.15 + j * 0.45, -hd + 0.1, 0.44, 0.42, 0.2, j % 2 ? 0xa7adb4 : 0x9aa1a9, false);
+      this.box(-hw + 0.54 + i * 0.47, 0.34 + j * 0.45, -hd + 0.21, 0.05, 0.05, 0.02, 0xd9b23a, false);
+    }
+    const stacks: THREE.Mesh[] = [], mat = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+    ([[-hw + 0.5, -hd + 1.3], [-hw + 0.5, -hd + 2.8], [xr - 0.5, -hd + 1.3], [xr - 0.5, -hd + 2.8]] as const).forEach(([sx, sz], i) => {
+      const top = this.box(sx, 0, sz, 0.7, 0.85, 1.1, 0x5c636b), m = new THREE.Mesh(moneyStack(), mat());
+      m.position.set(sx, top, sz); m.userData.own = true; this.content.add(m); stacks.push(m);
+      this.points.push({ id: 'caveau', x: sx + (i < 2 ? 0.95 : -0.95), z: sz, label: 'Prendi', i });
+    });
+    // porta blindata sui cardini a sinistra
+    const door = new THREE.Group(), leaf = new THREE.Mesh(vaultDoor(DW * 2, 2.3), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.6 }));
+    leaf.position.x = DW; leaf.userData.own = true; door.add(leaf);
+    door.position.set(vx - DW, 0, zp - 0.05);
+    const drill = new THREE.Mesh(drillGeo(), mat());
+    drill.position.set(vx + 0.2, 1.15, zp + 0.42); drill.visible = false; drill.userData.own = true;
+    this.content.add(door, drill);
+    const solid = rect(vx - DW, zp - T, vx + DW, zp + 0.05);
+    this.solids.push(solid);
+    this.vault = { door, drill, solid, open: false, point: { x: vx, z: zp + 0.95 }, stacks };
+    this.points.push({ id: 'trapano', x: vx, z: zp + 0.95, label: 'Trapano' });
+    // sportelli: bancone col vetro, si passa dietro dal lato del caveau
+    const x0 = xr + 1.3, len = hw - x0, cx = (x0 + hw) / 2, cz = zp + 2.1;
+    this.box(cx, 0, cz, len, 1.05, 0.65, dark); this.box(cx, 1.05, cz, len, 0.04, 0.75, 0xe8e4da, false);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(len, 0.95, 0.03), new THREE.MeshStandardMaterial({ color: 0xcfe8f0, transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false }));
+    glass.position.set(cx, 1.62, cz); glass.userData.own = true; this.content.add(glass);
+    const n = Math.max(2, Math.floor(len / 2));
+    for (let i = 0; i <= n; i++) this.box(x0 + 0.03 + (i / n) * (len - 0.06), 1.09, cz, 0.06, 1.0, 0.1, dark, false);
+    this.setKeeper(x0 + len * 0.3, zp + 1.0);
+    this.till(x0 + len * 0.3 + 0.75, 1.09, cz - 0.1, 0, -1);
+    this.keepClear(xr, zp, hw, cz + 1.4);
+    for (const i of [0.62, 0.86]) this.f('computerScreen', x0 + len * i, cz - 0.1, Math.PI, { y: 1.09 });
+    // pilastri (ci si ripara), cordoni della fila, scrivanie dei consulenti
+    for (const x of [-hw * 0.42, hw * 0.42]) for (const z of [cz + 2.6, cz + 6]) { this.box(x, 0, z, 0.7, H, 0.7, paint); this.box(x, 0, z, 0.8, 0.25, 0.8, dark, false); }
+    for (let i = 0; i < 4; i++) this.box(x0 + 0.5 + i * 1.3, 0, cz + 1.7, 0.06, 0.95, 0.06, 0xd9b23a, false);
+    this.box(x0 + 0.5 + 1.95, 0.82, cz + 1.7, 3.9, 0.04, 0.03, 0x7a1f2b, false);
+    for (const z of [cz + 3.6, cz + 6.2]) if (z < hd - 1.6) {
+      const b = this.f('desk', hw - 1.5, z, -Math.PI / 2);
+      this.f('laptop', hw - 1.45, z, Math.PI / 2, { y: b.max.y }); this.f('chairDesk', hw - 0.65, z, -Math.PI / 2); this.f('chairCushion', hw - 2.5, z, Math.PI / 2);
+    }
+    this.f('rugRectangle', 0, hd - 3.4, 0, { solid: false });
+    this.posts = [{ x: 2.3, z: hd - 1.2, heading: Math.PI }, { x: xr + 0.2, z: zp + 0.7, heading: 0 }, { x: -hw + 0.8, z: cz + 4.2, heading: Math.PI / 2 }];
+    for (const p of this.posts) this.keepClear(p.x - 0.5, p.z - 0.5, p.x + 0.5, p.z + 0.5);
+  }
+
+  /** gioielleria: dieci vetrine (di lato e in mezzo), banco con la cassa in fondo */
+  private jeweller(rnd: Rnd) {
+    const hd = this.d / 2, hw = this.w / 2, cz = -hd + 2.3, wood = pickOf([0x2a211c, 0x3b2a20, 0x24303a], rnd), velvet = pickOf([0x4a1c22, 0x1f2f4a, 0x1f3a2a], rnd);
+    this.box(0, 0, cz, 3.2, 1.0, 0.65, wood); this.box(0, 1.0, cz, 3.3, 0.04, 0.72, 0xe8e4da, false);
+    this.setKeeper(-0.4, cz - 1.0); this.till(0.7, 1.04, cz, 0, -1);
+    this.keepClear(-2.4, -hd, 2.4, cz + 1.5);
+    const put = (x: number, z: number, r: number) => this.unit(x, z, r, () => {
+      this.box(0, 0, 0, 1.0, 0.82, 0.55, wood, false); this.box(0, 0.82, 0, 0.94, 0.03, 0.49, velvet, false);
+      this.solid(-0.5, -0.275, 0.5, 0.275, 1.16);
+      this.keepClear(-0.5, 0.2, 0.5, 1.1);
+      const [px, pz] = this.P(0, 0.75);
+      this.cases.push({ r: [...this.area(-0.5, -0.275, 0.5, 0.275)], px, pz, hp: 60, m: new THREE.Matrix4().makeRotationY(r).setPosition(x, 0.85, z) });
+    });
+    for (const z of [-1.7, 0.4, 2.5]) { put(-hw + 0.32, z, Math.PI / 2); put(hw - 0.32, z, -Math.PI / 2); }
+    for (const z of [-0.7, 1.5]) { put(-1.95, z, 0); put(1.95, z, 0); }
+    const n = this.cases.length, own = (m: THREE.InstancedMesh) => { m.userData.own = true; m.frustumCulled = false; this.content.add(m); return m; };
+    this.caseMesh = {
+      jewels: own(new THREE.InstancedMesh(jewelGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0.75 }), n)),
+      shards: own(new THREE.InstancedMesh(shardGeo(), new THREE.MeshStandardMaterial({ color: 0xdff2f8, roughness: 0.05, metalness: 0.2 }), n)),
+      glass: own(new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 0.3, 0.55).translate(0, 0.15, 0), new THREE.MeshStandardMaterial({ color: 0xcfe8f0, transparent: true, opacity: 0.22, roughness: 0.04, depthWrite: false }), n)),
+    };
+    this.cases.forEach((c, i) => { this.caseMesh!.jewels.setMatrixAt(i, c.m); this.caseMesh!.glass.setMatrixAt(i, c.m); this.caseMesh!.shards.setMatrixAt(i, NONE); });
+    this.f('rugRectangle', 0, hd - 3.2, 0, { solid: false });
+    this.posts = [{ x: 2.2, z: hd - 1.0, heading: Math.PI }, { x: -2.2, z: cz + 0.1, heading: 0 }];
+    for (const p of this.posts) this.keepClear(p.x - 0.5, p.z - 0.5, p.x + 0.5, p.z + 0.5);
+  }
+
+  // ---------- rapina (npc/heist.ts) ----------
+  /** luci rosse a lampi con l'allarme, normali senza */
+  alarmLight(on: boolean, t: number) { const red = on && t % 1 < 0.5; for (const l of this.lights) l.color.set(red ? 0xff2020 : this.baseLight); }
+  /** punto davanti alla porta del caveau */
+  addPoint(id: PointId, label: string) { if (this.vault) this.points.push({ id, ...this.vault.point, label }); }
+  removePoint(p: object) { this.points = this.points.filter((q) => q !== p); }
+  openVault() {
+    const v = this.vault;
+    if (!v) return;
+    v.open = true;
+    this.solids = this.solids.filter((s) => s !== v.solid);
+  }
+  animateVault(dt: number, drill: boolean, working: boolean, t: number) {
+    const v = this.vault;
+    if (!v) return;
+    v.drill.visible = drill;
+    if (drill) v.drill.rotation.z = working ? Math.sin(t * 70) * 0.02 : 0.12;
+    v.door.rotation.y += ((v.open ? -1.75 : 0) - v.door.rotation.y) * Math.min(1, dt * 1.6);
+  }
+  takeStack(p: { i?: number }) { if (this.vault) this.vault.stacks[p.i!].visible = false; this.removePoint(p); }
+  takeJewels(p: { i?: number }) { const m = this.caseMesh?.jewels; if (m) { m.setMatrixAt(p.i!, NONE); m.instanceMatrix.needsUpdate = true; } this.removePoint(p); }
+  /** vetrina intera attraversata dal segmento (-1: nessuna) */
+  caseOnLine(a: THREE.Vector3, b: THREE.Vector3) {
+    let best = -1, bt = Infinity;
+    const d = b.clone().sub(a), len = d.length() + 0.2, ray = new THREE.Ray(a, d.normalize()), hit = new THREE.Vector3();
+    this.cases.forEach((c, i) => {
+      if (c.hp <= 0 || !ray.intersectBox(new THREE.Box3(new THREE.Vector3(c.r[0], 0.8, c.r[1]), new THREE.Vector3(c.r[2], 1.2, c.r[3])), hit)) return;
+      const t = hit.distanceTo(a);
+      if (t < len && t < bt) { bt = t; best = i; }
+    });
+    return best;
+  }
+  /** vetrina intera a portata di mano davanti a chi sta in (x, z) */
+  caseAhead(x: number, z: number, heading: number) {
+    const ax = x + Math.sin(heading) * 0.75, az = z + Math.cos(heading) * 0.75;
+    let best = -1, bd = 0.45;
+    this.cases.forEach((c, i) => {
+      const d = Math.hypot(Math.max(c.r[0] - ax, 0, ax - c.r[2]), Math.max(c.r[1] - az, 0, az - c.r[3]));
+      if (c.hp > 0 && d < bd) { bd = d; best = i; }
+    });
+    return best;
+  }
+  damageCase(i: number, dmg: number) {
+    const c = this.cases[i], m = this.caseMesh;
+    if (!m || c.hp <= 0) return;
+    c.hp -= dmg;
+    if (c.hp > 0) return;
+    m.glass.setMatrixAt(i, NONE); m.shards.setMatrixAt(i, c.m);
+    m.glass.instanceMatrix.needsUpdate = m.shards.instanceMatrix.needsUpdate = true;
+    this.points.push({ id: 'gioielli', x: c.px, z: c.pz, label: 'Prendi', i });
+  }
+
   /** l'appartamento: cucina col frigo a sinistra, letto in fondo a destra, divano e TV, tavolo con le sigarette */
   private buildHome(shop: ShopDoor) {
     this.reset(8, 10, 3.2, 2.85);
@@ -823,6 +979,54 @@ export class Interior implements Collider {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+const isRich = (t: string) => t === 'banca' || t === 'gioielleria';
+/** matrice che fa sparire un'istanza */
+const NONE = new THREE.Matrix4().makeScale(0, 0, 0);
+// ---------- pezzi della rapina (colori nei vertici, una geometria sola) ----------
+function tinted(list: [THREE.BufferGeometry, number][]) {
+  return mergeGeometries(list.map(([q, h]) => {
+    const o = q.index ? q.toNonIndexed() : q, c = new THREE.Color(h), n = o.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+    o.setAttribute('color', new THREE.BufferAttribute(a, 3)); o.deleteAttribute('uv');
+    return o;
+  }))!;
+}
+function moneyStack() {
+  const L: [THREE.BufferGeometry, number][] = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) for (let k = 0; k < 3 - (j % 2); k++) {
+    const x = -0.19 + i * 0.19, z = -0.36 + j * 0.18, y = 0.035 + k * 0.07;
+    L.push([new THREE.BoxGeometry(0.17, 0.065, 0.15).translate(x, y, z), (i + j + k) % 3 ? 0x6aa06a : 0xc9a25a], [new THREE.BoxGeometry(0.175, 0.068, 0.03).translate(x, y, z), 0xf2efe4]);
+  }
+  return tinted(L);
+}
+function vaultDoor(w: number, h: number) {
+  const L: [THREE.BufferGeometry, number][] = [
+    [new THREE.BoxGeometry(w - 0.02, h - 0.02, 0.28).translate(0, h / 2, -0.06), 0x7d858e], [new THREE.CylinderGeometry(0.62, 0.62, 0.06, 28).rotateX(Math.PI / 2).translate(0, h / 2, 0.1), 0x9aa2ab],
+    [new THREE.TorusGeometry(0.27, 0.03, 8, 24).translate(0, h / 2, 0.24), 0xd9b23a], [new THREE.CylinderGeometry(0.06, 0.06, 0.16, 12).rotateX(Math.PI / 2).translate(0, h / 2, 0.18), 0xd9b23a]];
+  for (let i = 0; i < 3; i++) L.push([new THREE.BoxGeometry(0.54, 0.035, 0.035).rotateZ((i * Math.PI) / 3).translate(0, h / 2, 0.24), 0xd9b23a]);
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; L.push([new THREE.CylinderGeometry(0.03, 0.03, 0.04, 8).rotateX(Math.PI / 2).translate(Math.cos(a) * 0.53, h / 2 + Math.sin(a) * 0.53, 0.14), 0x4c5258]); }
+  return tinted(L);
+}
+/** trapano su cavalletto, punta verso la porta (-z) */
+function drillGeo() {
+  return tinted([
+    [new THREE.BoxGeometry(0.2, 0.24, 0.34), 0xe07b1f], [new THREE.CylinderGeometry(0.05, 0.07, 0.14, 12).rotateX(Math.PI / 2).translate(0, 0, -0.22), 0x2a2d31],
+    [new THREE.CylinderGeometry(0.018, 0.018, 0.16, 8).rotateX(Math.PI / 2).translate(0, 0, -0.34), 0xb8bec4], [new THREE.BoxGeometry(0.06, 0.22, 0.08).translate(0, -0.2, 0.08), 0x2a2d31],
+    [new THREE.CylinderGeometry(0.02, 0.02, 1.15, 8).rotateZ(-0.3).translate(-0.2, -0.58, 0), 0x3a3d42], [new THREE.CylinderGeometry(0.02, 0.02, 1.15, 8).rotateZ(0.3).translate(0.2, -0.58, 0), 0x3a3d42]]);
+}
+/** collane e anelli sul velluto di una vetrina */
+function jewelGeo() {
+  const L: [THREE.BufferGeometry, number][] = [], gold = 0xe8b838, silver = 0xdde3ea, gems = [0x2fd0ff, 0xff3355, 0x3ddc77, 0xffffff];
+  for (let i = 0; i < 3; i++) L.push([new THREE.TorusGeometry(0.07, 0.009, 6, 20).rotateX(-1.15).translate(-0.32 + i * 0.32, 0.045, -0.1), i % 2 ? silver : gold], [new THREE.OctahedronGeometry(0.024).translate(-0.32 + i * 0.32, 0.03, -0.03), gems[i]]);
+  for (let i = 0; i < 7; i++) L.push([new THREE.TorusGeometry(0.018, 0.005, 5, 12).translate(-0.39 + i * 0.13, 0.02, 0.13), i % 3 ? gold : silver], [new THREE.OctahedronGeometry(0.011).translate(-0.39 + i * 0.13, 0.046, 0.13), gems[i % 4]]);
+  return tinted(L);
+}
+/** cocci di vetro sul ripiano */
+function shardGeo() {
+  const L: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 16; i++) { const a = i * 2.4; L.push(new THREE.CircleGeometry(0.03 + (i % 4) * 0.012, 3).rotateX(-Math.PI / 2 + (i % 3) * 0.12).rotateY(a).translate(Math.cos(a) * 0.028 * i, 0.012 + (i % 3) * 0.006, Math.sin(a) * 0.014 * i)); }
+  return mergeGeometries(L)!;
+}
 const STOCK_GEO: Record<ItemKind, () => THREE.BufferGeometry> = {
   bottle: () => new THREE.LatheGeometry([[0, 0], [0.042, 0], [0.042, 0.18], [0.016, 0.24], [0.016, 0.31], [0, 0.31]].map(([x, y]) => new THREE.Vector2(x, y)), 8),
   box: () => new THREE.BoxGeometry(0.22, 0.3, 0.16).translate(0, 0.15, 0),

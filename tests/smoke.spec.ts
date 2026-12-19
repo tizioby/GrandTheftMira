@@ -219,3 +219,41 @@ test('polizia: un testimone chiama, arriva una pattuglia, poi smettono di cercar
   await expect(page.locator('.wanted')).toBeHidden();
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('banca: guardie, trapano, allarme e caveau', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'solo PC');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.evaluate(() => localStorage.setItem('gtm-trapano', '1'));
+  await page.waitForFunction(() => (window as any).__gtm?.three?.people.street.length > 0 && (window as any).__gtm.frames > 30);
+  // davanti alla Cassa della Riviera
+  await page.waitForFunction(() => {
+    const t = (window as any).__gtm.three, d = t.world.nearestShopOf(-20.9, 40, 12, 'banca');
+    if (d) t.santiago.place(d.x + d.nx * 1.2, d.z + d.nz * 1.2, Math.atan2(-d.nx, -d.nz));
+    return !!d;
+  });
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => (window as any).__gtm.inside, null, { timeout: 15000 });
+  const before = await page.evaluate(() => {
+    const t = (window as any).__gtm.three;
+    return { guards: t.people.shop.filter((p: any) => p.guard).length, alarm: t.heist.alarm, points: t.interior.points.filter((p: any) => p.id === 'caveau').length };
+  });
+  expect(before).toEqual({ guards: 3, alarm: false, points: 4 });
+  const after = await page.evaluate(() => {
+    const t = (window as any).__gtm.three, h = t.heist;
+    h.use(t.interior.points.find((p: any) => p.id === 'trapano'));
+    const r = { alarm: h.alarm, stars: t.police.stars, armed: t.people.shop.filter((p: any) => p.guard && p.state === 'armed').length };
+    h.jamAt = 0; h.drill = 59.99; // coi pochi fotogrammi della grafica software si salta l'attesa
+    return r;
+  });
+  expect(after).toEqual({ alarm: true, stars: 4, armed: 3 });
+  await page.waitForFunction(() => (window as any).__gtm.three.interior.vault.open);
+  const got = await page.evaluate(() => {
+    const t = (window as any).__gtm.three, m = t.santiago.money;
+    t.heist.use(t.interior.points.find((p: any) => p.id === 'caveau'));
+    return t.santiago.money - m;
+  });
+  expect(got).toBeGreaterThanOrEqual(4000);
+  expect(errors, errors.join('\n')).toEqual([]);
+});

@@ -15,6 +15,7 @@ import { Car } from './vehicle/car';
 import { Vehicles } from './vehicle/traffic';
 import { MODELS, modelById } from './vehicle/models';
 import { Police } from './npc/police';
+import { CLOSED_MIN, Heist, buyDrill, isSecure } from './npc/heist';
 import { WantedHud } from './ui/wanted';
 import { pickModel } from './world/props';
 import { People, type Person } from './npc/people';
@@ -108,7 +109,7 @@ onSettingsChange(() => {
 
 const debug = { frames: 0, chunks: 0, calls: 0, tris: 0, inside: false, driving: false, fps: 0 };
 (window as any).__gtm = debug;
-Object.defineProperty(debug, 'three', { value: { camera, get follow() { return follow; }, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get police() { return police; }, get weapons() { return weapons; }, get interior() { return interior; }, get items() { return items; }, get store() { return store; } }, enumerable: false });
+Object.defineProperty(debug, 'three', { value: { camera, get follow() { return follow; }, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get police() { return police; }, get heist() { return heist; }, get weapons() { return weapons; }, get interior() { return interior; }, get items() { return items; }, get store() { return store; } }, enumerable: false });
 
 // auto: quella guidata (car), l'ultima guidata (myCar, segnata sulla minimappa), traffico e parcheggiate
 const vehicles = new Vehicles(world, props);
@@ -121,8 +122,8 @@ scene.add(people.root);
 // polizia: reati, testimoni, stelle, pattuglie
 const police = new Police(world, vehicles, people);
 const wanted = new WantedHud(hud);
-people.onDeath = (p) => police.crime(p.cop ? 'agente ucciso' : 'omicidio', p.pos.x, p.pos.z);
-people.onHurt = (p) => police.crime(p.cop ? 'agente' : 'aggressione', p.pos.x, p.pos.z, p);
+people.onDeath = (p) => { heist.trigger(); police.crime(p.cop ? 'agente ucciso' : 'omicidio', p.pos.x, p.pos.z); };
+people.onHurt = (p) => { heist.trigger(); police.crime(p.cop ? 'agente' : 'aggressione', p.pos.x, p.pos.z, p); };
 police.onClear = () => showToast('Li hai seminati');
 police.onBusted = () => busted();
 const weapons = new Weapons(hud, canvas, input.touch);
@@ -130,6 +131,7 @@ scene.add(weapons.fx, people.fx);
 weapons.setMoney(santiago.money);
 people.onMoney = (n, p) => {
   santiago.addMoney(n); weapons.setMoney(santiago.money, n);
+  if (p.register) heist.trigger();
   if (p.alive) police.crime(p.register ? 'rapina' : 'aggressione', p.pos.x, p.pos.z, p);
   // il negoziante ha svuotato la cassa
   if (p.register && interior.shop) { robbed[shopKey(interior.shop)] = Date.now(); localStorage.setItem('gtm-rapine', JSON.stringify(robbed)); showToast(`Rapina: € ${n.toLocaleString('it-IT')}`); }
@@ -172,6 +174,7 @@ function combat(dt: number, collider: Collider, list: Person[], rects: number[][
   if (weapons.punchPressed && onFoot && santiago.punch(weapons.weapon.melee)) stab = weapons.weapon.melee ? weapons.weapon : null;
   weapons.thrust = santiago.punching && !!stab;
   if (santiago.punchHit && onFoot) {
+    if (inside) heist.punch(santiago.pos.x, santiago.pos.z, santiago.heading, stab?.dmg ?? 25);
     const fx = Math.sin(santiago.heading), fz = Math.cos(santiago.heading);
     for (const p of list) {
       if (!p.alive) continue;
@@ -206,7 +209,7 @@ function combat(dt: number, collider: Collider, list: Person[], rects: number[][
     // armi pesanti: la testa esplode (coi pallini ne servono almeno tre a segno, cioè da vicino)
     for (const [p, n] of heads) if (n >= Math.min(3, weapons.weapon.pellets)) people.blowHead(p, weapons.shots[0].dir);
     for (const [p, at, sh] of hits) people.shoot(p, at, sh.dir, sh.dmg);
-    if (inside) people.alarm(sx, sz);
+    if (inside) { people.alarm(sx, sz); heist.trigger(); for (const sh of weapons.shots) heist.shot(sh.from, sh.to, sh.dmg); }
     people.scare(sx, sz, 14, list);
     police.crime('spari', sx, sz);
     follow.pitch -= weapons.kick;
@@ -267,6 +270,11 @@ const focus = new THREE.Vector3();
 const interior = new Interior(mats, scene.environment);
 await interior.load().catch((e) => console.error("mobili non caricati", e));
 let inside = false;
+// banche e gioiellerie: guardie, allarme, caveau, vetrine
+const heist = new Heist(hud, interior, people, police);
+heist.onToast = (t) => showToast(t);
+heist.onMoney = (n) => { santiago.addMoney(n); weapons.setMoney(santiago.money, n); };
+heist.onAlarm = () => { robbed[shopKey(interior.shop!)] = Date.now(); localStorage.setItem('gtm-rapine', JSON.stringify(robbed)); };
 let insideCar = false;
 const fade = document.createElement('div'); fade.className = 'fade'; document.body.appendChild(fade);
 const toast = document.createElement('div'); toast.className = 'toast'; hud.appendChild(toast);
@@ -283,12 +291,16 @@ async function transition(change: () => void) {
   catch (e) { console.error('cambio di scena non riuscito', e); }
   finally { fade.classList.remove('on'); busy = false; }
 }
-const SHOP_NAME: Record<string, string> = { bar: 'Bar', ristorante: 'Ristorante', alimentari: 'Alimentari', farmacia: 'Farmacia', tabacchi: 'Tabacchi', negozio: 'Negozio', vestiti: 'Abbigliamento', parrucchiere: 'Parrucchiere', armeria: 'Armeria', officina: 'Officina' };
+const SHOP_NAME: Record<string, string> = { bar: 'Bar', ristorante: 'Ristorante', alimentari: 'Alimentari', farmacia: 'Farmacia', tabacchi: 'Tabacchi', negozio: 'Negozio', vestiti: 'Abbigliamento', parrucchiere: 'Parrucchiere', armeria: 'Armeria', officina: 'Officina', banca: 'Banca', gioielleria: 'Gioielleria' };
 function enterShop(shop: ShopDoor) {
+  // dopo un colpo banche e gioiellerie restano chiuse
+  const shut = isSecure(shop.shop.t) ? CLOSED_MIN - (Date.now() - (robbed[shopKey(shop)] ?? 0)) / 60000 : 0;
+  if (shut > 0) { showToast(`Chiuso dopo la rapina: riapre tra ${Math.ceil(shut)} min`); return; }
   transition(() => {
     interior.build(shop, shop.shop.n || SHOP_NAME[shop.shop.t] || 'Negozio');
     people.till = tillFor(shop);
     people.enterShop(interior);
+    heist.enter();
     inside = true;
     interior.scene.add(santiago.root);
     interior.scene.add(weapons.fx, people.fx, items.fx);
@@ -301,7 +313,7 @@ function exitShop() {
   const s = interior.shop!;
   transition(() => {
     inside = false;
-    people.leaveShop();
+    people.leaveShop(); heist.leave();
     scene.add(santiago.root);
     scene.add(weapons.fx, people.fx, items.fx);
     santiago.place(s.x + s.nx * 1.4, s.z + s.nz * 1.4, Math.atan2(s.nx, s.nz));
@@ -391,6 +403,7 @@ pause.setCheats([
   { label: 'Vai all\'Officina Cozzi', run: () => { const g = garageSpot(garageDoor); teleport(g.x, g.z, g.h + Math.PI); } },
   { label: 'Vai in piazza', sub: 'Piazza Nove Martiri', run: () => teleport(0, 0, 0) },
   { label: 'Togli le stelle', sub: 'la polizia smette di cercarti', run: () => { police.clear(); showToast('Non sei più ricercato'); } },
+  { label: 'Trapano', sub: 'per i caveau delle banche', run: () => { buyDrill(); showToast('Hai il trapano'); } },
   { label: 'Azzera le rapine', sub: 'le casse tornano piene', run: () => { for (const k of Object.keys(robbed)) delete robbed[k]; localStorage.removeItem('gtm-rapine'); showToast('Casse riempite'); } },
 ]);
 /** cose con cui si interagisce negli interni */
@@ -417,7 +430,7 @@ function usePoint(id: string) {
   else useHome(id);
 }
 // rapine: ogni negozio ha un incasso; rapinato, la cassa resta vuota per 15 minuti
-const TILL: Record<string, [number, number]> = { bar: [150, 350], ristorante: [200, 500], alimentari: [300, 700], farmacia: [400, 900], tabacchi: [300, 800], vestiti: [400, 1000], armeria: [800, 1500], parrucchiere: [150, 300], negozio: [250, 600] };
+const TILL: Record<string, [number, number]> = { bar: [150, 350], ristorante: [200, 500], alimentari: [300, 700], farmacia: [400, 900], tabacchi: [300, 800], vestiti: [400, 1000], armeria: [800, 1500], parrucchiere: [150, 300], banca: [2000, 5000], gioielleria: [800, 1500], negozio: [250, 600] };
 const robbed: Record<string, number> = JSON.parse(localStorage.getItem('gtm-rapine') || '{}');
 const shopKey = (d: ShopDoor) => `${Math.round(d.x)},${Math.round(d.z)}`;
 function tillFor(d: ShopDoor) {
@@ -449,7 +462,7 @@ async function release() {
   busy = true; fade.classList.add('on');
   await new Promise((r) => setTimeout(r, 280));
   if (car) { carCard.hide(); santiago.root.removeFromParent(); if (car.owned) saveOwnCar(); car = null; driving = false; follow.setMode(false); }
-  if (inside) { inside = false; people.leaveShop(); }
+  if (inside) { inside = false; people.leaveShop(); heist.leave(); }
   police.reset();
   scene.add(santiago.root, weapons.fx, people.fx, items.fx);
   santiago.root.rotation.set(0, 0, 0);
@@ -473,6 +486,7 @@ function wakeAtHome() {
   transition(() => {
     if (car) { carCard.hide(); santiago.root.removeFromParent(); car = null; driving = false; follow.setMode(false); }
     if (inside) people.leaveShop();
+    heist.leave();
     police.reset();
     interior.build(homeDoor);
     people.enterShop(interior);
@@ -682,9 +696,10 @@ function frame() {
     const loot = lootHere(people.shop);
     input.setContext(false, atDoor || !!spot || !!loot, loot ? loot.label : spot ? spot.label : 'Esci');
     if (action && loot) loot.run();
-    else if (action && spot) usePoint(spot.id);
+    else if (action && spot) { if (!heist.use(spot)) usePoint(spot.id); }
     else if (action && atDoor) exitShop();
     else if (action && items.current && items.start()) syncItem();
+    heist.update(dt, santiago.pos.x, santiago.pos.z, weapons.armed);
     interior.setDrawer(people.tillOpen ? 1 : 0, dt);
     renderer.render(interior.scene, camera);
   } else {

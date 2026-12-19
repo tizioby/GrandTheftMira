@@ -1,13 +1,13 @@
 # Piano: polizia, banche, gioiellerie, telefono e storia da 20 missioni
 
-Scritto il 19/12/2026. **La polizia è già nel gioco** (fase 1, fatta per prima su tua richiesta). Il resto è una proposta: `STORIA.md` resta la trama approvata finché non dici sì alle modifiche qui sotto.
+Scritto il 19/12/2026. **Polizia, banche e gioiellerie sono già nel gioco** (fasi 1 e 2). Il resto è una proposta: `STORIA.md` resta la trama approvata finché non dici sì alle modifiche qui sotto.
 
 ## In breve
 
 | Fase | Cosa | Perché in quest'ordine |
 |---|---|---|
 | 1 | Polizia e stelle (**fatta**, da provare su iPhone) | c'è sempre, dall'inizio: tra una missione e l'altra si esplora e si fanno crimini |
-| 2 | Banche e gioiellerie | si appoggiano ai negozi appena rifatti |
+| 2 | Banche e gioiellerie (**fatta**, da provare su iPhone) | si appoggiano ai negozi appena rifatti |
 | 3 | Telefono | da qui arrivano le missioni |
 | 4 | Motore delle missioni + missioni 1-3 | prima prova della storia |
 | 5 | Missioni 4-8 | compagni di squadra, pedinamento, primi colpi |
@@ -27,10 +27,12 @@ Ogni fase finisce allo stesso modo: prova nel gioco, `npm test` verde, commit lo
 
 ---
 
-## 1. Banche e gioiellerie
+## 1. Banche e gioiellerie (fatta)
+
+Com'è venuta, rispetto al progetto qui sotto: 3 banche con **tre** guardie e 5 gioiellerie con **due**; il trapano si compra in armeria (€ 2.500), lavora 60 secondi e si inceppa una volta; le guardie sparano appena vedono un'arma in mano; gli agenti entrano 22-25 secondi dopo l'allarme. Il codice è in `npc/heist.ts`.
 
 **Banche: 3.** Quella vera sulla mappa, più due inventate (centro di Mira e Malcontenta).
-- Interno nuovo: sala, sportelli col vetro, ufficio, **caveau** con porta blindata. Una guardia armata.
+- Interno nuovo: sala, sportelli col vetro, ufficio, **caveau** con porta blindata. Guardie armate.
 - **Sportelli:** minacci il cassiere e prendi i contanti, come adesso nei negozi. Bottino € 2.000-5.000.
 - **Caveau:** serve il trapano, che lavora da solo per 60-90 secondi mentre tu tieni a bada la sala. Bottino € 15.000-30.000.
 

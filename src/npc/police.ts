@@ -38,7 +38,7 @@ interface Unit {
   path: { x: number; z: number }[]; pathT: number; goal: { x: number; z: number } | null;
   stuck: number; rev: number; fails: number; /** secondi in cui, dopo una manovra, torna prima al centro della strada */ fix: number; wait: number; sees: boolean; seeT: number;
 }
-interface Call { stars: number; t: number; who: Person; others: Person[]; x: number; z: number; shop: boolean }
+interface Call { stars: number; t: number; who: Person; others: Person[]; x: number; z: number; shop: boolean; /** porta del negozio, se Santiago esce prima della chiamata */ door: { x: number; z: number } | null }
 
 const near: number[][] = [];
 /** linea libera tra due punti (muri degli edifici; banconi e tavoli non coprono) */
@@ -83,6 +83,8 @@ export class Police {
   private outfit = '';
   private lastCar: Car | null = null;
   private wasInside = false;
+  /** dentro un posto con l'allarme che suona */
+  private alarmed = false;
   private chased = false;
   private mark: THREE.Sprite;
 
@@ -110,6 +112,8 @@ export class Police {
     if (kind === 'agente' || kind === 'agente ucciso') return this.raise(stars, x, z);
     if (list.some((p) => p.cop && p.alive && notices(p.pos.x, p.pos.z, Math.max(45, C.r)))) return this.raise(stars, x, z);
     if (!inside && this.vehicles.cars.some((c) => c.model.police && c !== this.s?.car && (this.vehicles.isTraffic(c) || this.units.some((u) => u.car === c && u.crew)) && notices(c.pos.x, c.pos.z, Math.max(50, C.r)))) return this.raise(stars, x, z);
+    // allarme già collegato con la centrale: niente telefonate
+    if (inside && this.alarmed) return this.raise(stars, x, z);
     // testimoni: i più vicini per primi; la vittima, se è viva, è il primo
     const who = list.filter((p) => p.alive && !p.cop && p.state !== 'armed' && (p === victim || notices(p.pos.x, p.pos.z, C.r)))
       .sort((a, b) => (a === victim ? -1 : b === victim ? 1 : Math.hypot(a.pos.x - x, a.pos.z - z) - Math.hypot(b.pos.x - x, b.pos.z - z)));
@@ -119,7 +123,7 @@ export class Police {
       return;
     }
     if (!who.length || stars <= this.stars && this.seen) return;
-    this.call = { stars, t: CALL_TIME, who: who[0], others: who.slice(1), x, z, shop: !!inside };
+    this.call = { stars, t: CALL_TIME, who: who[0], others: who.slice(1), x, z, shop: !!inside, door: inside?.shop ?? null };
   }
   /** Santiago sale su una pattuglia in servizio: chi era dentro viene buttato fuori */
   stolen(car: Car) {
@@ -127,6 +131,12 @@ export class Police {
     car.controlled = false;
     if (u) for (let i = 0; u.crew > 0 && this.onFoot() < MAX_OUT; i++, u.crew--) { const p = car.exitPoint(i % 2 ? -1 : 1); u.out.push(this.people.addCop(p.x, p.z, car.heading, u.van)); }
     this.crime('agente', car.pos.x, car.pos.z);
+  }
+  /** allarme di una banca o gioielleria: stelle subito, e gli agenti entrano dopo tot secondi */
+  alarm(stars: number, delay: number) {
+    this.raise(stars, this.s.pos.x, this.s.pos.z);
+    this.chased = this.alarmed = true; this.enterT = delay;
+    this.call = null; this.mark.visible = false;
   }
   /** stelle subito (allarme, agente presente) */
   raise(stars: number, x: number, z: number) {
@@ -151,7 +161,7 @@ export class Police {
     if (here && c.who.state === 'hands') return; // sotto tiro non telefona
     c.t -= dt;
     if (here && c.shop === !!this.s.inside && c.who.root.visible) { c.who.headPos(m.position).y += 0.42; m.visible = true; }
-    if (c.t <= 0) { this.call = null; m.visible = false; this.raise(c.stars, c.x, c.z); }
+    if (c.t <= 0) { const at = c.shop && !this.s.inside && c.door ? c.door : c; this.call = null; m.visible = false; this.raise(c.stars, at.x, at.z); }
   }
 
   // ---------- ogni fotogramma ----------
@@ -162,7 +172,12 @@ export class Police {
     this.updateCall(dt);
     this.vehicles.maxTraffic = this.stars >= 3 ? 7 : 14;
     this.people.maxStreet = this.stars >= 3 ? 4 : 8;
-    if (s.inside) this.indoor(dt, s.inside); else { this.outdoor(dt); this.wasInside = false; }
+    if (s.inside) this.indoor(dt, s.inside); else {
+      // appena uscito: lo cercano davanti alla porta (dentro valevano le misure della stanza)
+      if (this.wasInside) this.last.set(s.pos.x, s.pos.z);
+      this.wasInside = this.alarmed = false;
+      this.outdoor(dt);
+    }
     if (!this.stars) return;
     // visto da chi?
     const cops = (s.inside ? this.squad : this.units.flatMap((u) => u.out)).filter((p) => p.alive);
@@ -177,6 +192,7 @@ export class Police {
       // cambiarsi o cambiare auto senza farsi vedere aiuta
       if (s.outfit !== this.outfit && this.outfit) this.hideT += HIDE[this.stars] * 0.5;
       if (s.car && s.car !== this.lastCar && this.lastCar) this.hideT += HIDE[this.stars] * 0.35;
+      if (this.alarmed) this.hideT = 0; // finché è dentro con l'allarme che suona sanno dov'è
       if (this.hideT >= HIDE[this.stars]) { this.clear(); this.onClear?.(); }
     }
     this.outfit = s.outfit; if (s.car) this.lastCar = s.car;
@@ -192,7 +208,7 @@ export class Police {
 
   /** stelle a zero: gli agenti tornano in auto e le pattuglie si mescolano al traffico */
   clear() {
-    this.stars = 0; this.hideT = this.arrestT = 0; this.seen = false; this.kills = this.copKills = 0; this.hot = 0; this.call = null; this.mark.visible = false;
+    this.alarmed = false; this.stars = 0; this.hideT = this.arrestT = 0; this.seen = false; this.kills = this.copKills = 0; this.hot = 0; this.call = null; this.mark.visible = false;
   }
   /** via tutto subito (morte, arresto) */
   reset() {

@@ -33,23 +33,29 @@ const SHOES = ['sneakers', 'hightop', 'boots', 'dress', 'sneakers'];
 /** divisa degli agenti, e quella della squadra speciale */
 const UNIFORM: Look = { hair: 'Hair_Buzzed', hairColor: '#1a1a1a', beard: false, top: 'jacket', topColor: '#1c2f57', legs: 'cargo', legsColor: '#2a3550', shoes: 'boots', shoesColor: '#151515' };
 const SQUAD: Look = { ...UNIFORM, topColor: '#17181c', legsColor: '#17181c' };
-/** berretto d'ordinanza: calotta, fascia e visiera (colori nei vertici) */
-let capGeo: THREE.BufferGeometry | null = null;
+/** guardie giurate di banche e gioiellerie: divisa, arma, vita (hanno il giubbotto: i colpi non le bloccano) */
+const GUARD: Look = { ...UNIFORM, topColor: '#4a4f3c', legsColor: '#26282c' };
+const GUARD_GUN = { id: 'vespa', dmg: 9, rps: 1.6 }, GUARD_HP = 220;
+/** berretto d'ordinanza: calotta, fascia e visiera (colori nei vertici), uno per colore */
+const capGeos = new Map<number, THREE.BufferGeometry>();
 const CAP_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
-function cap() {
-  if (capGeo) return capGeo;
+function cap(top: number, band: number) {
+  const had = capGeos.get(top);
+  if (had) return had;
   const part = (g: THREE.BufferGeometry, hex: number) => {
     const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv');
     return g;
   };
-  return (capGeo = mergeGeometries([
-    part(new THREE.CylinderGeometry(0.108, 0.106, 0.05, 18).scale(1, 1, 1.18), 0xf2f4f7),
-    part(new THREE.CylinderGeometry(0.135, 0.112, 0.055, 18).scale(1, 1, 1.15).translate(0, 0.05, 0.004), 0x1c2f57),
+  const geo = mergeGeometries([
+    part(new THREE.CylinderGeometry(0.108, 0.106, 0.05, 18).scale(1, 1, 1.18), band),
+    part(new THREE.CylinderGeometry(0.135, 0.112, 0.055, 18).scale(1, 1, 1.15).translate(0, 0.05, 0.004), top),
     part(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 18, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 0.95).rotateX(0.28).translate(0, -0.03, 0.085), 0x101116),
     part(new THREE.BoxGeometry(0.035, 0.035, 0.012).translate(0, 0.02, 0.13), 0xd9b23a),
-  ])!);
+  ])!;
+  capGeos.set(top, geo);
+  return geo;
 }
 /** aspetti preparati durante il caricamento, per ognuno dei due corpi */
 const STARTERS = 4;
@@ -154,6 +160,8 @@ export class Person {
   headless = false;
   /** agente di polizia: si muove come dice police.ts */
   cop = false;
+  /** guardia giurata: sta al suo posto finché non scatta l'allarme, poi spara e non si arrende */
+  guard = false;
   /** agente: dove va (v = velocità, 0 = fermo e girato da quella parte), se vede Santiago, prossima occhiata */
   goal: { x: number; z: number; v: number } | null = null;
   sees = false;
@@ -194,7 +202,7 @@ export class Person {
 
   place(x: number, z: number, heading: number) { this.pos.set(x, 0, z); this.heading = heading; this.sync(); }
   headPos(out: THREE.Vector3) { return this.neck[1].getWorldPosition(out).add(_a.set(0, 0.1, 0)); }
-  set shadows(on: boolean) { for (const m of this.meshes) m.castShadow = on && !(this.cop && this.details.includes(m)); }
+  set shadows(on: boolean) { for (const m of this.meshes) m.castShadow = on && !((this.cop || this.guard) && this.details.includes(m)); }
   /** occhi e sopracciglia: inutili da lontano (due disegni in meno a testa) */
   set face(on: boolean) { for (const m of this.details) m.visible = on; }
   get alive() { return this.state !== 'down'; }
@@ -205,7 +213,8 @@ export class Person {
     if (this.state === 'armed') return true;
     this.brave ??= Math.random() < this.braveP;
     if (!this.brave) return false;
-    this.draw(pick(SIDEARMS), fx);
+    if (this.guard) this.home = null; // lascia il posto
+    this.draw(this.guard ? GUARD_GUN : pick(SIDEARMS), fx);
     this.threat.set(x, z);
     return true;
   }
@@ -225,7 +234,7 @@ export class Person {
   /** mette il berretto sull'osso della testa */
   wearCap() {
     this.root.updateMatrixWorld(true);
-    const h = this.neck[1], m = new THREE.Mesh(cap(), CAP_MAT);
+    const h = this.neck[1], m = new THREE.Mesh(this.guard ? cap(0x3a3f2f, 0x17181c) : cap(0x1c2f57, 0xf2f4f7), CAP_MAT);
     // in un inseguimento ce ne sono sei vicini: modello leggero già da 6 m, e da lontano niente occhi né capelli
     for (const q of this.meshes) {
       if ((q as THREE.SkinnedMesh).isSkinnedMesh) useLod(q, 6);
@@ -250,12 +259,12 @@ export class Person {
       .some((p) => (world.topOf?.(p) ?? Infinity) > 1.3 && segmentHitsPoly(this.pos.x, this.pos.z, target.x, target.z, p) < 1);
     this.blindT = sees ? 0 : this.blindT + dt;
     this.chase = !this.home && this.armT > DRAW && (!sees || d > 14) && d > 3;
-    if (this.blindT > GIVE_UP_FIGHT && !this.cop) { this.calm(); return null; }
+    if (this.blindT > GIVE_UP_FIGHT && !this.cop && !this.guard) { this.calm(); return null; }
     this.aimAt.copy(target);
     if (!sees || this.shotT > 0 || this.armT < DRAW) return null;
     this.shotT = (1 / g.rps) * (0.8 + Math.random() * 0.5);
     // da vicino prende spesso, da lontano o se Santiago corre molto meno
-    const hit = Math.random() < Math.max(0.12, 0.7 - d * 0.03) * (this.cop ? 0.55 : 1) * (moving > 4.5 ? 0.5 : moving > 2.5 ? 0.75 : 1);
+    const hit = Math.random() < Math.max(0.12, 0.7 - d * 0.03) * (this.cop ? 0.55 : this.guard ? 0.8 : 1) * (moving > 4.5 ? 0.5 : moving > 2.5 ? 0.75 : 1);
     const from = g.mesh.localToWorld(new THREE.Vector3(0, 0.06, 0.2)), to = target.clone();
     if (!hit) to.add(new THREE.Vector3((Math.random() - 0.5) * 1.6, 0.3 + Math.random() * 0.6, (Math.random() - 0.5) * 1.6)).addScaledVector(new THREE.Vector3(dx / d, 0, dz / d), 4);
     return { from, to, dmg: g.dmg, hit };
@@ -279,7 +288,7 @@ export class Person {
     if (!this.alive) { this.spinV += (Math.random() - 0.5) * 2; return false; }
     this.hp -= damage;
     if (this.hp <= 0) { this.die(dir.x, dir.z, 1.2 + damage / 60); return true; }
-    if (this.state === 'armed' || this.cop) { this.flinch = 0.3; this.flinchDir.set(dir.x, dir.z).normalize(); this.shotT = Math.max(this.shotT, 0.35); return false; }
+    if (this.state === 'armed' || this.cop || this.guard) { this.flinch = 0.3; this.flinchDir.set(dir.x, dir.z).normalize(); if (!this.guard) this.shotT = Math.max(this.shotT, 0.35); return false; }
     // ferito: sobbalza e scappa via dal tiratore
     this.flinch = 0.3; this.flinchDir.set(dir.x, dir.z).normalize();
     this.flee(this.pos.x - dir.x * 10, this.pos.z - dir.z * 10, 18);
@@ -396,7 +405,7 @@ export class Person {
         break;
       case 'armed':
         turnTo = Math.atan2(this.threat.x - this.pos.x, this.threat.y - this.pos.z) + (this.chase && this.stuck > 0.3 ? (this.side * Math.PI) / 2.5 : 0);
-        want = this.chase ? (this.cop ? 4.4 : 3) : 0;
+        want = this.chase ? (this.cop ? 4.4 : this.guard ? 3.6 : 3) : 0;
         break;
       case 'go': {
         // agente: verso dove gli dice police.ts, girando attorno agli ostacoli
@@ -804,7 +813,7 @@ export class People {
       // alcuni aspetti pronti subito (durante il caricamento), così i primi passanti sono già vari
       for (let i = 0; i < STARTERS; i++) { const l = randomLook(female); tp.starters.push(l); wardrobe.prepare(l); }
       // nel worker (in parallelo al caricamento); senza worker qui, tutto insieme
-      wardrobe.prepare(UNIFORM);
+      wardrobe.prepare(UNIFORM); wardrobe.prepare(GUARD);
       while (wardrobe.warming) wardrobe.warm(1000);
       await wardrobe.whenReady();
       // tutti gli altri vestiti si preparano poi in sottofondo nel worker, senza toccare i fotogrammi
@@ -908,7 +917,13 @@ export class People {
     this.tillTaken = false;
     const braveP = interior.shop?.shop.t === 'armeria' ? 1 : BRAVE;
     k.braveP = braveP;
-    const n = 1 + Math.floor(Math.random() * 4);
+    for (const g of interior.posts) {
+      const p = add(this.create(GUARD));
+      p.guard = true; p.brave = true; p.hp = GUARD_HP; p.home = g; p.state = 'stand';
+      p.wearCap(); p.place(g.x, g.z, g.heading);
+    }
+    // con le guardie ci sono meno clienti: il telefono non regge troppa gente da vicino
+    const n = 1 + Math.floor(Math.random() * (interior.posts.length ? 2 : 4));
     const spots = [...interior.spots].sort(() => Math.random() - 0.5);
     for (let i = 0; i < n && i < spots.length; i++) {
       const c = add(this.create());
@@ -952,6 +967,17 @@ export class People {
     if (p.state === 'hands') return d < GIVE_UP + 1.5;
     if (d > (p.home ? GIVE_UP + 0.5 : GIVE_UP)) return false; // il negoziante sta dietro il banco
     return (dx * Math.sin(p.heading) + dz * Math.cos(p.heading)) / (d || 1) > 0.4;
+  }
+  /** allarme: tutte le guardie impugnano l'arma */
+  alertGuards() { for (const p of this.shop) if (p.guard && p.alive) p.fightBack(this.foe.pos.x, this.foe.pos.z, this.fx); }
+  /** una guardia vede chi sta in (x, z)? (davanti a sé, o a un passo) */
+  guardSees(x: number, z: number, room: Interior) {
+    return this.shop.some((p) => {
+      if (!p.guard || !p.alive) return false;
+      const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz) || 1;
+      if (d > 2 && (dx * Math.sin(p.heading) + dz * Math.cos(p.heading)) / d < 0.2) return false;
+      return !room.buildingsNear(x, z, d).some((q) => room.topOf(q) > 1.3 && segmentHitsPoly(p.pos.x, p.pos.z, x, z, q) < 1);
+    });
   }
   /** spari in un negozio: il negoziante che reagisce tira fuori l'arma */
   alarm(x: number, z: number) { for (const p of this.shop) if (p.home && p.alive) p.fightBack(x, z, this.fx); }
@@ -1089,6 +1115,7 @@ export class People {
         this.fighting(p, dt, inside);
         p.update(dt, inside, false);
         p.shadows = false;
+        if (p.cop || p.guard) p.face = Math.hypot(p.pos.x - px, p.pos.z - pz) < 5;
       }
       return;
     }

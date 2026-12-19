@@ -14,6 +14,7 @@ const SHOP_ICON: Record<string, [string, string]> = {
   bar: ['cup', 'Bar'], ristorante: ['fork', 'Ristorante'], alimentari: ['cart', 'Alimentari'],
   farmacia: ['cross', 'Farmacia'], tabacchi: ['smoke', 'Tabacchi'], negozio: ['bag', 'Negozio'],
   vestiti: ['shirt', 'Abbigliamento'], parrucchiere: ['scissors', 'Parrucchiere'], armeria: ['target', 'Armeria'], officina: ['wrench', 'Officina'],
+  banca: ['bank', 'Banca'], gioielleria: ['gem', 'Gioielleria'],
 };
 const KIND_COLOR: Record<Marker['kind'], string> = { waypoint: '#ff2d95', place: '#ff8ac4', shop: '#dcdce2', mission: '#ffc23d', car: '#ff2d95', player: '#ffffff' };
 

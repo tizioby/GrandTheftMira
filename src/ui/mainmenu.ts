@@ -5,7 +5,7 @@ import { controlsHtml } from './pause';
 import { icon } from './icons';
 
 /** chiavi del salvataggio cancellate da Nuova partita (le impostazioni restano) */
-const SAVE_KEYS = ['gtm-money', 'gtm-items', 'gtm-armi', 'gtm-mycar', 'gtm-rapine', 'gtm-look'];
+const SAVE_KEYS = ['gtm-trapano', 'gtm-money', 'gtm-items', 'gtm-armi', 'gtm-mycar', 'gtm-rapine', 'gtm-look'];
 
 export interface SaveInfo { money: number; weapons: number; car: string | null }
 

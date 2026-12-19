@@ -2,13 +2,14 @@
 // Vestiti e capelli si provano scorrendo; se non si compra, all'uscita Santiago torna com'era.
 import type { StoreMenu, StoreRow } from './store';
 import { WEAPONS, CATEGORIES, PRICES, gunSvg, weaponBars, type Weapons } from '../player/weapons';
+import { DRILL_PRICE, buyDrill, hasDrill } from '../npc/heist';
 import { HAIRS, TOPS, LEGS, SHOES, COLORS, type Look } from '../player/outfit';
 
 type Wardrobe = { look: Look; set(change: Partial<Look>): void };
 
 export function openArmeria(store: StoreMenu, weapons: Weapons, name: string) {
   const cats = CATEGORIES;
-  store.show(name, 'Armeria', () => cats.map((c) => {
+  store.show(name, 'Armeria', () => [...cats.map((c) => {
     const list = WEAPONS.filter((w) => w.cat === c.id && w.id !== 'none');
     const have = list.filter((w) => weapons.owned.has(w.id)).length;
     return { label: c.name, sub: `${have} su ${list.length}`, act: () => store.push(c.name, () => list.map((w): StoreRow => {
@@ -24,7 +25,14 @@ export function openArmeria(store: StoreMenu, weapons: Weapons, name: string) {
         },
       };
     })) };
-  }), false);
+  }), {
+    label: 'Trapano', sub: 'Apre i caveau delle banche', price: DRILL_PRICE, owned: hasDrill(),
+    act: () => {
+      if (hasDrill()) { store.flash('Trapano: ce l\'hai già'); return; }
+      if (!store.pay(DRILL_PRICE)) return;
+      buyDrill(); store.flash('Comprato: trapano');
+    },
+  }], false);
 }
 
 /** pagina di scelta di un capo (o taglio) con prova addosso; leave rimette quello di prima se non comprato */
