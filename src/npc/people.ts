@@ -1107,10 +1107,14 @@ export class People {
     this.blood.update(dt);
     this.updateNotes(dt);
     if (inside) {
-      for (const p of this.shop) {
+      for (let i = this.shop.length - 1; i >= 0; i--) {
+        const p = this.shop[i];
         if (p.state === 'stand' && !p.home && p.timer <= 0 && this.shopSpots.length) { const s = pick(this.shopSpots); p.threat.set(s[0], s[1]); p.state = 'wander'; }
-        // nel negozio chi scappa va verso la porta ed esce
-        if (p.state === 'flee' && !p.home) { p.threat.set(p.pos.x * 2 - inside.door.x, p.pos.z * 2 - inside.door.z); if (inside.nearDoor(p.pos.x, p.pos.z)) p.root.visible = false; }
+        // nel negozio chi scappa va verso la porta ed esce davvero (solo nascosto, poteva ribellarsi e sparare da invisibile)
+        if (p.state === 'flee' && !p.home) {
+          p.threat.set(p.pos.x * 2 - inside.door.x, p.pos.z * 2 - inside.door.z);
+          if (inside.nearDoor(p.pos.x, p.pos.z)) { p.dispose(); this.shop.splice(i, 1); continue; }
+        }
         p.lost = false;
         this.fighting(p, dt, inside);
         p.update(dt, inside, false);

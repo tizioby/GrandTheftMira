@@ -240,6 +240,14 @@ test('banca: guardie, trapano, allarme e caveau', async ({ page, isMobile }) => 
     return { guards: t.people.shop.filter((p: any) => p.guard).length, alarm: t.heist.alarm, points: t.interior.points.filter((p: any) => p.id === 'caveau').length };
   });
   expect(before).toEqual({ guards: 3, alarm: false, points: 4 });
+  // un cliente che scappa esce davvero: nessuno resta nella stanza invisibile (e poi spara)
+  await page.evaluate(() => {
+    const t = (window as any).__gtm.three, c = t.people.shop.find((p: any) => !p.home), d = t.interior.door;
+    c.place(d.x, d.z - 0.3, 0); c.flee(0, 0);
+    (window as any).__left = c;
+  });
+  await page.waitForFunction(() => !(window as any).__gtm.three.people.shop.includes((window as any).__left));
+  expect(await page.evaluate(() => (window as any).__gtm.three.people.shop.every((p: any) => p.root.visible))).toBe(true);
   const after = await page.evaluate(() => {
     const t = (window as any).__gtm.three, h = t.heist;
     h.use(t.interior.points.find((p: any) => p.id === 'trapano'));
