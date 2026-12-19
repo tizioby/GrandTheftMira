@@ -47,8 +47,8 @@ let frozen = false;
 /** giro in auto automatico della prova: muove l'auto al posto del giocatore */
 let pilot: ((dt: number, c: Car) => void) | null = null;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !(benching && params.has('noaa')), powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.95;
+renderer.toneMapping = THREE.CustomToneMapping; // curva in world/sky.ts
+renderer.toneMappingExposure = 0.8;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
@@ -109,7 +109,7 @@ onSettingsChange(() => {
 
 const debug = { frames: 0, chunks: 0, calls: 0, tris: 0, inside: false, driving: false, fps: 0 };
 (window as any).__gtm = debug;
-Object.defineProperty(debug, 'three', { value: { camera, get follow() { return follow; }, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get police() { return police; }, get heist() { return heist; }, get weapons() { return weapons; }, get interior() { return interior; }, get items() { return items; }, get store() { return store; } }, enumerable: false });
+Object.defineProperty(debug, 'three', { value: { camera, env, get follow() { return follow; }, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get police() { return police; }, get heist() { return heist; }, get weapons() { return weapons; }, get interior() { return interior; }, get items() { return items; }, get store() { return store; } }, enumerable: false });
 
 // auto: quella guidata (car), l'ultima guidata (myCar, segnata sulla minimappa), traffico e parcheggiate
 const vehicles = new Vehicles(world, props);
@@ -269,7 +269,7 @@ const ENTER_DIST = 1.6; // dal fianco dell'auto
 const focus = new THREE.Vector3();
 
 // negozi: interno in una scena separata
-const interior = new Interior(mats, scene.environment);
+const interior = new Interior(mats, env.mix.indoor);
 await interior.load().catch((e) => console.error("mobili non caricati", e));
 let inside = false;
 // banche e gioiellerie: guardie, allarme, caveau, vetrine
@@ -332,7 +332,7 @@ function saveOwnCar() {
   const c = ownCar;
   if (c) localStorage.setItem('gtm-mycar', JSON.stringify({ id: c.model.id, paint: c.basePaint, mods: c.mods, x: c.pos.x, z: c.pos.z, h: c.heading } satisfies SavedCar));
 }
-const garage = new Garage(hud, { get money() { return santiago.money; }, addMoney: (n: number) => { santiago.addMoney(n); weapons.setMoney(santiago.money, n); } }, scene.environment);
+const garage = new Garage(hud, { get money() { return santiago.money; }, addMoney: (n: number) => { santiago.addMoney(n); weapons.setMoney(santiago.money, n); } }, env.mix.indoor);
 garage.onRegister = (c) => { if (ownCar && ownCar !== c) ownCar.owned = false; ownCar = c; saveOwnCar(); };
 garage.onBuy = (c) => { if (c.owned) saveOwnCar(); };
 // auto registrata in officina: torna dove era stata lasciata
@@ -586,6 +586,7 @@ const camDir = new THREE.Vector3();
 const timer = new THREE.Timer();
 // menu principale: all'avvio (tranne ?gioca nei test o dopo Nuova partita) e dal menu pausa
 const menu = new MainMenu(input.touch, () => ({ money: santiago.money, weapons: weapons.owned.size - 1, car: ownCar ? ownCar.model.name : null }));
+if (benching) env.hour = 17.5; // misure sempre con la stessa luce
 const skipMenu = params.has('gioca') || benching || sessionStorage.getItem('gtm-gioca') !== null;
 sessionStorage.removeItem('gtm-gioca');
 if (!skipMenu) menu.show();
@@ -672,6 +673,7 @@ function frame() {
     fps.tick();
     return;
   }
+  env.tick(dt);
   input.update();
   if (input.mapPressed) { input.mapPressed = false; openMap(); }
   if (driving) input.driveTouch(dt);

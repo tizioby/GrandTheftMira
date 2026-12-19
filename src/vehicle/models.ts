@@ -422,18 +422,19 @@ export interface CarLook {
   tint: { value: number }; // vetri: 0 chiari, 1 neri
   head: THREE.Color; // luce dei fari
   rim: THREE.Color; // colore dei cerchi
+  on: { value: number }; // 1: luci accese quando fa buio
   rimInst: { value: number }; // 1: il colore dei cerchi arriva per istanza (ruote in instancing)
 }
 export function carMaterial(paint = new THREE.Color(1, 1, 1)) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.2 });
   const uPaint = { value: paint };
-  const look: CarLook = { finish: new THREE.Vector2(0.32, 0.35), stripe: new THREE.Vector4(1, 1, 1, 0), tint: { value: 0.45 }, head: new THREE.Color(0.25, 0.25, 0.22), rim: new THREE.Color(...KC[K.Rim]), rimInst: { value: 0 } };
+  const look: CarLook = { finish: new THREE.Vector2(0.32, 0.35), stripe: new THREE.Vector4(1, 1, 1, 0), tint: { value: 0.45 }, head: new THREE.Color(0.25, 0.25, 0.22), rim: new THREE.Color(...KC[K.Rim]), rimInst: { value: 0 }, on: { value: 0 } };
   m.userData.paint = uPaint;
   m.userData.look = look;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uPaint = uPaint;
     sh.uniforms.uFinish = { value: look.finish }; sh.uniforms.uStripe = { value: look.stripe };
-    sh.uniforms.uGlass = look.tint; sh.uniforms.uHead = { value: look.head }; sh.uniforms.uRim = { value: look.rim }; sh.uniforms.uRimInst = look.rimInst;
+    sh.uniforms.uGlass = look.tint; sh.uniforms.uHead = { value: look.head }; sh.uniforms.uRim = { value: look.rim }; sh.uniforms.uRimInst = look.rimInst; sh.uniforms.uOn = look.on;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 cb;\nvarying vec4 vCb;\nvarying vec3 vTint;\nvarying vec3 vLocal;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -442,7 +443,7 @@ export function carMaterial(paint = new THREE.Color(1, 1, 1)) {
         vTint = instanceColor.rgb;
         #endif`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uPaint;\nuniform vec2 uFinish;\nuniform vec4 uStripe;\nuniform float uGlass;\nuniform vec3 uHead;\nuniform vec3 uRim;\nuniform float uRimInst;\nvarying vec4 vCb;\nvarying vec3 vTint;\nvarying vec3 vLocal;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uPaint;\nuniform vec2 uFinish;\nuniform vec4 uStripe;\nuniform float uGlass;\nuniform vec3 uHead;\nuniform vec3 uRim;\nuniform float uRimInst;\nuniform float uOn;\nvarying vec4 vCb;\nvarying vec3 vTint;\nvarying vec3 vLocal;')
       .replace('#include <color_fragment>', `
         float kind = floor(vCb.w + 0.5);
         diffuseColor.rgb = kind < 0.5 ? uPaint * vTint : vCb.rgb;
@@ -455,8 +456,8 @@ export function carMaterial(paint = new THREE.Color(1, 1, 1)) {
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = kind < 0.5 ? uFinish.y : kind < 1.5 ? 0.5 : (kind > 2.5 && kind < 3.5) || (kind > 6.5 && kind < 7.5) ? 1.0 : 0.0;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if (kind > 3.5 && kind < 4.5) totalEmissiveRadiance += uHead;
-        if (kind > 4.5 && kind < 5.5) totalEmissiveRadiance += vec3(0.3, 0.0, 0.0);`);
+        if (kind > 3.5 && kind < 4.5) totalEmissiveRadiance += uHead * (1.0 + uOn * gtmSky[0].w * 14.0);
+        if (kind > 4.5 && kind < 5.5) totalEmissiveRadiance += vec3(0.3, 0.0, 0.0) * (1.0 + uOn * gtmSky[0].w * 4.0);`);
   };
   m.customProgramCacheKey = () => 'auto';
   return m;

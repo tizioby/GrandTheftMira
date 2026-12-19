@@ -6,6 +6,7 @@
 // Tutto quello che sta fermo viene unito per materiale in bake(): poche draw call anche con centinaia di oggetti.
 // Coordinate locali: porta a sud (z = +d/2), si entra guardando a nord.
 import * as THREE from 'three';
+import { skyData } from './sky';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -137,8 +138,8 @@ export class Interior implements Collider {
     this.scene.background = new THREE.Color(0x1a1a1a);
     this.scene.environment = env;
     this.scene.environmentIntensity = 0.45;
-    this.scene.add(new THREE.HemisphereLight(0xfff4e0, 0x8d8070, 1.5));
-    for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xffe2b8, 14, 20, 1.4); this.lights.push(l); this.scene.add(l); }
+    this.scene.add(new THREE.HemisphereLight(0xffe9cc, 0x7d6650, 1.0));
+    for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xffc98c, 24, 20, 1.4); this.lights.push(l); this.scene.add(l); }
     const m = (roughness: number) => new THREE.MeshStandardMaterial({ roughness });
     this.stockMat = { bottle: m(0.15), box: m(0.7), can: m(0.3), book: m(0.85), shirt: m(0.9) };
     this.scene.add(this.content);
@@ -278,7 +279,7 @@ export class Interior implements Collider {
     }
     this.taken = []; // i listelli non occupano posto
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.4), glassDoor
-      ? new THREE.MeshStandardMaterial({ color: 0xcfe4f0, emissive: 0xbfd8ea, emissiveIntensity: 0.9, roughness: 0.1 })
+      ? new THREE.MeshStandardMaterial({ color: new THREE.Color(0xcfe4f0).lerp(new THREE.Color(0x10182c), skyData[3]), emissive: 0xffd9a8, emissiveIntensity: 0.9 * (1 - skyData[3]), roughness: 0.1 }) // fuori è giorno o notte
       : new THREE.MeshStandardMaterial({ color: 0x6a4630, roughness: 0.55 }));
     glass.position.set(0, 1.2, hd - 0.01); glass.rotation.y = Math.PI; glass.userData.own = true;
     this.content.add(glass);

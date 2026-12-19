@@ -120,6 +120,7 @@ export class Car {
     this.seat = new THREE.Vector3(...model.seat);
   }
 
+  lights(on: boolean) { ((this.body.material as THREE.Material).userData.look as CarLook).on.value = on ? 1 : 0; }
   place(x: number, z: number, heading: number) {
     this.pos.set(x, 0, z); this.heading = heading; this.vel.set(0, 0); this.yawRate = 0;
     this.sync(0);

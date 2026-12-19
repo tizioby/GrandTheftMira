@@ -298,3 +298,20 @@ test('rapina: ostaggi in ginocchio, uno telefona, se muore il crimine si sa solo
   await page.waitForFunction(() => (window as any).__gtm.three.police.stars >= 2);
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('giorno e notte: il tempo passa e di notte si accendono le luci', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.waitForFunction(() => ((window as any).__gtm?.frames ?? 0) > 10 && (window as any).__gtm.three?.env, null, { timeout: 20000 });
+  const day = await page.evaluate(() => { const e = (window as any).__gtm.three.env; return { h: e.hour, night: e.night, sun: e.sun.intensity }; });
+  expect(day.h).toBeGreaterThan(17.4); expect(day.night).toBeLessThan(0.1); expect(day.sun).toBeGreaterThan(3);
+  await page.waitForFunction((h) => (window as any).__gtm.three.env.hour > h, day.h);
+  // un giorno intero dura 20 minuti
+  expect(await page.evaluate(() => { const e = (window as any).__gtm.three.env, h = e.hour; for (let i = 0; i < 1200; i++) e.tick(1); const d = Math.abs(e.hour - h); e.hour = 23; return Math.min(d, 24 - d); })).toBeLessThan(0.001);
+  await page.waitForFunction(() => (window as any).__gtm.three.env.night === 1);
+  const f = await page.evaluate(() => (window as any).__gtm.frames);
+  await page.waitForFunction((n) => (window as any).__gtm.frames > n + 3, f);
+  expect(errors, errors.join('\n')).toEqual([]);
+});

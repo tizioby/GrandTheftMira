@@ -25,10 +25,10 @@ function pbr(name: string, aniso: number, opts: THREE.MeshStandardMaterialParame
 export type Materials = ReturnType<typeof createMaterials>;
 
 /** scurisce la base dei muri (ombra di contatto col suolo, come l'occlusione ambientale) */
-function groundAO(m: THREE.MeshStandardMaterial, key: string) {
+function groundAO(m: THREE.MeshStandardMaterial, key: string, extra = '') {
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = 'varying float vWY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;');
-    sh.fragmentShader = 'varying float vWY;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 1.6, vWY));');
+    sh.fragmentShader = 'varying float vWY;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 1.6, vWY));').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + extra);
   };
   m.customProgramCacheKey = () => key;
   return m;
@@ -46,7 +46,10 @@ export function createMaterials(renderer: THREE.WebGLRenderer) {
     paving: pbr('paving', aniso, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     rail: new THREE.MeshStandardMaterial({ color: 0x5a524a, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     // finestre, porte, persiane, davanzali: un solo materiale con atlante
-    facade: groundAO(new THREE.MeshStandardMaterial({ map: atlas.map, roughnessMap: atlas.rough, metalness: 0, roughness: 1 }), 'facciata'),
+    facade: groundAO(new THREE.MeshStandardMaterial({ map: atlas.map, roughnessMap: atlas.rough, metalness: 0, roughness: 1 }), 'facciata', `
+      // di notte si accendono alcune finestre (litUV): il vetro si riconosce perché è la parte liscia
+      float lit = floor(vMapUv.x);
+      if (lit > 0.5 && gtmSky[0].w > 0.0) totalEmissiveRadiance += (lit < 1.5 ? vec3(1.0, 0.47, 0.14) : lit < 2.5 ? vec3(0.9, 0.52, 0.22) : vec3(0.55, 0.58, 0.62) * 0.6) * (1.0 - smoothstep(0.1, 0.35, roughnessFactor)) * smoothstep(0.15 * lit, 0.15 * lit + 0.25, gtmSky[0].w) * 0.62;`),
     bank: pbr('plaster', aniso, { color: 0x8a8070 }),
     bed: new THREE.MeshBasicMaterial({ color: 0x1d2a22 }),
     groundTex: { grass: tex('grass_c.jpg', true, aniso), paving: tex('paving_c.jpg', true, aniso), concrete: tex('concrete_c.jpg', true, aniso), soil: tex('soil_c.jpg', true, aniso) },

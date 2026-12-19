@@ -5,6 +5,13 @@ import * as THREE from 'three';
 export const TILE = { WIN: 0, WIN_CLOSED: 1, DOOR: 2, SHOP: 3, SHUTTER: 4, STONE: 5, IND: 6, WIN_FAR: 7 } as const;
 const COLS = 4, ROWS = 2, S = 256;
 
+/** finestra accesa di notte (una su tre circa): un intero sommato a u, che non cambia il disegno ma si legge nello shader */
+export function litUV(r: [number, number, number, number], p: number[]): [number, number, number, number] {
+  const h = Math.abs(Math.sin(p[0] * 12.9898 + p[1] * 37.719 + p[2] * 78.233) * 43758.5453) % 1;
+  const n = h < 0.14 ? 1 : h < 0.26 ? 2 : h < 0.34 ? 3 : 0;
+  return [r[0] + n, r[1], r[2] + n, r[3]];
+}
+
 /** coordinate UV [u0, v0, u1, v1] di una tessera dell'atlante */
 export function tileUV(id: number): [number, number, number, number] {
   const cx = id % COLS, cy = Math.floor(id / COLS);
@@ -86,5 +93,6 @@ export function makeFacadeAtlas() {
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
   const roughTex = new THREE.CanvasTexture(r);
+  map.wrapS = roughTex.wrapS = THREE.RepeatWrapping; // per litUV
   return { map, rough: roughTex };
 }

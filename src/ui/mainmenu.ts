@@ -62,7 +62,7 @@ export class MainMenu {
     });
     this.el.querySelectorAll('.mm-back, .mm-cancel').forEach((b) => b.addEventListener('click', () => this.pane(null)));
     this.el.querySelector('.mm-reset')!.addEventListener('click', () => {
-      for (const k of SAVE_KEYS) localStorage.removeItem(k);
+      for (const k of [...SAVE_KEYS, 'gtm-ora']) localStorage.removeItem(k);
       sessionStorage.setItem('gtm-gioca', '1'); // dopo il riavvio si entra subito in gioco
       location.reload();
     });

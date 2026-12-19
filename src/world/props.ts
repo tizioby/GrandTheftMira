@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { addLod, shareGeometry, useLod } from './lod';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { skyData } from './sky';
+import { poolMaterial, haloMaterial } from './night';
 import { pointInPoly } from './geo';
 import { WATER_Y, type LineData, type PolyData } from './terrain';
 import { MODELS, carFull, carMaterial } from '../vehicle/models';
@@ -342,6 +344,7 @@ export class PropRenderer {
   readonly root = new THREE.Group();
   private kinds: Kind[] = [];
   private last = new THREE.Vector2(1e9, 1e9);
+  private nightMats: THREE.Material[] = [];
   private version = -1;
   private time = { value: 0 };
 
@@ -386,7 +389,15 @@ export class PropRenderer {
       part(new THREE.CylinderGeometry(0.14, 0.24, 0.22, 10), pole, M(1.15, 5.25, 0)),
       part(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 10), 0xf2e6c2, M(1.15, 5.13, 0)),
     ]);
-    this.kind([this.inst(lamp, painted, true)], { range: 170, stride: 3, list: (p) => p.lamps });
+    // la lampada (l'unica parte chiara del lampione) si accende col buio; sotto, chiazza di luce e alone
+    const lampMat = painted.clone();
+    lampMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vColor.r > 0.5) totalEmissiveRadiance += vec3(1.0, 0.66, 0.34) * gtmSky[0].w * 6.0;'); };
+    lampMat.customProgramCacheKey = () => 'lampione';
+    this.kind([this.inst(lamp, lampMat, true)], { range: 170, stride: 3, list: (p) => p.lamps });
+    const spot = new THREE.PlaneGeometry(1, 1);
+    this.nightMats = [poolMaterial(), haloMaterial()];
+    this.kind([this.inst(spot, this.nightMats[0], false)], { range: 160, stride: 3, list: (p) => p.lamps, y: 0.09 });
+    this.kind([this.inst(spot, this.nightMats[1], false)], { range: 160, stride: 3, list: (p) => p.lamps });
     // panchina: assi di legno su gambe di ghisa (guarda verso +Z)
     const wood = 0x8a5a36, iron = 0x26282a, bparts = [] as THREE.BufferGeometry[];
     for (let k = 0; k < 3; k++) bparts.push(part(new THREE.BoxGeometry(1.8, 0.04, 0.12), wood, M(0, 0.45, -0.17 + k * 0.15)));
@@ -451,6 +462,7 @@ export class PropRenderer {
    */
   update(dt: number, px: number, pz: number, chunks: Iterable<{ props: Props | null }>, version: number, maxRange: number) {
     this.time.value += dt;
+    for (const m of this.nightMats) m.visible = skyData[3] > 0;
     if (version === this.version && this.last.distanceToSquared(new THREE.Vector2(px, pz)) < 144) return;
     this.version = version; this.last.set(px, pz);
     const all: Props[] = [];

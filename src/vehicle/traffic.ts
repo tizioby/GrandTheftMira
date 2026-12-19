@@ -7,6 +7,7 @@ import type { ChunkManager } from '../world/chunks';
 import { TRAFFIC_ROADS, pickModel, type PropRenderer, type Props } from '../world/props';
 import { Car, WheelPool } from './car';
 import { MODELS } from './models';
+import { Beams } from '../world/night';
 import type { LineData } from '../world/terrain';
 import { buildRoadGraph, nodeKey, type RoadNode } from '../world/roadgraph';
 
@@ -19,6 +20,7 @@ const SPAWN_MIN = 70, SPAWN_MAX = 170, DESPAWN = 230;
 export class Vehicles {
   readonly root = new THREE.Group();
   readonly pool = new WheelPool();
+  private beams = new Beams();
   readonly cars: Car[] = [];
   private ai = new Map<Car, Ai>();
   /** tratti di strada carrabile (nodi, larghezza, strada) e nodi del grafo: li usa anche la polizia */
@@ -31,7 +33,7 @@ export class Vehicles {
 
   constructor(private world: ChunkManager, private props: PropRenderer) {
     this.root.name = 'auto';
-    this.root.add(this.pool.root);
+    this.root.add(this.pool.root, this.beams.mesh);
   }
 
   add(car: Car) { this.cars.push(car); this.root.add(car.root); return car; }
@@ -170,6 +172,10 @@ export class Vehicles {
     }
     let traffic = this.ai.size;
     for (let n = 0; n < 2 && traffic < this.maxTraffic; n++, traffic++) this.spawn(px, pz, traffic < MAX_TRAFFIC / 2 ? 25 : SPAWN_MIN);
+    // luci accese su chi è in marcia: traffico, auto guidata, pattuglie
+    const on = this.cars.filter((c) => c === driving || c.controlled || this.ai.has(c));
+    for (const c of this.cars) c.lights(on.includes(c));
+    this.beams.update(on, px, pz);
     this.pool.begin();
     for (const c of this.cars) { const d = Math.hypot(c.pos.x - px, c.pos.z - pz); if (d < 180) c.drawWheels(this.pool, d > 22); }
     this.pool.end();

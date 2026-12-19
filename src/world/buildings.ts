@@ -3,7 +3,7 @@
 // LOD0: aperture incassate con spallette, davanzali e persiane; LOD1: quad piatti.
 import * as THREE from 'three';
 import { GeoBuilder, type V3, type P2, toPts, ccw, signedArea } from './geo';
-import { TILE, tileUV } from './facade';
+import { TILE, tileUV, litUV } from './facade';
 
 export interface ShopData { t: string; n: string; x: number; z: number }
 export interface BuildingData { p: number[]; h: number; l: number; k: string; r: string; c: number; n?: string; s?: ShopData; /** altri negozi (centri commerciali) */ ss?: ShopData[] }
@@ -123,7 +123,7 @@ function* addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: (
           if (mod < 0) continue;
           const far = mod === TILE.WIN && bw > ow * 2 + 0.2;
           const w2 = far ? ow : 0;
-          fac.quadUV(P(ox0 - w2 / 2, oy, 0.03), P(ox1 + w2 / 2, oy, 0.03), P(ox1 + w2 / 2, oy1, 0.03), P(ox0 - w2 / 2, oy1, 0.03), n, tileUV(far ? TILE.WIN_FAR : mod));
+          fac.quadUV(P(ox0 - w2 / 2, oy, 0.03), P(ox1 + w2 / 2, oy, 0.03), P(ox1 + w2 / 2, oy1, 0.03), P(ox0 - w2 / 2, oy1, 0.03), n, litUV(tileUV(far ? TILE.WIN_FAR : mod), P(t0, y0, 0)));
           continue;
         }
         if (mod < 0) { wallQuad(t0, t0 + bw, y0, y0 + fh); continue; }
@@ -139,7 +139,7 @@ function* addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: (
         rv([P(ox0, oy1, 0), P(ox1, oy1, 0), P(ox1, oy1, -D), P(ox0, oy1, -D)], [0, -1, 0]);
         if (oy > y0 + 0.01) rv([P(ox0, oy, -D), P(ox1, oy, -D), P(ox1, oy, 0), P(ox0, oy, 0)], [0, 1, 0]);
         // fondo dell'apertura con la tessera dell'atlante
-        fac.quadUV(P(ox0, oy, -D), P(ox1, oy, -D), P(ox1, oy1, -D), P(ox0, oy1, -D), n, tileUV(mod));
+        fac.quadUV(P(ox0, oy, -D), P(ox1, oy, -D), P(ox1, oy1, -D), P(ox0, oy1, -D), n, litUV(tileUV(mod), P(t0, y0, 0)));
         if (mod === TILE.WIN || mod === TILE.WIN_CLOSED) {
           // davanzale in pietra
           const s0 = ox0 - 0.08, s1 = ox1 + 0.08, sy0 = oy - 0.07, sp = 0.09, st = tileUV(TILE.STONE);
