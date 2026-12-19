@@ -456,3 +456,8 @@ body.menu-open #hud, body.menu-open #osm-credit { display: none; }
 
 /* misura delle prestazioni (?prof) */
 .prof { position: fixed; left: 50%; top: 4px; transform: translateX(-50%); z-index: 400; margin: 0; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,.72); color: #fff; font: 10px/1.3 ui-monospace, Menlo, monospace; pointer-events: none; white-space: pre; }
+
+/* colpito da un proiettile: bordo rosso che svanisce */
+.hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 120px 30px rgba(190,0,20,.75); }
+.hurt.on { animation: hurt .5s ease-out; }
+@keyframes hurt { from { opacity: 1; } to { opacity: 0; } }

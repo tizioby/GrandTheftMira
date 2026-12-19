@@ -68,6 +68,7 @@ export class FollowCamera {
     let want = dist;
     const ex = tx + dx * dist, ez = tz + dz * dist;
     for (const p of world.buildingsNear((tx + ex) / 2, (tz + ez) / 2, dist, this.near)) {
+      if ((world.topOf?.(p) ?? Infinity) < 1.45) continue;
       const t = segmentHitsPoly(tx, tz, ex, ez, p);
       if (t < 1) want = Math.min(want, Math.max(0.8, t * dist - 0.3));
     }

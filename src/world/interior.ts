@@ -1,8 +1,10 @@
 // Interni in una scena separata: negozi (bar, ristorante, alimentari, farmacia, tabacchi, negozio, abbigliamento,
-// parrucchiere, armeria) e l'appartamento di Nicolò dove vive Santiago. Mobili dal Furniture Kit di Kenney
-// (furniture.glb, tools/build-furniture.ts) piazzati e poi uniti per materiale: poche draw call per stanza.
-// Ogni negozio ha una cassa col cassetto che si apre quando lo rapini.
-// Coordinate locali: porta a sud (z = +D/2), si entra guardando a nord.
+// parrucchiere, armeria) e l'appartamento di Nicolò dove vive Santiago. Mobili dal Furniture Kit di Kenney (furniture.glb)
+// e decorazioni di Poly Haven (decor.glb, un solo materiale con tools/build-decor.ts).
+// Ogni negozio è diverso ma sempre uguale a sé stesso: la sua posizione a Mira fa da seme per misure, disposizione, lato
+// (la stanza può essere specchiata), colori, pavimento, lampade, arredi, quadri e oggetti sparsi.
+// Tutto quello che sta fermo viene unito per materiale in bake(): poche draw call anche con centinaia di oggetti.
+// Coordinate locali: porta a sud (z = +d/2), si entra guardando a nord.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -13,15 +15,77 @@ import type { Materials } from './materials';
 import type { ShopDoor } from './chunks';
 import { WEAPONS, gunGeometry } from '../player/weapons';
 
-const W = 8, D = 10, H = 3.2, WALL = 0.3;
+const WALL = 0.3;
 export type PointId = 'frigo' | 'armadio' | 'letto' | 'sigarette' | 'armi' | 'vestiti' | 'capelli';
+type Rnd = () => number;
+type FloorKind = 'terrazzo' | 'parquet' | 'scacchi' | 'piastrelle';
+/** colori di un negozio: pareti (low: fascia bassa di un altro colore), pavimento, insegna, luce */
+interface Theme { wall: string; low: string | null; floor: FloorKind; tint: string; accent: string; light: number }
+type ItemKind = 'bottle' | 'box' | 'can' | 'book' | 'shirt';
+
+const WALLS: [string, string | null][] = [
+  ['#efe2c8', null], ['#f1e8da', '#7a3b2e'], ['#e8d6bd', '#3f5a4a'], ['#dfe5dc', '#4d6a78'], ['#f3efe6', '#b8893f'], ['#d9c2a3', '#5a3a28'],
+  ['#e9d3c4', null], ['#c9d6d3', '#2f4a52'], ['#f0dfae', '#8a4a2a'], ['#d8d2c6', '#6b2436'], ['#cdd5c0', null], ['#e4c9a8', '#34404f'],
+];
+const ACCENTS = ['#ff3d81', '#ffb02e', '#3ddc97', '#4cc9f0', '#ff6b3d', '#c77dff', '#f9f871', '#ff5d5d'];
+const TINTS: Record<FloorKind, string[]> = {
+  terrazzo: ['#ffffff', '#e8d8c8', '#cfd6d8', '#f0c8b0'], parquet: ['#ffffff', '#c9a88a', '#e6d2b8', '#9a7f6c'],
+  scacchi: ['#ffffff', '#f2d8c4', '#d4e2e6', '#f0e6b8'], piastrelle: ['#ffffff', '#d8a888', '#c4ccd0', '#e6dcc8'],
+};
+/** misure in metri per tipo: larghezza (da, a) e profondità (da, a) */
+const SIZES: Record<string, [number, number, number, number]> = {
+  bar: [10.5, 14, 12, 16], ristorante: [12, 15.5, 14, 18], alimentari: [12, 16, 14, 18], farmacia: [10, 13, 11, 14], tabacchi: [9.5, 12, 10.5, 13.5],
+  negozio: [10.5, 14.5, 12, 16], vestiti: [11, 14.5, 13, 17], parrucchiere: [8.5, 10.5, 11, 14], armeria: [11, 13.5, 12, 15],
+};
+const FLOORS: Record<string, FloorKind[]> = {
+  bar: ['terrazzo', 'scacchi', 'parquet', 'piastrelle'], ristorante: ['terrazzo', 'parquet', 'piastrelle'], alimentari: ['piastrelle', 'terrazzo', 'scacchi'],
+  farmacia: ['piastrelle', 'terrazzo'], vestiti: ['parquet', 'terrazzo'], parrucchiere: ['scacchi', 'piastrelle', 'terrazzo'], armeria: ['parquet'],
+};
+const LAMPS: Record<string, string[]> = {
+  bar: ['lantern_chandelier_01', 'modern_ceiling_lamp_01', 'ceiling_fan', 'Chandelier_02'], ristorante: ['Chandelier_02', 'lantern_chandelier_01', 'modern_ceiling_lamp_01'],
+  armeria: ['lantern_chandelier_01', 'ceiling_fan', 'lampSquareCeiling'], vestiti: ['modern_ceiling_lamp_01', 'Chandelier_02', 'lampSquareCeiling'],
+  parrucchiere: ['modern_ceiling_lamp_01', 'lampSquareCeiling', 'Chandelier_02'],
+};
+/** cose grandi da appoggiare alle pareti, per tipo di negozio */
+const STANDING: Record<string, string[]> = {
+  bar: ['wine_barrel_01', 'pottedPlant', 'vintage_grandfather_clock_01', 'GothicCabinet_01', 'speaker', 'lampSquareFloor', 'ArmChair_01', 'sofa_02'],
+  ristorante: ['wine_barrel_01', 'wine_barrel_01', 'GothicCabinet_01', 'pottedPlant', 'painted_wooden_cabinet_02', 'vintage_grandfather_clock_01', 'lampSquareFloor'],
+  alimentari: ['plastic_crate_02', 'wooden_crate_01', 'hand_truck', 'cardboardBoxOpen', 'cardboardBoxClosed', 'wine_barrel_01', 'WetFloorSign_01', 'kitchenFridgeLarge'],
+  farmacia: ['pottedPlant', 'drawer_cabinet', 'chairRounded', 'bookcaseClosedDoors', 'WetFloorSign_01', 'lampSquareFloor'],
+  tabacchi: ['drawer_cabinet', 'pottedPlant', 'cardboardBoxClosed', 'GothicCabinet_01', 'Ottoman_01', 'vintage_suitcase'],
+  negozio: ['drawer_cabinet', 'pottedPlant', 'GothicCabinet_01', 'cardboardBoxOpen', 'ArmChair_01', 'Ottoman_01', 'lampSquareFloor', 'painted_wooden_cabinet_02'],
+  vestiti: ['ArmChair_01', 'Ottoman_01', 'pottedPlant', 'GothicCabinet_01', 'sofa_02', 'lampSquareFloor', 'vintage_suitcase', 'drawer_cabinet'],
+  parrucchiere: ['pottedPlant', 'sofa_02', 'ArmChair_01', 'drawer_cabinet', 'lampSquareFloor', 'Ottoman_01', 'speaker'],
+  armeria: ['old_military_crate', 'wooden_military_crate', 'Barrel_01', 'ammo_box', 'GothicCabinet_01', 'metal_toolbox', 'wooden_crate_01', 'vintage_grandfather_clock_01'],
+};
+/** cose da appendere */
+const HANGING: Record<string, string[]> = {
+  bar: ['dartboard', 'wall_clock', 'fancy_picture_frame_01', 'vintage_telephone_wall_clock', 'ornate_mirror_01', 'bull_head', 'lampWall'],
+  ristorante: ['fancy_picture_frame_01', 'ornate_mirror_01', 'wall_clock', 'bull_head', 'lampWall', 'fancy_picture_frame_01'],
+  armeria: ['bull_head', 'kite_shield', 'wall_clock', 'fancy_picture_frame_01', 'dartboard', 'bull_head'],
+  vestiti: ['ornate_mirror_01', 'fancy_picture_frame_01', 'lampWall', 'wall_clock'], parrucchiere: ['wall_clock', 'fancy_picture_frame_01', 'lampWall', 'ornate_mirror_01'],
+};
+/** legni e stoffe dei mobili: null = il colore del modello */
+const WOODS = [null, '#8a5a34', '#5b3a26', '#b98552', '#e8e2d6', '#3a3d42', '#6f7f6a'], CLOTHS = [null, '#8c2f39', '#2f5d62', '#c98b2b', '#34456b', '#d8cfc0', '#4b5a3c'];
+const HANG_ALL = ['wall_clock', 'fancy_picture_frame_01', 'lampWall', 'fire_alarm', 'vintage_telephone_wall_clock'];
+const VASES = ['antique_ceramic_vase_01', 'brass_vase_02', 'potted_plant_04', 'horse_statue_01', 'concrete_cat_statue', 'ceramic_vase_01'];
+/** i negozi generici vendono cose diverse l'uno dall'altro: in mostra sui tavoli, sugli scaffali, a terra */
+const GOODS: Record<string, { show: string[]; shelf: ItemKind; big: string[] }> = {
+  elettronica: { show: ['Television_01', 'boombox', 'classic_laptop', 'televisionVintage', 'radio', 'laptop', 'speakerSmall', 'computerScreen'], shelf: 'box', big: ['speaker', 'washer', 'kitchenFridge', 'lampSquareFloor'] },
+  casa: { show: ['ceramic_vase_01', 'ceramic_vase_03', 'brass_vase_02', 'antique_ceramic_vase_01', 'tea_set_01', 'brass_pot_02', 'lampRoundTable', 'potted_plant_04', 'toaster', 'kitchenBlender'], shelf: 'box', big: ['ArmChair_01', 'loungeDesignChair', 'side_table_tall_01', 'lampSquareFloor', 'GreenChair_01'] },
+  antiquariato: { show: ['marble_bust_01', 'horse_statue_01', 'antique_ceramic_vase_01', 'brass_vase_02', 'concrete_cat_statue', 'katana_stand_01', 'Television_01', 'vintage_suitcase'], shelf: 'book', big: ['vintage_grandfather_clock_01', 'GothicCabinet_01', 'ArmChair_01', 'GreenChair_01', 'painted_wooden_cabinet_02', 'sofa_02'] },
+  giochi: { show: ['rubber_duck_toy', 'football', 'Ukulele_01', 'boombox', 'concrete_cat_statue', 'rubber_duck_toy', 'football'], shelf: 'box', big: ['cardboardBoxOpen', 'Ottoman_01', 'standing_chalkboard_01'] },
+  libri: { show: ['books', 'books', 'potted_plant_04', 'books', 'marble_bust_01', 'concrete_cat_statue'], shelf: 'book', big: ['bookcaseOpen', 'wooden_bookshelf_worn', 'ArmChair_01', 'standing_chalkboard_01'] },
+};
 
 export class Interior implements Collider {
   readonly scene = new THREE.Scene();
   readonly bounds = [-Infinity, -Infinity, Infinity, Infinity] as const;
   readonly waterLevel = -10;
-  readonly ceiling = H - 0.35;
-  readonly door = new THREE.Vector3(0, 0, D / 2 - 0.6);
+  /** misure della stanza di adesso (larghezza, profondità, altezza) */
+  w = 8; d = 10; h = 3.2;
+  ceiling = 2.85;
+  readonly door = new THREE.Vector3(0, 0, 4.4);
   shop: ShopDoor | null = null;
   /** dove sta il negoziante (dietro il bancone) e punti liberi per i clienti */
   keeper = { x: 0, z: 0, heading: 0 };
@@ -33,81 +97,150 @@ export class Interior implements Collider {
   kind: 'shop' | 'home' = 'shop';
   /** cassa: posizione (sul bancone) e cassetto che si apre */
   register: { x: number; z: number; drawer: THREE.Mesh; out: THREE.Vector3; open: number } | null = null;
-  private parquet: THREE.CanvasTexture | null = null;
   private solids: number[][] = [];
+  /** altezza degli ostacoli bassi (banconi, tavoli): telecamera e proiettili ci passano sopra */
+  private tops = new Map<number[], number>();
   private content = new THREE.Group();
-  private floorTex: THREE.CanvasTexture;
+  private floorTex = new Map<FloorKind, THREE.CanvasTexture>();
+  private lights: THREE.PointLight[] = [];
   private furn = new Map<string, THREE.Object3D>();
+  private sizes = new Map<string, THREE.Vector3>();
   private placed: THREE.Object3D[] = [];
+  /** ingombri di tutto quello che c'è: le decorazioni sparse si mettono solo dove c'è posto */
+  private taken: THREE.Box3[] = [];
+  /** zone da lasciare libere (porta, dietro la cassa, davanti ai banchi) */
+  private clear: THREE.Box3[] = [];
+  private boxes: THREE.BufferGeometry[] = [];
+  private stock = new Map<ItemKind, { m: THREE.Matrix4[]; c: THREE.Color[] }>();
+  /** riferimento del pezzo che si sta montando (bancone, cassa, scaffale): spostato e girato dove serve */
+  private at = { x: 0, z: 0, r: 0 };
+  private mirrored = false;
+  private boxMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
+  /** materiali dei mobili di Kenney col colore originale */
+  private furnMats = new Map<THREE.MeshStandardMaterial, THREE.Color>();
+  private stockMat: Record<ItemKind, THREE.MeshStandardMaterial>;
 
   constructor(private mats: Materials, env: THREE.Texture | null) {
     this.scene.background = new THREE.Color(0x1a1a1a);
     this.scene.environment = env;
     this.scene.environmentIntensity = 0.45;
-    this.scene.add(new THREE.HemisphereLight(0xfff4e0, 0x4a4036, 1.0));
-    for (const z of [-2.5, 2]) {
-      const l = new THREE.PointLight(0xffe2b8, 10, 12, 1.6);
-      l.position.set(0, H - 0.3, z);
-      this.scene.add(l);
-    }
-    this.floorTex = terrazzo();
+    this.scene.add(new THREE.HemisphereLight(0xfff4e0, 0x8d8070, 1.5));
+    for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xffe2b8, 14, 20, 1.4); this.lights.push(l); this.scene.add(l); }
+    const m = (roughness: number) => new THREE.MeshStandardMaterial({ roughness });
+    this.stockMat = { bottle: m(0.15), box: m(0.7), can: m(0.3), book: m(0.85), shirt: m(0.9) };
     this.scene.add(this.content);
   }
 
-  /** carica i mobili (una volta) */
+  /** carica mobili e decorazioni (una volta) */
   async load() {
-    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${import.meta.env.BASE_URL}assets/models/furniture.glb`);
-    for (const o of gltf.scene.children) this.furn.set(o.name, o);
+    const base = import.meta.env.BASE_URL + 'assets/', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const [a, b, tex] = await Promise.all([gltf.loadAsync(base + 'models/furniture.glb'), gltf.loadAsync(base + 'models/decor.glb'), new THREE.TextureLoader().loadAsync(base + 'tex/decor.webp')]);
+    tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
+    b.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = mat; });
+    a.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m) this.furnMats.set(m, m.color.clone()); });
+    for (const o of [...a.scene.children, ...b.scene.children]) {
+      this.furn.set(o.name, o);
+      this.sizes.set(o.name, new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()));
+    }
   }
 
   /** prepara la stanza per il negozio indicato */
-  build(shop: ShopDoor) {
+  build(shop: ShopDoor, name = '') {
     if (shop.shop.t === 'casa') return this.buildHome(shop);
-    this.kind = 'shop'; this.points = []; this.register = null;
-    const rnd = seeded(Math.floor(shop.x * 13 + shop.z * 7));
-    const t = shop.shop.t;
-    const wall = t === 'armeria' ? '#cdbf9f' : t === 'vestiti' ? '#f1ece6' : t === 'parrucchiere' ? '#e4eef0' : ['#efe2c8', '#e8d6bd', '#dfe5dc', '#f1e8da'][Math.floor(rnd() * 4)];
-    this.shell(shop, t === 'armeria' ? (this.parquet ??= parquet()) : this.floorTex, wall, true);
-    const hd = D / 2;
+    const rnd = seeded(Math.floor(shop.x * 131) * 31 + Math.floor(shop.z * 71));
+    const t = shop.shop.t, [w0, w1, d0, d1] = SIZES[t] ?? SIZES.negozio;
+    this.reset(w0 + rnd() * (w1 - w0), d0 + rnd() * (d1 - d0), 3.5, 2.5);
+    const [wall, low] = pickOf(t === 'armeria' ? [['#cdbf9f', '#4a3324'], ['#b9b39c', '#39422f'], ['#c7b299', '#2e2a28']] as [string, string][] : WALLS, rnd);
+    const floor = pickOf(FLOORS[t] ?? (['terrazzo', 'parquet', 'piastrelle', 'scacchi'] as FloorKind[]), rnd);
+    const theme: Theme = { wall, low, floor, tint: pickOf(TINTS[floor], rnd), accent: pickOf(ACCENTS, rnd), light: pickOf([0xffe2b8, 0xffd6a0, 0xfff0dc, 0xf4f1ff], rnd) };
+    this.shell(shop, theme, true);
+    this.keepClear(-1.2, this.d / 2 - 2.8, 1.2, this.d / 2);
+    this.mirrored = rnd() < 0.5;
+    this.sign(name || t, theme.accent);
     if (t === 'bar') this.bar(rnd);
-    else if (t === 'ristorante') this.restaurant();
+    else if (t === 'ristorante') this.restaurant(rnd);
     else if (t === 'vestiti') this.clothes(rnd);
-    else if (t === 'parrucchiere') this.salon();
-    else if (t === 'armeria') this.gunShop();
-    else {
-      // negozi: scaffali a file e cassa vicino all'ingresso
-      this.keeper = { x: 2.6, z: hd - 1.45, heading: Math.PI };
-      const rows = t === 'farmacia' || t === 'tabacchi' ? 1 : 2;
-      this.backShelf(-hd + 0.25, 7, 'box');
-      for (let r = 0; r < rows; r++) this.shelfRow(-hd + 3 + r * 2.4, 5, rnd);
-      this.checkout(2.6, hd - 2.2, Math.PI);
-      this.f('cardboardBoxClosed', -3.4, -hd + 0.9 + rows * 2.4, rnd() * 3);
-      this.f('cardboardBoxOpen', -3.3, -hd + 1.6 + rows * 2.4, rnd() * 3);
-      if (t === 'farmacia') this.f('pottedPlant', -3.3, hd - 0.6);
-    }
-    this.common();
+    else if (t === 'parrucchiere') this.salon(rnd);
+    else if (t === 'armeria') this.gunShop(rnd);
+    else this.general(t, name, rnd);
+    this.lamps(t, rnd);
+    // decorazioni sparse, dove resta posto
+    this.f('trashcan', -this.w / 2 + 0.4, this.d / 2 - 0.45);
+    this.f('pottedPlant', this.w / 2 - 0.45, this.d / 2 - 0.5);
+    this.hang(HANGING[t] ?? HANG_ALL, 5 + Math.floor(rnd() * 4), rnd);
+    this.hangPosters(4 + Math.floor(rnd() * 4), theme.accent, rnd);
+    this.stand(STANDING[t] ?? STANDING.negozio, 8 + Math.floor(rnd() * 5), rnd);
+    this.recolor(rnd);
     this.bake();
-    this.spots = [];
-    for (let k = 0; k < 80 && this.spots.length < 8; k++) {
-      const x = (rnd() - 0.5) * (W - 1.2), z = (rnd() - 0.5) * (D - 1.2);
-      if (z > hd - 1.8 && Math.abs(x) < 1.5) continue; // non davanti alla porta
-      if (!resolveCircle(x, z, 0.45, this.solids).hit) this.spots.push([x, z]);
+    if (this.mirrored) this.flip();
+    // punti liberi per i clienti
+    for (let k = 0; k < 250 && this.spots.length < 14; k++) {
+      const x = (rnd() - 0.5) * (this.w - 1.2), z = (rnd() - 0.5) * (this.d - 1.2);
+      if (this.clear.some((b) => x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z)) continue;
+      if (!resolveCircle(x, z, 0.5, this.solids).hit) this.spots.push([x, z]);
     }
   }
 
-  /** stanza vuota: pavimento, pareti, soffitto, porta (a vetri nei negozi, in legno a casa) */
-  private shell(shop: ShopDoor, floorTex: THREE.Texture, wallColor: string, glassDoor: boolean) {
-    this.shop = shop;
-    this.content.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); if (o.userData.own) (o.material as THREE.Material).dispose(); } });
+  // ---------- stanza ----------
+  private reset(w: number, d: number, h: number, ceiling: number) {
+    this.w = Math.round(w * 10) / 10; this.d = Math.round(d * 10) / 10; this.h = h; this.ceiling = ceiling;
+    this.door.set(0, 0, this.d / 2 - 0.6);
+    this.content.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry.dispose();
+      if (o instanceof THREE.InstancedMesh) o.dispose();
+      if (!o.userData.own) return;
+      const m = o.material as THREE.MeshStandardMaterial;
+      if (o.userData.tex) m.map?.dispose(); // insegna e manifesti: disegnati per questo negozio
+      m.dispose();
+    });
     this.content.clear();
-    this.solids = []; this.placed = [];
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: floorTex, roughness: glassDoor ? 0.35 : 0.55 }));
+    this.content.scale.x = 1;
+    this.mirrored = false;
+    this.solids = []; this.tops.clear(); this.placed = []; this.taken = []; this.clear = []; this.boxes = []; this.stock.clear();
+    this.points = []; this.register = null; this.spots = []; this.kind = 'shop';
+    this.at = { x: 0, z: 0, r: 0 };
+  }
+  /** la stanza vista allo specchio (la scena si ribalta da sola, gli ostacoli e i punti vanno ribaltati qui) */
+  private flip() {
+    this.content.scale.x = -1;
+    const tops = new Map<number[], number>();
+    this.solids = this.solids.map((p) => {
+      const q: number[] = [];
+      for (let i = p.length - 2; i >= 0; i -= 2) q.push(-p[i], p[i + 1]);
+      const t = this.tops.get(p);
+      if (t !== undefined) tops.set(q, t);
+      return q;
+    });
+    this.tops = tops;
+    this.clear = this.clear.map((b) => new THREE.Box3(new THREE.Vector3(-b.max.x, b.min.y, b.min.z), new THREE.Vector3(-b.min.x, b.max.y, b.max.z)));
+    this.keeper = { x: -this.keeper.x, z: this.keeper.z, heading: -this.keeper.heading };
+    for (const p of this.points) p.x = -p.x;
+    if (this.register) this.register.x = -this.register.x;
+  }
+  private floor(kind: FloorKind) {
+    let t = this.floorTex.get(kind);
+    if (!t) { t = kind === 'parquet' ? parquet() : kind === 'terrazzo' ? terrazzo() : tiles(kind === 'scacchi'); this.floorTex.set(kind, t); }
+    const s = kind === 'terrazzo' ? 2 : 3;
+    t.repeat.set(this.w / s, this.d / s);
+    return t;
+  }
+  /** stanza vuota: pavimento, pareti, soffitto, porta (a vetri nei negozi, in legno a casa) */
+  private shell(shop: ShopDoor, th: Theme, glassDoor: boolean) {
+    this.shop = shop;
+    const W = this.w, D = this.d, H = this.h, hw = W / 2, hd = D / 2, LOW = 1.1;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: this.floor(th.floor), color: th.tint, roughness: glassDoor ? 0.35 : 0.55 }));
     floor.rotation.x = -Math.PI / 2; floor.userData.own = true; floor.receiveShadow = true;
     this.content.add(floor);
+    this.lights.forEach((l, i) => { l.position.set((i ? 1 : -1) * W * 0.12, H - 1.4, (i ? 1 : -1) * D * 0.25); l.color.set(th.light); });
     const walls = new GeoBuilder();
-    walls.color = hex(wallColor);
-    const hw = W / 2, hd = D / 2;
-    const quad = (a: V3, b: V3, n: V3, len: number) => walls.quadUV(a, b, [b[0], H, b[2]], [a[0], H, a[2]], n, [0, 0, len / 3, H / 3]);
+    const up = hex(th.wall), low = th.low ? hex(th.low) : up;
+    const quad = (a: V3, b: V3, n: V3, len: number) => {
+      const strip = (y0: number, y1: number) => walls.quadUV([a[0], y0, a[2]], [b[0], y0, b[2]], [b[0], y1, b[2]], [a[0], y1, a[2]], n, [0, y0 / 3, len / 3, y1 / 3]);
+      walls.color = low; strip(0, LOW);
+      walls.color = up; strip(LOW, H);
+    };
     quad([-hw, 0, -hd], [hw, 0, -hd], [0, 0, 1], W);
     quad([-hw, 0, hd], [-hw, 0, -hd], [1, 0, 0], D);
     quad([hw, 0, -hd], [hw, 0, hd], [-1, 0, 0], D);
@@ -115,10 +248,15 @@ export class Interior implements Collider {
     quad([hw, 0, hd], [0.9, 0, hd], [0, 0, -1], hw - 0.9);
     quad([-0.9, 0, hd], [-hw, 0, hd], [0, 0, -1], hw - 0.9);
     walls.quadUV([0.9, 2.4, hd], [-0.9, 2.4, hd], [-0.9, H, hd], [0.9, H, hd], [0, 0, -1], [0, 0, 0.6, 0.27]);
+    walls.color = hex('#efe9de');
     walls.quadUV([-hw, H, -hd], [hw, H, -hd], [hw, H, hd], [-hw, H, hd], [0, -1, 0], [0, 0, W / 3, D / 3]);
     this.add(walls.build(true), this.mats.wall);
-    // battiscopa
-    for (const [x, z, w, d] of [[0, -hd + 0.01, W, 0.02], [-hw + 0.01, 0, 0.02, D], [hw - 0.01, 0, 0.02, D]] as const) this.box(x, 0, z, w, 0.1, d, 0x6b5a48, false);
+    // battiscopa, e listello sopra la fascia bassa
+    for (const [x, z, w, d] of [[0, -hd + 0.01, W, 0.02], [-hw + 0.01, 0, 0.02, D], [hw - 0.01, 0, 0.02, D]] as const) {
+      this.box(x, 0, z, w, 0.1, d, 0x6b5a48, false);
+      if (th.low) this.box(x, LOW - 0.03, z, w, 0.06, d, 0x6b5a48, false);
+    }
+    this.taken = []; // i listelli non occupano posto
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.4), glassDoor
       ? new THREE.MeshStandardMaterial({ color: 0xcfe4f0, emissive: 0xbfd8ea, emissiveIntensity: 0.9, roughness: 0.1 })
       : new THREE.MeshStandardMaterial({ color: 0x6a4630, roughness: 0.55 }));
@@ -127,82 +265,206 @@ export class Interior implements Collider {
     // muri come solidi per collisioni e telecamera
     this.solids.push(rect(-hw - WALL, -hd - WALL, hw + WALL, -hd), rect(-hw - WALL, -hd, -hw, hd), rect(hw, -hd, hw + WALL, hd), rect(-hw - WALL, hd, hw + WALL, hd + WALL));
   }
-
-  // ---------- mobili ----------
-  /** misura di un mobile (m) */
-  private size(name: string) {
-    const t = this.furn.get(name);
-    return t ? new THREE.Box3().setFromObject(t).getSize(new THREE.Vector3()) : new THREE.Vector3(0.5, 0.5, 0.5);
+  /** insegna al neon col nome del negozio, in alto sulla parete di fondo */
+  private sign(text: string, color: string) {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 160;
+    const g = c.getContext('2d')!;
+    let px = 96;
+    do { g.font = `800 ${px}px "Avenir Next", "Segoe UI", system-ui, sans-serif`; px -= 4; } while (g.measureText(text).width > 900 && px > 24);
+    const w = Math.min(1004, g.measureText(text).width + 90);
+    g.fillStyle = 'rgba(16,15,18,.92)'; g.beginPath(); g.roundRect(512 - w / 2, 14, w, 132, 26); g.fill();
+    g.strokeStyle = color; g.lineWidth = 5; g.shadowColor = color; g.shadowBlur = 16; g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowBlur = 26; g.fillStyle = color; g.fillText(text, 512, 84);
+    g.shadowBlur = 8; g.fillStyle = 'rgba(255,255,255,.82)'; g.fillText(text, 512, 84);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 0.75), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+    m.position.set(0, this.h - 0.45, -this.d / 2 + 0.04); m.userData.own = m.userData.tex = true;
+    if (this.mirrored) m.scale.x = -1; // nella stanza specchiata la scritta resta dritta
+    this.content.add(m);
   }
+
+  // ---------- pezzi ----------
+  /** punto del pezzo che si sta montando → stanza */
+  private P(x: number, z: number): [number, number] {
+    const { x: ax, z: az, r } = this.at, c = Math.cos(r), s = Math.sin(r);
+    return [ax + x * c + z * s, az - x * s + z * c];
+  }
+  /** monta un pezzo con l'origine in (x, z), girato di r (multiplo di π/2; π/2 = il davanti guarda +x) */
+  private unit(x: number, z: number, r: number, fn: () => void) {
+    const prev = this.at;
+    this.at = { x, z, r }; fn(); this.at = prev;
+  }
+  /** rettangolo del pezzo nelle coordinate della stanza */
+  private area(x0: number, z0: number, x1: number, z1: number) {
+    const [a, b] = this.P(x0, z0), [c, d] = this.P(x1, z1);
+    return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)] as const;
+  }
+  private keepClear(x0: number, z0: number, x1: number, z1: number) {
+    const [a, b, c, d] = this.area(x0, z0, x1, z1);
+    this.clear.push(new THREE.Box3(new THREE.Vector3(a, 0, b), new THREE.Vector3(c, 1.4, d)));
+  }
+  private solid(x0: number, z0: number, x1: number, z1: number, top: number) {
+    const r = rect(...this.area(x0, z0, x1, z1));
+    this.solids.push(r); this.tops.set(r, top);
+  }
+  private setKeeper(x: number, z: number) { const [a, b] = this.P(x, z); this.keeper = { x: a, z: b, heading: this.at.r }; }
+  private point(id: PointId, x: number, z: number, label: string) {
+    this.points.push({ id, x, z, label });
+    this.keepClear(x - 0.6, z - 0.6, x + 0.6, z + 0.6);
+  }
+  /** misura di un mobile (m) */
+  private size(name: string) { return this.sizes.get(name) ?? new THREE.Vector3(0.5, 0.5, 0.5); }
   /**
    * Mette un mobile: centro in (x, z), rot = verso dove guarda il davanti (0 = +z, π/2 = +x, π = -z, -π/2 = -x).
-   * Di solito è un ostacolo; ritorna la sua scatola (per appoggiarci sopra le cose).
+   * A terra è un ostacolo; ritorna la sua scatola (per appoggiarci sopra le cose).
    */
   private f(name: string, x: number, z: number, rot = 0, o: { y?: number; solid?: boolean } = {}) {
-    const t = this.furn.get(name);
-    if (!t) return new THREE.Box3(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 0.9, z));
+    const [wx, wz] = this.P(x, z), t = this.furn.get(name);
+    if (!t) { console.error('mobile che non esiste:', name); return new THREE.Box3(new THREE.Vector3(wx, 0, wz), new THREE.Vector3(wx, 0.9, wz)); }
     const c = t.clone(true);
-    c.position.set(x, o.y ?? 0, z); c.rotation.y = rot;
+    c.position.set(wx, o.y ?? 0, wz); c.rotation.y = rot + this.at.r;
     c.updateMatrixWorld(true);
     this.placed.push(c);
     const b = new THREE.Box3().setFromObject(c);
-    if (o.solid ?? true) this.solids.push(rect(b.min.x, b.min.z, b.max.x, b.max.z));
+    if (b.max.y > 0.06) this.taken.push(b); // sui tappeti si può appoggiare
+    if (o.solid ?? o.y === undefined) { const r = rect(b.min.x, b.min.z, b.max.x, b.max.z); this.solids.push(r); this.tops.set(r, b.max.y); }
     return b;
   }
   /** fila di mobili uno accanto all'altro lungo x (rot 0 o π) o lungo z (rot ±π/2), dal punto (x, z) */
-  private run(names: string[], x: number, z: number, rot: number, step = 1) {
-    const alongX = Math.abs(Math.sin(rot)) < 0.5;
-    const out: THREE.Box3[] = [];
+  private run(names: string[], x: number, z: number, rot: number) {
+    const alongX = Math.abs(Math.sin(rot)) < 0.5, out: THREE.Box3[] = [];
     for (const n of names) {
       const w = this.size(n).x;
-      const cx = alongX ? x + (step * w) / 2 : x, cz = alongX ? z : z + (step * w) / 2;
-      out.push(this.f(n, cx, cz, rot));
-      if (alongX) x += step * w; else z += step * w;
+      out.push(this.f(n, alongX ? x + w / 2 : x, alongX ? z : z + w / 2, rot));
+      if (alongX) x += w; else z += w;
     }
     return out;
   }
-  /** unisce i mobili piazzati per materiale (poche draw call) */
+  /** unisce tutto quello che sta fermo, un disegno per materiale */
   private bake() {
     const groups = new Map<THREE.Material, THREE.BufferGeometry[]>();
     for (const o of this.placed) o.traverse((m) => {
       const mesh = m as THREE.Mesh;
       if (!mesh.isMesh) return;
       // le geometrie compresse (Meshopt) hanno interi normalizzati: si passa a float prima di spostarle
-      const src = mesh.geometry, g = new THREE.BufferGeometry();
-      const idx = src.index;
-      const n = idx ? idx.count : src.attributes.position.count;
-      for (const k of ['position', 'normal'] as const) {
-        const a = src.getAttribute(k);
+      const src = mesh.geometry, g = new THREE.BufferGeometry(), mat = mesh.material as THREE.MeshStandardMaterial;
+      const idx = src.index, n = src.attributes.position.count;
+      for (const k of mat.map ? (['position', 'normal', 'uv'] as const) : (['position', 'normal'] as const)) {
+        const a = src.getAttribute(k), s = k === 'uv' ? 2 : 3;
         if (!a) continue;
-        const arr = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) { const j = idx ? idx.getX(i) : i; arr[i * 3] = a.getX(j); arr[i * 3 + 1] = a.getY(j); arr[i * 3 + 2] = a.getZ(j); }
-        g.setAttribute(k, new THREE.BufferAttribute(arr, 3));
+        const arr = new Float32Array(n * s);
+        for (let i = 0; i < n; i++) { arr[i * s] = a.getX(i); arr[i * s + 1] = a.getY(i); if (s === 3) arr[i * s + 2] = a.getZ(i); }
+        g.setAttribute(k, new THREE.BufferAttribute(arr, s));
       }
+      g.setIndex(idx ? Array.from(idx.array) : Array.from({ length: n }, (_, i) => i));
       g.applyMatrix4(mesh.matrixWorld);
       if (!g.getAttribute('normal')) g.computeVertexNormals();
-      const mat = mesh.material as THREE.Material;
       if (!groups.has(mat)) groups.set(mat, []);
       groups.get(mat)!.push(g);
     });
+    if (this.boxes.length) groups.set(this.boxMat, this.boxes);
     for (const [mat, list] of groups) {
       const g = mergeGeometries(list, false);
       list.forEach((x) => x.dispose());
-      if (!g) continue;
+      if (!g) { console.error('arredi non uniti', mat.name); continue; }
       const mesh = new THREE.Mesh(g, mat);
       mesh.castShadow = mesh.receiveShadow = true;
       this.content.add(mesh);
     }
-    this.placed = [];
+    for (const [kind, { m, c }] of this.stock) {
+      const mesh = new THREE.InstancedMesh(STOCK_GEO[kind](), this.stockMat[kind], m.length);
+      m.forEach((x, i) => { mesh.setMatrixAt(i, x); mesh.setColorAt(i, c[i]); });
+      this.content.add(mesh);
+    }
+    this.placed = []; this.boxes = [];
   }
 
-  /** luci al soffitto, cestino e piante: in ogni stanza */
-  private common(home = false) {
-    const lh = this.size('lampSquareCeiling').y;
-    for (const [x, z] of [[-2, -2.5], [2, -2.5], [-2, 2], [2, 2]]) this.f('lampSquareCeiling', x, z, 0, { y: H - lh, solid: false });
-    if (!home) {
-      this.f('trashcan', -W / 2 + 0.4, D / 2 - 0.45);
-      this.f('pottedPlant', W / 2 - 0.45, D / 2 - 0.5);
+  /** legni e stoffe dei mobili di Kenney cambiano colore da un negozio all'altro (rnd nullo: quelli originali, per casa) */
+  private recolor(rnd: Rnd | null) {
+    const tone: Record<string, string | null> = rnd ? { wood: pickOf(WOODS, rnd), carpet: pickOf(CLOTHS, rnd) } : {};
+    for (const [m, c] of this.furnMats) {
+      const k = /^wood/i.test(m.name) ? 'wood' : /^carpet(?!White)/i.test(m.name) ? 'carpet' : '';
+      m.color.copy(c);
+      if (tone[k]) m.color.set(tone[k]!).multiplyScalar(/dark/i.test(m.name) ? 0.7 : 1);
     }
+  }
+
+  // ---------- decorazioni sparse ----------
+  /** c'è posto per questa scatola? (dentro la stanza, lontano dalle altre cose e dalle zone da lasciare libere) */
+  private fits(b: THREE.Box3, pad: number) {
+    const q = b.clone().expandByScalar(pad - 0.001), hw = this.w / 2 + 0.02, hd = this.d / 2 + 0.02;
+    if (b.min.x < -hw || b.max.x > hw || b.min.z < -hd || b.max.z > hd) return false;
+    return !this.taken.some((t) => t.intersectsBox(q)) && !this.clear.some((t) => t.intersectsBox(b));
+  }
+  /** posto a caso contro una parete per un oggetto largo w e profondo d: centro e verso */
+  private wallSpot(w: number, d: number, rnd: Rnd) {
+    const side = Math.floor(rnd() * 4), hw = this.w / 2, hd = this.d / 2, t = (rnd() * 2 - 1) * ((side % 2 ? hd : hw) - w / 2 - 0.15), o = d / 2 + 0.02;
+    if (side === 0) return { x: t, z: -hd + o, r: 0 };
+    if (side === 1) return { x: -hw + o, z: t, r: Math.PI / 2 };
+    if (side === 2) return { x: t, z: hd - o, r: Math.PI };
+    return { x: hw - o, z: t, r: -Math.PI / 2 };
+  }
+  private boxAt(x: number, y: number, z: number, r: number, s: THREE.Vector3) {
+    const turned = Math.abs(Math.sin(r)) > 0.5, w = turned ? s.z : s.x, d = turned ? s.x : s.z;
+    return new THREE.Box3(new THREE.Vector3(x - w / 2, y, z - d / 2), new THREE.Vector3(x + w / 2, y + s.y, z + d / 2));
+  }
+  /** n cose grandi appoggiate alle pareti (mai più di due uguali) */
+  private stand(pool: string[], n: number, rnd: Rnd) {
+    const used = new Map<string, number>();
+    for (let k = n * 14; k > 0 && n > 0; k--) {
+      const name = pickOf(pool, rnd), s = this.size(name), p = this.wallSpot(s.x, s.z, rnd);
+      if ((used.get(name) ?? 0) >= 2 || !this.fits(this.boxAt(p.x, 0, p.z, p.r, s), 0.1)) continue;
+      const b = this.f(name, p.x, p.z, p.r);
+      used.set(name, (used.get(name) ?? 0) + 1); n--;
+      if (/Cabinet|barrel/i.test(name) && b.max.y < 1.9) this.onTop(b, VASES, 1, rnd);
+    }
+  }
+  /** n cose appese */
+  private hang(pool: string[], n: number, rnd: Rnd) {
+    const used = new Map<string, number>();
+    for (let k = n * 14; k > 0 && n > 0; k--) {
+      const name = pickOf(pool, rnd), s = this.size(name), p = this.wallSpot(s.x, s.z, rnd), y = 1.75 - s.y / 2 + (name === 'bull_head' ? 0.3 : 0);
+      if ((used.get(name) ?? 0) >= 2 || !this.fits(this.boxAt(p.x, y, p.z, p.r, s), 0.12)) continue;
+      this.f(name, p.x, p.z, p.r, { y });
+      used.set(name, (used.get(name) ?? 0) + 1); n--;
+    }
+  }
+  /** manifesti disegnati dal codice coi colori del negozio, in cornice */
+  private hangPosters(n: number, accent: string, rnd: Rnd) {
+    const s = new THREE.Vector3(0.7, 0.95, 0.04), y = 1.35, prints: THREE.BufferGeometry[] = [];
+    for (let k = 0; k < 60 && prints.length < n; k++) {
+      const p = this.wallSpot(s.x, s.z, rnd);
+      if (!this.fits(this.boxAt(p.x, y, p.z, p.r, s), 0.12)) continue;
+      this.unit(p.x, p.z, p.r, () => this.box(0, y, 0, s.x, s.y, 0.03, 0x1d1b1a, false));
+      const g = new THREE.PlaneGeometry(s.x - 0.06, s.y - 0.06), uv = g.getAttribute('uv') as THREE.BufferAttribute, c = prints.length % 8;
+      for (let j = 0; j < uv.count; j++) uv.setXY(j, ((this.mirrored ? 1 - uv.getX(j) : uv.getX(j)) + (c % 4)) / 4, (uv.getY(j) + Math.floor(c / 4)) / 2);
+      g.translate(0, y + s.y / 2, 0.018).rotateY(p.r).translate(p.x, 0, p.z);
+      prints.push(g);
+    }
+    if (!prints.length) return;
+    const m = new THREE.Mesh(mergeGeometries(prints)!, new THREE.MeshStandardMaterial({ map: posterSheet(accent, rnd), roughness: 0.6 }));
+    prints.forEach((g) => g.dispose());
+    m.userData.own = m.userData.tex = true;
+    this.content.add(m);
+  }
+  /** fino a n oggetti sopra un mobile (b: la sua scatola) */
+  private onTop(b: THREE.Box3, pool: string[], n: number, rnd: Rnd) {
+    const y = b.max.y + 0.002, w = b.max.x - b.min.x, d = b.max.z - b.min.z, put: THREE.Box3[] = [];
+    this.unit(0, 0, 0, () => {
+      for (let k = 0; k < n * 8 && put.length < n; k++) {
+        const name = pickOf(pool, rnd), s = this.size(name), r = Math.floor(rnd() * 4) * (Math.PI / 2), turned = Math.abs(Math.sin(r)) > 0.5, bw = turned ? s.z : s.x, bd = turned ? s.x : s.z;
+        if (bw > w * 0.98 || bd > d * 0.98 || s.y > 0.8) continue;
+        const x = b.min.x + bw / 2 + rnd() * (w - bw), z = b.min.z + bd / 2 + rnd() * (d - bd), q = this.boxAt(x, y, z, r, s);
+        if (put.some((o) => o.intersectsBox(q))) continue;
+        put.push(q); this.f(name, x, z, r, { y });
+      }
+    });
+  }
+  /** lampade al soffitto in griglia */
+  private lamps(t: string, rnd: Rnd) {
+    const name = pickOf(LAMPS[t] ?? ['lampSquareCeiling', 'modern_ceiling_lamp_01', 'lampSquareCeiling'], rnd), s = this.size(name);
+    const flat = s.y < 0.3, nx = flat && this.w > 12 ? 3 : 2, nz = Math.max(2, Math.round(this.d / (flat ? 3.5 : 5)));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) this.f(name, this.w * ((i + 0.5) / nx - 0.5), this.d * ((j + 0.5) / nz - 0.5), 0, { y: this.h - s.y });
   }
 
   /** cassa sul bancone: il cassetto esce verso il negoziante (dir) */
@@ -221,10 +483,11 @@ export class Interior implements Collider {
     const drawer = part(0.38, 0.07, 0.34, 0, -0.035, 0.02, mat(0x9aa0a6, 0.4, 0.5));
     // banconote nel cassetto
     for (let i = 0; i < 4; i++) { const n = part(0.07, 0.012, 0.14, -0.12 + i * 0.08, 0.0, 0, mat(i % 2 ? 0x6aa06a : 0xd9b26a, 0.8, 0)); drawer.add(n); n.position.set(-0.12 + i * 0.08, 0.035, 0.02); }
-    g.position.set(x, y + 0.07, z);
-    g.rotation.y = Math.atan2(dirX, dirZ);
+    const [wx, wz] = this.P(x, z);
+    g.position.set(wx, y + 0.07, wz);
+    g.rotation.y = Math.atan2(dirX, dirZ) + this.at.r;
     this.content.add(g);
-    this.register = { x, z, drawer, out: new THREE.Vector3(0, -0.035, 0.02), open: 0 };
+    this.register = { x: wx, z: wz, drawer, out: new THREE.Vector3(0, -0.035, 0.02), open: 0 };
   }
   /** apre (1) o chiude (0) il cassetto della cassa, piano */
   setDrawer(open: number, dt: number) {
@@ -234,167 +497,255 @@ export class Interior implements Collider {
     r.drawer.position.set(r.out.x, r.out.y, r.out.z + r.open * 0.3);
   }
 
-  /** bancone della cassa dei negozi (cassa sopra, negoziante dietro) */
-  private checkout(x: number, z: number, rot: number) {
-    const w = this.size('kitchenBar').x;
-    const n = Math.max(1, Math.round(1.6 / w));
-    const boxes = this.run(Array(n).fill('kitchenBar'), x - (n * w) / 2, z, rot);
-    const top = Math.max(...boxes.map((b) => b.max.y));
-    this.till(x - 0.3, top, z, Math.sin(rot + Math.PI), Math.cos(rot + Math.PI));
-    this.f('computerScreen', x + 0.4, z, rot + Math.PI, { y: top, solid: false });
+  /** bancone della cassa dei negozi: il negoziante nell'origine guarda +z, i clienti stanno dall'altra parte */
+  private checkout(len = 1.8) {
+    const w = this.size('kitchenBar').x, n = Math.max(2, Math.round(len / w)), half = (n * w) / 2;
+    const top = Math.max(...this.run(Array(n).fill('kitchenBar'), -half, 0.75, 0).map((b) => b.max.y));
+    this.setKeeper(0, 0);
+    this.till(-0.35, top, 0.75, 0, -1);
+    this.f('computerScreen', 0.35, 0.75, Math.PI, { y: top });
+    this.keepClear(-half, -0.4, half, 1.9);
   }
-
-  // ---------- stanze ----------
-  private bar(rnd: () => number) {
-    const hd = D / 2;
-    // dietro: mobili bassi con la macchina del caffè, mensole con le bottiglie
-    const back = this.run(['kitchenCabinet', 'kitchenCabinetDrawer', 'kitchenCabinet', 'kitchenCabinetDrawer', 'kitchenCabinet', 'kitchenCabinet'], -2.7, -hd + this.size('kitchenCabinet').z / 2, 0);
+  /** cassa in fondo al negozio o vicino all'ingresso; vero se è in fondo */
+  private placeCheckout(rnd: Rnd, back = rnd() < 0.4) {
+    if (back) this.unit((rnd() - 0.5) * (this.w - 5), -this.d / 2 + 1.0, 0, () => this.checkout(2.6));
+    else this.unit(this.w / 2 - 1.9, this.d / 2 - 1.45, Math.PI, () => this.checkout());
+    return back;
+  }
+  /** banco del bar lungo len contro la parete (z = 0): mobili e bottiglie dietro, sgabelli davanti */
+  private barCounter(len: number, stools: boolean, rnd: Rnd) {
+    const cw = this.size('kitchenCabinet').x, cd = this.size('kitchenCabinet').z, n = Math.floor((len - 0.6) / cw), x0 = -(n * cw) / 2;
+    const back = this.run(Array.from({ length: n }, () => (rnd() < 0.4 ? 'kitchenCabinetDrawer' : 'kitchenCabinet')), x0, cd / 2, 0);
     const top = back[0].max.y;
-    this.f('kitchenCoffeeMachine', -1.6, -hd + 0.35, 0, { y: top, solid: false });
-    this.f('kitchenCoffeeMachine', -0.9, -hd + 0.35, 0, { y: top, solid: false });
-    this.f('radio', 1.8, -hd + 0.3, 0, { y: top, solid: false });
-    this.backShelf(-hd + 0.25, 6, 'bottle', 1.5);
-    // bancone con gli sgabelli
-    const bd = this.size('kitchenBar').z, bz = -hd + 1.45 + bd / 2;
-    const bars = this.run(['kitchenBarEnd', 'kitchenBar', 'kitchenBar', 'kitchenBar', 'kitchenBar', 'kitchenBarEnd'], -2.6, bz, 0);
-    const btop = Math.max(...bars.map((b) => b.max.y));
-    this.keeper = { x: 0.8, z: -hd + 1.05, heading: 0 };
-    this.till(1.5, btop, bz, 0, -1);
-    for (let i = 0; i < 5; i++) this.f('stoolBar', -2 + i * 0.95, bz + bd / 2 + 0.45, 0, { solid: false });
-    // tavolini
-    for (const [x, z] of [[-2.5, 1.2], [2.5, 1.2], [-2.5, 3.2], [2.5, 3.2]]) {
-      this.f('tableRound', x, z);
-      this.f('chairModernCushion', x - 0.75, z, Math.PI / 2);
-      this.f('chairModernCushion', x + 0.75, z, -Math.PI / 2);
+    [pickOf(['kitchenCoffeeMachine', 'kitchenBlender'], rnd), 'kitchenCoffeeMachine', pickOf(['boombox', 'radio', 'toaster'], rnd)].forEach((name, i) => this.f(name, x0 + 0.5 + i * 0.75, 0.33, 0, { y: top }));
+    this.shelves(0, 0.1, len - 1.4, rnd() < 0.75 ? 'bottle' : 'can', rnd, 1.4);
+    // banco
+    const bw = this.size('kitchenBar').x, bd = this.size('kitchenBar').z, bz = cd + 0.85 + bd / 2, m = Math.max(3, Math.floor((len - 0.8) / bw) - 2), half = (m * bw) / 2;
+    const bars = this.run(['kitchenBarEnd', ...Array(m).fill('kitchenBar'), 'kitchenBarEnd'], -half - this.size('kitchenBarEnd').x, bz, 0);
+    const bt = Math.max(...bars.map((b) => b.max.y));
+    this.setKeeper(half - 1.1, cd + 0.42);
+    this.till(half - 0.4, bt, bz, 0, -1);
+    this.keepClear(-len / 2, 0, len / 2, bz);
+    const snacks = ['croissant', 'carrot_cake', 'strawberry_chocolate_cake', 'lemon', 'brass_pot_02', 'potted_plant_04', 'wine_bottles_01', 'croissant'];
+    for (let x = -half + 0.4; x < half - 1; x += 0.75 + rnd() * 0.5) { const s = pickOf(snacks, rnd); if (this.size(s).z < bd) this.f(s, x, bz, 0, { y: bt }); }
+    if (stools) {
+      const st = pickOf(['stoolBar', 'stoolBarSquare', 'bar_chair_round_01', 'metal_stool_03'], rnd);
+      for (let x = -half + 0.2; x <= half; x += 0.95) this.f(st, x, bz + bd / 2 + 0.42, Math.PI, { solid: false });
     }
-    this.f('speaker', W / 2 - 0.35, -hd + 2.2, -Math.PI / 2);
-    void rnd;
+    this.keepClear(-half, bz, half, bz + 1.7);
+  }
+  /** tavolini con le sedie ovunque ci sia posto */
+  private tables(rnd: Rnd, o: { table: string; chair: string; four: boolean; top: string[]; gapX: number; gapZ: number }) {
+    const ts = this.size(o.table), cs = this.size(o.chair), off = ts.x / 2 + cs.z * 0.35, oz = ts.z / 2 + cs.z * 0.35;
+    const ex = off + cs.z / 2, ez = o.four ? oz + cs.z / 2 : ts.z / 2;
+    const nx = Math.max(1, Math.floor((this.w - 0.8) / (ex * 2 + o.gapX))), nz = Math.max(1, Math.floor((this.d - 0.8) / (ez * 2 + o.gapZ)));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const x = (this.w - 0.6) * ((i + 0.5) / nx - 0.5) + (rnd() - 0.5) * 0.2, z = (this.d - 0.6) * ((j + 0.5) / nz - 0.5) + (rnd() - 0.5) * 0.2;
+      if (rnd() < 0.1 || !this.fits(new THREE.Box3(new THREE.Vector3(x - ex, 0, z - ez), new THREE.Vector3(x + ex, 1.2, z + ez)), 0.15)) continue;
+      const b = this.f(o.table, x, z);
+      this.f(o.chair, x - off, z, Math.PI / 2); this.f(o.chair, x + off, z, -Math.PI / 2);
+      if (o.four) { this.f(o.chair, x, z - oz, 0); this.f(o.chair, x, z + oz, Math.PI); }
+      if (rnd() < 0.8) this.onTop(b, o.top, 1 + Math.floor(rnd() * 2), rnd);
+    }
+  }
+  /** mensole a muro (z = 0 è la parete) piene di merce */
+  private shelves(x: number, z: number, len: number, kind: ItemKind, rnd: Rnd, y0 = 1.2, levels = 3, color = 0x6b4a30) {
+    for (let k = 0; k < levels; k++) this.box(x, y0 + k * 0.45, z + 0.08, len, 0.04, 0.32, color, false);
+    if (y0 < 1.1) this.solid(x - len / 2, z - 0.1, x + len / 2, z + 0.26, y0 + levels * 0.45);
+    this.goods(x, z + 0.08, len, Array.from({ length: levels }, (_, k) => y0 + 0.04 + k * 0.45), kind, rnd);
+    const [a, b, c, d] = this.area(x - len / 2, z - 0.1, x + len / 2, z + 0.28);
+    this.taken.push(new THREE.Box3(new THREE.Vector3(a, y0 < 1.1 ? 0 : y0, b), new THREE.Vector3(c, y0 + levels * 0.45, d)));
+  }
+  /** scaffale da negozio a due facce, lungo x, centrato nell'origine */
+  private gondola(len: number, kind: ItemKind, rnd: Rnd, color: number, h = 1.7) {
+    this.box(0, 0, 0, len, h, 0.1, color);
+    this.box(0, 0, 0, len, 0.22, 0.75, 0x4a4643);
+    this.box(0, h, 0, len + 0.04, 0.03, 0.2, 0x9a958c, false);
+    const ys: number[] = [];
+    for (let y = 0.22; y < h - 0.3; y += 0.46) { ys.push(y + 0.03); if (y > 0.3) this.box(0, y, 0, len, 0.03, 0.75, color, false); }
+    for (const s of [-1, 1]) this.goods(0, s * 0.22, len - 0.1, ys, kind, rnd);
+  }
+  /** merce in fila sui ripiani (poi tutta insieme in bake) */
+  private goods(x: number, z: number, len: number, levels: number[], kind: ItemKind, rnd: Rnd) {
+    const step = { bottle: 0.14, box: 0.26, can: 0.13, book: 0.06, shirt: 0.11 }[kind], per = Math.floor(len / step), pal = STOCK_COLORS[kind];
+    if (!this.stock.has(kind)) this.stock.set(kind, { m: [], c: [] });
+    const st = this.stock.get(kind)!, v = new THREE.Vector3(), q = new THREE.Quaternion(), k = new THREE.Vector3();
+    for (const y of levels) {
+      // a gruppi dello stesso prodotto, come nei negozi veri, con qualche buco
+      let color = new THREE.Color(), left = 0, sc = 1;
+      for (let i = 0; i < per; i++) {
+        if (left-- <= 0) { color = new THREE.Color(pickOf(pal, rnd)); left = 1 + Math.floor(rnd() * 5); sc = 0.8 + rnd() * 0.25; }
+        if (rnd() < 0.07) continue;
+        const [wx, wz] = this.P(x - len / 2 + (i + 0.5) * (len / per), z + (rnd() - 0.5) * 0.04);
+        st.m.push(new THREE.Matrix4().compose(v.set(wx, y, wz), q.setFromAxisAngle(UP, this.at.r + (rnd() - 0.5) * 0.12), k.set(1, sc, 1)));
+        st.c.push(color);
+      }
+    }
+  }
+  /** tavoli da esposizione con sopra la merce, dove resta posto (zona: x0, z0, x1, z1) */
+  private displays(tries: number, [x0, z0, x1, z1]: [number, number, number, number], pool: string[], n: number, rnd: Rnd) {
+    for (let k = 0; k < tries; k++) {
+      const name = pickOf(['wooden_table_02', 'round_wooden_table_01', 'tableCrossCloth', 'tableGlass', 'round_wooden_table_02'], rnd), x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0);
+      if (this.fits(this.boxAt(x, 0, z, 0, this.size(name)), 0.6)) this.onTop(this.f(name, x, z), pool, n, rnd);
+    }
   }
 
-  private restaurant() {
-    const hd = D / 2;
-    this.run(['kitchenCabinet', 'kitchenCabinetDrawer', 'kitchenCabinet', 'kitchenCabinet'], -1.8, -hd + this.size('kitchenCabinet').z / 2, 0);
-    this.f('kitchenCoffeeMachine', -1, -hd + 0.35, 0, { y: this.size('kitchenCabinet').y, solid: false });
-    this.backShelf(-hd + 0.25, 3.5, 'bottle', 1.5);
-    const bd = this.size('kitchenBar').z, bz = -hd + 1.45 + bd / 2;
-    const bars = this.run(['kitchenBarEnd', 'kitchenBar', 'kitchenBar', 'kitchenBarEnd'], -1.6, bz, 0);
-    this.keeper = { x: 0, z: -hd + 1.05, heading: 0 };
-    this.till(0.8, Math.max(...bars.map((b) => b.max.y)), bz, 0, -1);
-    for (const x of [-2.4, 2.4]) for (const z of [-0.6, 1.4, 3.3]) {
-      this.f('tableCloth', x, z);
-      this.f('chairCushion', x - 0.8, z, Math.PI / 2);
-      this.f('chairCushion', x + 0.8, z, -Math.PI / 2);
-    }
-    this.f('bookcaseOpen', -W / 2 + 0.25, -hd + 1.8, Math.PI / 2);
-    this.f('pottedPlant', W / 2 - 0.45, -hd + 0.5);
+  // ---------- negozi ----------
+  private bar(rnd: Rnd) {
+    const side = rnd() < 0.5, len = side ? Math.min(8, this.d - 5) : this.w - 2.5;
+    if (side) this.unit(-this.w / 2, -this.d / 2 + len / 2 + 0.3, Math.PI / 2, () => this.barCounter(len, true, rnd));
+    else this.unit(0, -this.d / 2, 0, () => this.barCounter(len, true, rnd));
+    const [table, chair] = pickOf([['tableRound', 'chairModernCushion'], ['round_wooden_table_02', 'wooden_stool_01'], ['tableGlass', 'chairModernFrameCushion'], ['round_wooden_table_02', 'GreenChair_01']], rnd);
+    this.tables(rnd, { table, chair, four: false, top: ['tea_set_01', 'croissant', 'ceramic_vase_03', 'potted_plant_04', 'carrot_cake'], gapX: 0.9, gapZ: 1.0 });
+  }
+  private restaurant(rnd: Rnd) {
+    const side = rnd() < 0.5, len = 5.5 + rnd() * 1.5;
+    if (side) this.unit(-this.w / 2, -this.d / 2 + len / 2 + 0.3, Math.PI / 2, () => this.barCounter(len, false, rnd));
+    else this.unit(-this.w / 2 + len / 2 + 0.2, -this.d / 2, 0, () => this.barCounter(len, false, rnd));
+    // angolo del vino: botti e bottiglie
+    const n = 2 + Math.floor(rnd() * 2), s = this.size('wine_barrel_01');
+    for (let i = 0; i < n; i++) { const b = this.f('wine_barrel_01', this.w / 2 - 0.5 - i * (s.x + 0.08), -this.d / 2 + 0.5); if (i % 2 === 0) this.onTop(b, ['brass_vase_02', 'CheeseBox_01', 'ceramic_vase_01'], 1, rnd); }
+    this.unit(this.w / 2 - 1.3, -this.d / 2, 0, () => this.shelves(0, 0.1, 2.2, 'bottle', rnd, 1.35));
+    const [table, chair] = pickOf([['tableCloth', 'chairCushion'], ['round_wooden_table_01', 'GreenChair_01'], ['tableCrossCloth', 'chairCushion'], ['wooden_table_02', 'chair']], rnd);
+    this.tables(rnd, { table, chair, four: rnd() < 0.5, top: ['tea_set_01', 'ceramic_vase_03', 'ceramic_vase_01', 'potted_plant_04', 'brass_vase_02'], gapX: 0.75, gapZ: 0.8 });
+  }
+  /** alimentari, farmacia, tabacchi e negozi generici */
+  private general(t: string, name: string, rnd: Rnd) {
+    const hw = this.w / 2, hd = this.d / 2, back = this.placeCheckout(rnd);
+    const type = t !== 'negozio' ? '' : /libr|cart|edic/i.test(name) ? 'libri' : /\b(tim|tre|wind|voda)|tele|elett|euron|comp/i.test(name) ? 'elettronica' : pickOf(Object.keys(GOODS), rnd);
+    const g = GOODS[type];
+    const kinds: ItemKind[] = t === 'alimentari' ? ['box', 'can', 'bottle', 'box', 'can'] : t === 'farmacia' ? ['box', 'bottle'] : t === 'tabacchi' ? ['book', 'box', 'can'] : [g.shelf];
+    const color = pickOf([0xd7d2c8, 0x8a6748, 0xb9bec4, 0x3d4248, 0xe9e4dc], rnd), wood = pickOf([0x6b4a30, 0xd8d3c9, 0x2f2c2a], rnd);
+    // pareti: mensole sul fondo (di fianco alla cassa, se è lì) e a sinistra
+    if (!back) this.unit(0, -hd, 0, () => this.shelves(0, 0.1, this.w - 2.5, pickOf(kinds, rnd), rnd, 0.35, 4, wood));
+    else for (const s of [-1, 1]) { const x = s * (hw - 1.3); if (Math.abs(x - this.keeper.x) > 2.5) this.unit(x, -hd, 0, () => this.shelves(0, 0.1, 2.2, pickOf(kinds, rnd), rnd, 0.35, 4, wood)); }
+    if (t === 'alimentari') {
+      const fw = this.size('kitchenFridgeLarge').x, n = 3 + Math.floor(rnd() * 2);
+      this.run(Array(n).fill('kitchenFridgeLarge'), -hw + this.size('kitchenFridgeLarge').z / 2 + 0.02, hd - 2.5 - n * fw, Math.PI / 2);
+      // frutta e verdura in cassette su un banco in legno
+      this.unit(-hw + 0.45, -hd + 3.6, Math.PI / 2, () => {
+        const y = this.box(0, 0, 0, 2.6, 0.7, 0.75, 0x7a5636);
+        for (let i = 0; i < 4; i++) { const x = -0.95 + i * 0.63, c = this.f('plastic_crate_02', x, 0, Math.PI / 2, { y }); this.heap(pickOf(['lemon', 'yellow_onion', 'food_pears_asian_01', 'lemon'], rnd), x, c.max.y, rnd); }
+      });
+    } else this.unit(-hw, -0.3, Math.PI / 2, () => this.shelves(0, 0.1, this.d * 0.45, pickOf(kinds, rnd), rnd, 0.35, 4, wood));
+    // corsie: per largo o per lungo
+    const z0 = -hd + (back ? 4 : 2.6), z1 = hd - 3.6, x0 = -hw + 2.2, x1 = hw - 1.5, height = pickOf([1.3, 1.7, 1.7], rnd), few = t !== 'alimentari';
+    if (rnd() < 0.5) for (let z = z0, i = 0; z <= z1 && i < (few ? 1 : 5); z += 2.3, i++) this.unit((x0 + x1) / 2, z, 0, () => this.gondola(x1 - x0 - 1, pickOf(kinds, rnd), rnd, color, height));
+    else for (let x = x0 + 0.6, i = 0; x <= x1 - 0.4 && i < (few ? 2 : 6); x += 2.3, i++) this.unit(x, (z0 + z1) / 2, Math.PI / 2, () => this.gondola(z1 - z0, pickOf(kinds, rnd), rnd, color, height));
+    if (t === 'farmacia') for (let i = 0; i < 2; i++) this.f('chairRounded', hw - 0.45, -1 + i * 0.8, -Math.PI / 2);
+    // merce in mostra nello spazio che resta
+    if (g) this.stand(g.big, 3, rnd);
+    const show = g?.show ?? (t === 'alimentari' ? ['bananas', 'long_life_food', 'russian_food_cans_01', 'CheeseBox_01', 'wine_bottles_01', 'croissant', 'carrot_cake'] : t === 'farmacia' ? ['medical_box', 'all_purpose_cleaner', 'potted_plant_04', 'medical_box'] : ['vintage_suitcase', 'CheeseBox_01', 'horse_statue_01', 'ceramic_vase_03', 'radio', 'books']);
+    this.displays(30, [-hw + 1.2, -hd + 1.5, hw - 1.2, hd - 1.5], show, 4, rnd);
+  }
+  /** mucchio di frutta in una cassetta (y: il bordo) */
+  private heap(name: string, x: number, y: number, rnd: Rnd) {
+    const big = this.size(name).x > 0.12;
+    if (big) for (const s of [-1, 1]) this.f(name, x, s * 0.11, rnd() * 6, { y: y - 0.08 });
+    else for (let i = 0; i < 22; i++) this.f(name, x + (rnd() - 0.5) * 0.28, (rnd() - 0.5) * 0.38, rnd() * 6, { y: y - 0.1 + (i / 22) * 0.07 });
   }
 
   /** abbigliamento: stender con i vestiti appesi, specchio, cassa */
-  private clothes(rnd: () => number) {
-    const hd = D / 2, hw = W / 2;
-    this.rack(-hw + 0.6, -3.6, 4.6, true, rnd);
-    this.rack(-0.2, -3.9, 2.6, true, rnd);
-    this.rack(1.6, -3.9, 2.6, true, rnd);
-    this.backShelf(-hd + 0.25, 5, 'box', 1.0, 0.6);
-    this.mirror(hw, 0.8, -1, 0.3, 0.9, 1.9);
-    this.f('rugRound', hw - 1.2, 0.8, 0, { solid: false });
-    this.f('coatRackStanding', hw - 0.4, -0.6);
-    this.f('coatRackStanding', hw - 0.4, 2.0);
-    this.f('loungeChair', -hw + 0.7, 2.6, Math.PI / 2);
-    this.points.push({ id: 'vestiti', x: hw - 1.3, z: 0.8, label: 'Prova' });
-    this.keeper = { x: 2.6, z: hd - 1.45, heading: Math.PI };
-    this.checkout(2.6, hd - 2.2, Math.PI);
+  private clothes(rnd: Rnd) {
+    const hd = this.d / 2, hw = this.w / 2, back = this.placeCheckout(rnd), mz = rnd() * 1.6 - 0.8;
+    this.mirror(hw, mz, -1, 0.3, 1.1, 2.0);
+    this.f('rugRound', hw - 1.2, mz, 0, { solid: false });
+    this.point('vestiti', hw - 1.3, mz, 'Prova');
+    for (const z of [mz - 1.3, mz + 1.3]) this.f('coatRackStanding', hw - 0.4, z);
+    // stender lungo la parete, poi in mezzo: file dritte o di traverso
+    this.rack(-hw + 0.45, 0, this.d - 6, rnd);
+    const z0 = -hd + (back ? 4 : 2.2), z1 = hd - 4.2;
+    if (rnd() < 0.5) for (let x = -hw + 2.6; x < hw - 2.6; x += 2.1) this.rack(x, (z0 + z1) / 2, z1 - z0, rnd);
+    else for (let z = z0 + 0.4; z <= z1; z += 2.0) this.unit(-0.5, z, Math.PI / 2, () => this.rack(0, 0, this.w - 6.2, rnd));
+    if (!back) this.unit(0, -hd, 0, () => this.shelves(0, 0.1, this.w - 3, 'box', rnd, 0.5, 4, pickOf([0x6b4a30, 0xd8d3c9, 0x2f2c2a], rnd)));
+    this.displays(20, [-hw + 1.2, -hd + 1.5, hw - 1.2, hd - 1.5], ['vintage_suitcase', 'ceramic_vase_01', 'books', 'antique_ceramic_vase_01', 'potted_plant_04'], 2, rnd);
   }
   /** specchio sulla parete laterale (x = wx, lato verso dir): cornice scura e lastra lucida */
   private mirror(wx: number, z: number, dir: number, y: number, w: number, h: number) {
-    this.box(wx + dir * 0.02, y, z, 0.04, h, w + 0.08, 0x2a2724, false, 0.5);
+    this.box(wx + dir * 0.02, y, z, 0.04, h, w + 0.08, 0x2a2724, false);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h - 0.08), new THREE.MeshStandardMaterial({ color: 0xdde6ea, metalness: 1, roughness: 0.04, envMapIntensity: 2.2 }));
     glass.position.set(wx + dir * 0.045, y + h / 2, z); glass.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; glass.userData.own = true;
     this.content.add(glass);
   }
-  /** stender: due montanti, barra cromata, grucce con le magliette (instanced) */
-  private rack(x: number, z0: number, len: number, alongZ: boolean, rnd: () => number) {
-    const z1 = z0 + len;
-    for (const z of [z0, z1]) this.box(x, 0, z, 0.05, 1.6, 0.05, 0xb9bec4, false, 0.2);
-    this.box(x, 1.58, (z0 + z1) / 2, 0.035, 0.035, len, 0xd0d4d8, false, 0.15);
-    this.box(x, 0, (z0 + z1) / 2, 0.5, 0.04, len, 0x8a8f94, false, 0.4);
-    this.solids.push(rect(x - 0.3, z0 - 0.05, x + 0.3, z1 + 0.05));
-    const n = Math.floor(len / 0.11) - 1;
-    const shirt = new THREE.BoxGeometry(0.5, 0.68, 0.035).translate(0, -0.36, 0);
-    const mesh = new THREE.InstancedMesh(shirt, new THREE.MeshStandardMaterial({ roughness: 0.9 }), n);
-    mesh.userData.own = true;
-    const pal = [0x1e1f23, 0xf2f2f2, 0x1f3a5f, 0x7a1f2b, 0x2f4b2f, 0xd9a441, 0xc8b28a, 0x7d8794, 0xff3d81, 0x5a3a2a];
-    const m = new THREE.Matrix4(), c = new THREE.Color();
-    for (let i = 0; i < n; i++) {
-      m.makeRotationY(alongZ ? Math.PI / 2 + (rnd() - 0.5) * 0.15 : 0).setPosition(x, 1.56, z0 + 0.12 + i * 0.11);
-      mesh.setMatrixAt(i, m); mesh.setColorAt(i, c.set(pal[Math.floor(rnd() * pal.length)]));
-    }
-    mesh.castShadow = true;
-    this.content.add(mesh);
+  /** stender lungo z, centrato in (x, z): due montanti, barra cromata, grucce con le magliette */
+  private rack(x: number, z: number, len: number, rnd: Rnd) {
+    for (const e of [-1, 1]) this.box(x, 0, z + (e * len) / 2, 0.05, 1.6, 0.05, 0xb9bec4, false);
+    this.box(x, 1.58, z, 0.035, 0.035, len, 0xd0d4d8, false);
+    this.box(x, 0, z, 0.5, 0.04, len, 0x8a8f94, false);
+    this.solid(x - 0.3, z - len / 2 - 0.05, x + 0.3, z + len / 2 + 0.05, 1.6);
+    const [wx, wz] = this.P(x, z);
+    this.unit(wx, wz, this.at.r + Math.PI / 2, () => this.goods(0, 0, len - 0.2, [1.56], 'shirt', rnd));
   }
 
   /** parrucchiere: postazioni con specchio e poltrona lungo la parete, lavatesta in fondo, divanetto d'attesa */
-  private salon() {
-    const hd = D / 2, hw = W / 2;
-    for (const z of [-3.3, -1.5, 0.3]) {
-      this.box(-hw + 0.2, 0.8, z, 0.4, 0.05, 1.1, 0xe9e4dc, false, 0.3);
-      this.mirror(-hw, z, 1, 0.95, 0.8, 1.0);
-      this.f('chairDesk', -hw + 1.15, z, -Math.PI / 2);
+  private salon(rnd: Rnd) {
+    const hd = this.d / 2, hw = this.w / 2, n = Math.max(3, Math.floor((this.d - 4.5) / 2)), shelf = pickOf([0xe9e4dc, 0x5a3a28, 0x2f3236], rnd), old = rnd() < 0.65;
+    for (let i = 0; i < n; i++) {
+      const z = -hd + 1.6 + i * 2;
+      const y = this.box(-hw + 0.2, 0.8, z, 0.4, 0.05, 1.2, shelf, false);
+      this.mirror(-hw, z, 1, 0.95, 0.9, 1.15);
+      for (const s of [-1, 1]) if (rnd() < 0.7) this.f(pickOf(['potted_plant_04', 'ceramic_vase_03', 'all_purpose_cleaner', 'brass_vase_02'], rnd), -hw + 0.24, z + s * 0.45, Math.PI / 2, { y });
+      this.f(old ? 'BarberShopChair_01' : 'chairDesk', -hw + 1.35, z, -Math.PI / 2);
     }
-    this.run(['kitchenSink', 'kitchenSink'], 0.4, -hd + this.size('kitchenSink').z / 2, 0);
-    this.f('loungeSofa', hw - 0.55, 0.6, -Math.PI / 2);
-    this.f('tableCoffee', hw - 1.6, 0.6);
-    this.f('books', hw - 1.6, 0.6, 0, { y: this.size('tableCoffee').y, solid: false });
-    this.f('plantSmall1', hw - 0.4, -hd + 0.4);
-    this.points.push({ id: 'capelli', x: -hw + 1.95, z: -3.3, label: 'Taglio' });
-    this.keeper = { x: 2.6, z: hd - 1.45, heading: Math.PI };
-    this.checkout(2.6, hd - 2.2, Math.PI);
+    this.point('capelli', -hw + 2.5, -hd + 1.6, 'Taglio');
+    this.run(['kitchenSink', 'kitchenSink', 'kitchenSink'], 0.4, -hd + this.size('kitchenSink').z / 2, 0);
+    this.unit(1.8, -hd, 0, () => this.shelves(0, 0.1, 2.8, 'bottle', rnd, 1.5, 2));
+    const sofa = pickOf(['loungeSofa', 'loungeSofaLong', 'loungeDesignSofa', 'sofa_02'], rnd), sd = this.size(sofa).z;
+    this.f(sofa, hw - sd / 2 - 0.05, -0.5, -Math.PI / 2);
+    this.onTop(this.f(pickOf(['tableCoffee', 'tableCoffeeGlass'], rnd), hw - sd - 0.9, -0.5, Math.PI / 2), ['books', 'potted_plant_04', 'books'], 2, rnd);
+    this.placeCheckout(rnd, false);
+    this.displays(16, [-1.5, -hd + 2.5, 1.5, hd - 3], ['all_purpose_cleaner', 'potted_plant_04', 'ceramic_vase_01', 'ornate_mirror_01', 'books', 'brass_vase_02'], 4, rnd);
   }
 
-  /** armeria: banco a vetrina con le pistole, parete con i fucili appesi, cassa sul banco */
-  private gunShop() {
-    const hd = D / 2, hw = W / 2;
-    const cz = -hd + 2.4, len = 6;
+  /** armeria: banco a vetrina con le pistole, pareti con i fucili appesi, cassa sul banco */
+  private gunShop(rnd: Rnd) {
+    const hd = this.d / 2, hw = this.w / 2, cz = -hd + 2.4, len = this.w - 3.5, wood = pickOf([0x5a3a24, 0x3b2a20, 0x6f5136], rnd), cloth = pickOf([0x1f3a2a, 0x4a1c22, 0x22304a], rnd);
     // banco: base in legno, vetrina sopra con le armi corte sul panno
-    this.box(0, 0, cz, len, 0.85, 0.75, 0x5a3a24);
-    this.box(0, 0.85, cz, len, 0.02, 0.72, 0x1f3a2a, false, 0.95);
+    this.box(0, 0, cz, len, 0.85, 0.75, wood);
+    this.box(0, 0.85, cz, len, 0.02, 0.72, cloth, false);
     const glass = new THREE.Mesh(new THREE.BoxGeometry(len, 0.22, 0.75), new THREE.MeshStandardMaterial({ color: 0xcfe8f0, transparent: true, opacity: 0.18, roughness: 0.05, depthWrite: false }));
     glass.position.set(0, 0.97, cz); glass.userData.own = true;
     this.content.add(glass);
-    this.box(0, 1.08, cz, len + 0.04, 0.02, 0.77, 0x5a3a24, false, 0.4);
+    for (const s of [-1, 1]) this.box(0, 1.08, cz + s * 0.37, len + 0.04, 0.02, 0.05, wood, false); // cornice della vetrina
     const parts: THREE.BufferGeometry[] = [];
     const lay = (id: string, x: number, y: number, z: number, ry: number, rz = 0) => {
-      const g = gunGeometry(id).clone();
+      const g = gunGeometry(id);
       g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, ry, rz)).setPosition(x, y, z));
       parts.push(g);
     };
     const pistols = WEAPONS.filter((w) => w.cat === 'pistole');
-    pistols.forEach((w, i) => lay(w.id, -2.4 + i * 0.7, 0.9, cz, Math.PI / 2, Math.PI / 2));
-    // parete: pannello e armi lunghe appese
-    this.box(0, 1.0, -hd + 0.04, 7, 1.7, 0.06, 0x2c3a2c, false, 0.9);
+    for (let i = 0, x = -len / 2 + 0.4; x < len / 2 - 0.3; x += 0.62, i++) lay(pistols[i % pistols.length].id, x, 0.9, cz, Math.PI / 2, Math.PI / 2);
+    // pannelli con le armi lunghe appese, sul fondo e di lato
     const longs = WEAPONS.filter((w) => w.cat !== 'pistole' && w.cat !== 'mani');
-    longs.forEach((w, i) => lay(w.id, -2.6 + (i % 3) * 2.6, 1.2 + Math.floor(i / 3) * 0.3, -hd + 0.12, Math.PI / 2));
-    const all = mergeGeometries(parts, false);
-    if (all) {
-      const m = new THREE.Mesh(all, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.45 }));
-      m.userData.own = true;
-      this.content.add(m);
-    }
-    this.keeper = { x: 0.9, z: -hd + 1.4, heading: 0 };
+    const panel = (x: number, z: number, r: number, cols: number, from: number) => this.unit(x, z, r, () => {
+      this.box(0, 1.0, 0.04, cols * 1.5, 1.6, 0.06, 0x2c3a2c, false);
+      for (let i = 0; i < cols * 5; i++) { const [wx, wz] = this.P((i % cols) * 1.5 - (cols - 1) * 0.75 - 0.2, 0.12); lay(longs[(i + from) % longs.length].id, wx, 1.2 + Math.floor(i / cols) * 0.29, wz, Math.PI / 2 + r); }
+    });
+    panel(0, -hd, 0, Math.floor((this.w - 2) / 1.5), 0);
+    panel(-hw, 0.6, Math.PI / 2, 2 + Math.floor(rnd() * 2), 5);
+    const m = new THREE.Mesh(mergeGeometries(parts, false)!, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.45 }));
+    parts.forEach((g) => g.dispose());
+    m.userData.own = true;
+    this.content.add(m);
+    this.setKeeper(0.9, cz - 1.0);
     this.till(1.9, 1.09, cz, 0, -1);
-    this.f('cardboardBoxClosed', -hw + 0.5, -hd + 0.5);
-    this.f('cardboardBoxClosed', -hw + 0.5, -hd + 1.1);
-    this.f('bookcaseClosedWide', -hw + 0.3, 1.0, Math.PI / 2);
-    this.f('rugRectangle', 0, 2.6, 0, { solid: false });
-    this.points.push({ id: 'armi', x: 0, z: cz + 1.0, label: 'Armi' });
+    this.keepClear(-hw, -hd, hw, cz);
+    this.point('armi', 0, cz + 1.0, 'Armi');
+    this.keepClear(-len / 2, cz, len / 2, cz + 1.4);
+    this.f(pickOf(['rugRectangle', 'rugRounded'], rnd), 0, 0.6, 0, { solid: false });
+    // casse militari di lato, tavoli con munizioni e cimeli in mezzo
+    const s = this.size('wooden_military_crate');
+    for (const z of [-0.8, 1.2]) if (this.fits(this.boxAt(hw - s.z / 2 - 0.05, 0, z, Math.PI / 2, s), 0.05)) this.onTop(this.f('wooden_military_crate', hw - s.z / 2 - 0.05, z, -Math.PI / 2), ['ammo_box', 'binoculars', 'metal_toolbox'], 2, rnd);
+    this.displays(60, [-hw + 1.5, -0.5, hw - 1.5, hd - 1.5], ['binoculars', 'ammo_box', 'katana_stand_01', 'metal_toolbox', 'medical_box', 'ammo_box'], 3, rnd);
   }
 
   /** l'appartamento: cucina col frigo a sinistra, letto in fondo a destra, divano e TV, tavolo con le sigarette */
   private buildHome(shop: ShopDoor) {
-    this.kind = 'home'; this.points = []; this.register = null;
-    this.parquet ??= parquet();
-    this.shell(shop, this.parquet, '#e9e1d3', false);
-    const hw = W / 2, hd = D / 2;
+    this.reset(8, 10, 3.2, 2.85);
+    this.kind = 'home';
+    this.recolor(null);
+    this.shell(shop, { wall: '#e9e1d3', low: null, floor: 'parquet', tint: '#ffffff', accent: '', light: 0xffe2b8 }, false);
+    const hw = this.w / 2, hd = this.d / 2;
     this.keeper = { x: 0, z: 0, heading: 0 }; this.spots = [];
     // cucina lungo la parete sinistra, il frigo nell'angolo
     const kd = this.size('kitchenCabinet').z;
@@ -410,8 +761,8 @@ export class Interior implements Collider {
     const tb = this.f('table', -0.9, 0.8);
     this.f('chair', -0.9, 0.8 - 0.75, 0);
     this.f('chair', -0.9, 0.8 + 0.75, Math.PI);
-    this.box(-0.75, tb.max.y, 0.75, 0.09, 0.03, 0.055, 0xd23b2f, false, 0.5);
-    this.box(-1.1, tb.max.y, 0.9, 0.18, 0.02, 0.18, 0x9aa1a8, false, 0.3); // posacenere
+    this.box(-0.75, tb.max.y, 0.75, 0.09, 0.03, 0.055, 0xd23b2f, false);
+    this.box(-1.1, tb.max.y, 0.9, 0.18, 0.02, 0.18, 0x9aa1a8, false); // posacenere
     this.points.push({ id: 'sigarette', x: -0.1, z: 0.8, label: 'Sigarette' });
     // letto matrimoniale in fondo a destra, comodino con la lampada
     const bs = this.size('bedDouble');
@@ -436,7 +787,7 @@ export class Interior implements Collider {
     this.f('bookcaseOpen', -hw + 0.25, 2.8, Math.PI / 2);
     this.f('pottedPlant', hw - 0.45, hd - 0.5);
     this.f('plantSmall2', hw - 0.3, -0.4, 0);
-    this.common(true);
+    for (const x of [-2, 2]) for (const z of [-2.5, 2]) this.f('lampSquareCeiling', x, z, 0, { y: this.h - this.size('lampSquareCeiling').y });
     this.bake();
   }
   /** la cosa più vicina con cui interagire (entro 1,2 m) */
@@ -447,55 +798,52 @@ export class Interior implements Collider {
   }
 
   private add(geo: THREE.BufferGeometry | null, mat: THREE.Material) {
-    if (!geo) return;
-    this.content.add(new THREE.Mesh(geo, mat));
+    if (geo) this.content.add(new THREE.Mesh(geo, mat));
   }
-
-  private box(x: number, y: number, z: number, w: number, h: number, d: number, color: number, solid = true, rough = 0.6) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: rough }));
-    m.position.set(x, y + h / 2, z); m.userData.own = true;
-    m.castShadow = m.receiveShadow = true;
-    this.content.add(m);
-    if (solid) this.solids.push(rect(x - w / 2, z - d / 2, x + w / 2, z + d / 2));
-    return m;
-  }
-  /** mensole sulla parete di fondo con bottiglie o scatole (instanced) */
-  private backShelf(z: number, len: number, kind: 'bottle' | 'box', y0 = 1.2, x = 0) {
-    for (let k = 0; k < 3; k++) this.box(x, y0 + k * 0.45, z + 0.1, len, 0.04, 0.32, 0x6b4a30, false);
-    if (y0 < 1.1) this.solids.push(rect(x - len / 2, z - 0.1, x + len / 2, z + 0.3));
-    this.items(len, z + 0.1, [y0 + 0.04, y0 + 0.49, y0 + 0.94], kind, 0.32, Math.random, x);
-  }
-  private shelfRow(z: number, len: number, rnd: () => number) {
-    this.box(0, 0, z, len, 1.7, 0.5, 0xd7d2c8);
-    this.box(0, 1.7, z, len + 0.04, 0.03, 0.54, 0x9a958c, false);
-    this.items(len - 0.2, z - 0.27, [0.35, 0.8, 1.25], 'box', 0.05, rnd);
-    this.items(len - 0.2, z + 0.27, [0.35, 0.8, 1.25], 'box', 0.05, rnd);
-  }
-  private items(len: number, z: number, levels: number[], kind: 'bottle' | 'box', depth: number, rnd = Math.random, x0 = 0) {
-    const geo = kind === 'bottle' ? new THREE.CylinderGeometry(0.04, 0.045, 0.3, 8).translate(0, 0.15, 0) : new THREE.BoxGeometry(0.22, 0.3, 0.16).translate(0, 0.15, 0);
-    const per = Math.floor(len / (kind === 'bottle' ? 0.14 : 0.26));
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: kind === 'bottle' ? 0.15 : 0.7 }), per * levels.length);
-    mesh.userData.own = true;
-    const m = new THREE.Matrix4(), c = new THREE.Color();
-    const pal = kind === 'bottle' ? [0x3f6b3a, 0x7a2a1d, 0xc9b27a, 0x2a3d6b, 0xd8d0c0] : [0xd94b3a, 0x3a7ad9, 0xf2c14e, 0x4caf6a, 0xffffff, 0x8e44ad, 0xe67e22];
-    let n = 0;
-    for (const y of levels) for (let i = 0; i < per; i++) {
-      m.makeTranslation(x0 - len / 2 + (i + 0.5) * (len / per), y, z + (rnd() - 0.5) * depth * 0.3);
-      mesh.setMatrixAt(n, m); mesh.setColorAt(n++, c.set(pal[Math.floor(rnd() * pal.length)]));
-    }
-    this.content.add(mesh);
+  /** parallelepipedo colorato (tutti uniti in bake); ritorna l'altezza della faccia di sopra */
+  private box(x: number, y: number, z: number, w: number, h: number, d: number, color: number, solid = true) {
+    const g = new THREE.BoxGeometry(w, h, d), c = new THREE.Color(color), n = g.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.deleteAttribute('uv');
+    const [wx, wz] = this.P(x, z);
+    g.rotateY(this.at.r).translate(wx, y + h / 2, wz);
+    this.boxes.push(g);
+    const [a, b, e, f] = this.area(x - w / 2, z - d / 2, x + w / 2, z + d / 2);
+    this.taken.push(new THREE.Box3(new THREE.Vector3(a, y, b), new THREE.Vector3(e, y + h, f)));
+    if (solid) this.solid(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y + h);
+    return y + h;
   }
 
   // ---------- Collider ----------
   buildingsNear(_x: number, _z: number, _r: number, out: number[][] = []) { out.length = 0; out.push(...this.solids); return out; }
   obstaclesNear(x: number, z: number, r: number, out: number[][] = []) { return this.buildingsNear(x, z, r, out); }
+  topOf(p: number[]) { return this.tops.get(p) ?? Infinity; }
   isWater() { return false; }
   nearDoor(x: number, z: number) { return Math.hypot(x - this.door.x, z - this.door.z) < 1.3; }
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
+const STOCK_GEO: Record<ItemKind, () => THREE.BufferGeometry> = {
+  bottle: () => new THREE.LatheGeometry([[0, 0], [0.042, 0], [0.042, 0.18], [0.016, 0.24], [0.016, 0.31], [0, 0.31]].map(([x, y]) => new THREE.Vector2(x, y)), 8),
+  box: () => new THREE.BoxGeometry(0.22, 0.3, 0.16).translate(0, 0.15, 0),
+  can: () => new THREE.CylinderGeometry(0.05, 0.05, 0.16, 10).translate(0, 0.08, 0),
+  book: () => new THREE.BoxGeometry(0.045, 0.27, 0.2).translate(0, 0.135, 0),
+  shirt: () => new THREE.BoxGeometry(0.035, 0.68, 0.5).translate(0, -0.36, 0),
+};
+const STOCK_COLORS: Record<ItemKind, number[]> = {
+  bottle: [0x3f6b3a, 0x7a2a1d, 0xc9b27a, 0x2a3d6b, 0xd8d0c0, 0x234a2a], box: [0xd94b3a, 0x3a7ad9, 0xf2c14e, 0x4caf6a, 0xffffff, 0x8e44ad, 0xe67e22],
+  can: [0xc0392b, 0xd9d4c8, 0x2f7d4f, 0xe0a030, 0x2c5aa0, 0xb0b4b8], book: [0x7a1f2b, 0x1f3a5f, 0x2f4b2f, 0xc8b28a, 0x3a2a24, 0xe6dcc6, 0xa65a2a],
+  shirt: [0x1e1f23, 0xf2f2f2, 0x1f3a5f, 0x7a1f2b, 0x2f4b2f, 0xd9a441, 0xc8b28a, 0x7d8794, 0xff3d81, 0x5a3a2a],
+};
+const pickOf = <T,>(a: readonly T[], rnd: Rnd) => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))];
 const rect = (x0: number, z0: number, x1: number, z1: number) => [x0, z0, x1, z0, x1, z1, x0, z1];
 function hex(s: string): [number, number, number] { const c = new THREE.Color(s); return [c.r, c.g, c.b]; }
-function seeded(seed: number) { let s = (seed >>> 0) || 1; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
+function seeded(seed: number): Rnd {
+  let s = Math.abs(Math.floor(seed)) % 2147483646 + 1;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 4; i++) r(); // i primi numeri di semi vicini si somigliano
+  return r;
+}
 
 /** pavimento alla veneziana (terrazzo) procedurale */
 function terrazzo() {
@@ -512,7 +860,6 @@ function terrazzo() {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(W / 2, D / 2);
   return t;
 }
 
@@ -536,6 +883,45 @@ function parquet() {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(W / 3, D / 3);
+  return t;
+}
+/** piastrelle quadrate: a scacchi bianco e nero, o tutte chiare con le fughe */
+function tiles(check: boolean) {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d')!, n = 6, s = 512 / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const v = check && (i + j) % 2 ? 46 + Math.random() * 12 : 222 + Math.random() * 18;
+    g.fillStyle = `rgb(${v},${v * 0.985},${v * 0.96})`; g.fillRect(i * s, j * s, s, s);
+    g.strokeStyle = 'rgba(90,80,70,.55)'; g.lineWidth = 3; g.strokeRect(i * s, j * s, s, s);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+/** otto manifesti astratti in un foglio solo (4 × 2) */
+function posterSheet(accent: string, rnd: Rnd) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 704;
+  const g = c.getContext('2d')!, W = 256, H = 352, words = ['BRENTA', 'MIRA', 'ORIAGO', 'CIAO', 'DOLO', 'RIVIERA', 'OGGI', 'VILLA'];
+  const pal = [accent, '#f3ead8', '#1f2a36', '#c8553d', '#2a6f6b', '#e3a93b', '#7c4d79'];
+  for (let i = 0; i < 8; i++) {
+    const bg = pickOf(pal, rnd), ink = pal.filter((x) => x !== bg), kind = i % 4;
+    g.save(); g.translate((i % 4) * W, Math.floor(i / 4) * H); g.beginPath(); g.rect(0, 0, W, H); g.clip();
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    for (let k = 0; k < 5; k++) {
+      g.fillStyle = ink[k % ink.length]; g.beginPath();
+      if (kind === 0) g.arc(W / 2, H * 0.42, 110 - k * 22, 0, 7);
+      else if (kind === 1) g.rect(20 + k * 44, 60 + rnd() * 120, 32, 200);
+      else if (kind === 2) { g.moveTo(0, 250 - k * 45); g.bezierCurveTo(80, 200 - k * 50, 170, 300 - k * 50, W, 230 - k * 40); g.lineTo(W, H); g.lineTo(0, H); }
+      else { g.moveTo(rnd() * W, rnd() * 230); g.lineTo(rnd() * W, rnd() * 260); g.lineTo(rnd() * W, rnd() * 260); }
+      g.fill();
+    }
+    g.fillStyle = 'rgba(16,15,18,.8)'; g.fillRect(0, H - 72, W, 72);
+    g.fillStyle = '#f3ead8'; g.font = '800 44px system-ui, sans-serif'; g.textAlign = 'center';
+    g.fillText(words[(i + Math.floor(rnd() * 8)) % 8], W / 2, H - 22, W - 30);
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

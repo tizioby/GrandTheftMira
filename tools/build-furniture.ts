@@ -23,6 +23,10 @@ export const FURNITURE = [
   // bar, ristorante, negozi
   'kitchenBar', 'kitchenBarEnd', 'stoolBar', 'tableRound', 'tableCloth', 'chairModernCushion', 'bathroomMirror', 'chairDesk', 'desk',
   'computerScreen', 'speaker', 'washer',
+  // varietà tra un negozio e l'altro
+  'kitchenFridgeLarge', 'stoolBarSquare', 'loungeDesignSofa', 'loungeDesignChair', 'loungeSofaLong', 'benchCushion', 'bookcaseOpenLow', 'bookcaseClosedDoors',
+  'tableGlass', 'tableCrossCloth', 'chairRounded', 'chairModernFrameCushion', 'rugRounded', 'rugSquare', 'lampSquareFloor', 'speakerSmall', 'plantSmall3',
+  'sideTable', 'televisionVintage', 'lampWall', 'kitchenBlender', 'tableCoffeeGlass', 'kitchenStoveElectric', 'hoodModern',
 ];
 
 const out = new Document();

@@ -49,6 +49,8 @@ export interface Collider {
   buildingsNear(x: number, z: number, r: number, out?: number[][]): number[][];
   /** edifici più ostacoli piccoli (alberi, pali, auto parcheggiate): per chi si muove */
   obstaclesNear(x: number, z: number, r: number, out?: number[][]): number[][];
+  /** altezza di un ostacolo basso (tavoli, banconi): telecamera e proiettili ci passano sopra; senza, è alto fino al cielo */
+  topOf?(p: number[]): number;
   isWater(x: number, z: number): boolean;
   /** bordo della mappa (muro invisibile): [x min, z min, x max, z max] */
   readonly bounds: readonly [number, number, number, number];

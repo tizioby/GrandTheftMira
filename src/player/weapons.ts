@@ -415,12 +415,20 @@ export class Weapons {
       const f = segmentHitsPoly(o.x, o.z, ex, ez, p);
       if (f >= 1) continue;
       const tt = f * range;
-      // le auto sono alte circa 1,5 m: sopra il tetto si passa
-      if (carRects.includes(p) && o.y + d.y * tt > 1.5) continue;
+      // sopra il tetto delle auto (circa 1,5 m) e sopra i banconi si passa
+      if (o.y + d.y * tt > (carRects.includes(p) ? 1.5 : world.topOf?.(p) ?? Infinity)) continue;
       t = Math.min(t, tt);
     }
     return o.clone().addScaledVector(d, t);
   }
+
+  /** colpo di un altro (passanti che reagiscono): lampo e traccia */
+  foreignShot(from: THREE.Vector3, to: THREE.Vector3) {
+    this.tracer(from, to);
+    this.flash.position.copy(from); this.flash.material.rotation = Math.random() * 6; this.flash.scale.setScalar(0.3); this.flashT = 0.05;
+  }
+  /** arma che fa esplodere una testa: fucili a pompa, di precisione e mitragliatrici */
+  get heavy() { return ['pompa', 'precisione', 'pesanti'].includes(this.weapon.cat); }
 
   private tracer(a: THREE.Vector3, b: THREE.Vector3) {
     const g = new THREE.BufferGeometry().setFromPoints([a, b]);

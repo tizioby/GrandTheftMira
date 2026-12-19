@@ -106,7 +106,7 @@ onSettingsChange(() => {
 
 const debug = { frames: 0, chunks: 0, calls: 0, tris: 0, inside: false, driving: false, fps: 0 };
 (window as any).__gtm = debug;
-Object.defineProperty(debug, 'three', { value: { camera, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get weapons() { return weapons; }, get interior() { return interior; }, get items() { return items; }, get store() { return store; } }, enumerable: false });
+Object.defineProperty(debug, 'three', { value: { camera, get follow() { return follow; }, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get weapons() { return weapons; }, get interior() { return interior; }, get items() { return items; }, get store() { return store; } }, enumerable: false });
 
 // auto: quella guidata (car), l'ultima guidata (myCar, segnata sulla minimappa), traffico e parcheggiate
 const vehicles = new Vehicles(world, props);
@@ -123,6 +123,15 @@ people.onMoney = (n, p) => {
   santiago.addMoney(n); weapons.setMoney(santiago.money, n);
   // il negoziante ha svuotato la cassa
   if (p.register && interior.shop) { robbed[shopKey(interior.shop)] = Date.now(); localStorage.setItem('gtm-rapine', JSON.stringify(robbed)); showToast(`Rapina: € ${n.toLocaleString('it-IT')}`); }
+};
+// chi reagisce spara a Santiago: danno, schizzo e bordo rosso
+const hurtEl = document.createElement('div'); hurtEl.className = 'hurt'; hud.appendChild(hurtEl);
+people.onShot = (s) => {
+  weapons.foreignShot(s.from, s.to);
+  if (!s.hit || santiago.dead) return;
+  santiago.damage(s.dmg);
+  people.bleed(s.to, s.to.clone().sub(s.from).normalize());
+  hurtEl.classList.remove('on'); void hurtEl.offsetWidth; hurtEl.classList.add('on');
 };
 // oggetti (cibo, bevande, sigarette) e ruota delle armi
 const items = new Items();
@@ -160,7 +169,7 @@ function combat(dt: number, collider: Collider, list: Person[], rects: number[][
       if (d > (stab?.range ?? 1.25) || (dx * fx + dz * fz) / (d || 1) < 0.55) continue;
       const dir = new THREE.Vector3(fx, 0, fz);
       if (stab) people.shoot(p, new THREE.Vector3(p.pos.x - fx * 0.2, 1.15, p.pos.z - fz * 0.2), dir, stab.dmg);
-      else p.hit(25, dir);
+      else { p.hit(25, dir); p.fightBack(santiago.pos.x, santiago.pos.z, people.fx); }
       people.scare(santiago.pos.x, santiago.pos.z, 5, list);
       break;
     }
@@ -175,10 +184,18 @@ function combat(dt: number, collider: Collider, list: Person[], rects: number[][
   if (!onFoot) return;
   const sx = santiago.pos.x, sz = santiago.pos.z;
   if (weapons.shots.length) {
+    const heads = new Map<Person, number>(), hits: [Person, THREE.Vector3, (typeof weapons.shots)[number]][] = [];
     for (const sh of weapons.shots) {
       const h = people.pick(sh.from, sh.dir, sh.from.distanceTo(sh.to), list, 0, true);
-      if (h) people.shoot(h.person, sh.from.clone().addScaledVector(sh.dir, h.t), sh.dir, sh.dmg);
+      if (!h) continue;
+      const at = sh.from.clone().addScaledVector(sh.dir, h.t);
+      if (weapons.heavy && people.isHead(h.person, at.y)) heads.set(h.person, (heads.get(h.person) ?? 0) + 1);
+      hits.push([h.person, at, sh]);
     }
+    // armi pesanti: la testa esplode (coi pallini ne servono almeno tre a segno, cioè da vicino)
+    for (const [p, n] of heads) if (n >= Math.min(3, weapons.weapon.pellets)) people.blowHead(p, weapons.shots[0].dir);
+    for (const [p, at, sh] of hits) people.shoot(p, at, sh.dir, sh.dmg);
+    if (inside) people.alarm(sx, sz);
     people.scare(sx, sz, 14, list);
     follow.pitch -= weapons.kick;
   }
@@ -253,7 +270,7 @@ async function transition(change: () => void) {
 const SHOP_NAME: Record<string, string> = { bar: 'Bar', ristorante: 'Ristorante', alimentari: 'Alimentari', farmacia: 'Farmacia', tabacchi: 'Tabacchi', negozio: 'Negozio', vestiti: 'Abbigliamento', parrucchiere: 'Parrucchiere', armeria: 'Armeria', officina: 'Officina' };
 function enterShop(shop: ShopDoor) {
   transition(() => {
-    interior.build(shop);
+    interior.build(shop, shop.shop.n || SHOP_NAME[shop.shop.t] || 'Negozio');
     people.till = tillFor(shop);
     people.enterShop(interior);
     inside = true;
@@ -355,6 +372,21 @@ pause.setCheats([
   { label: 'Azzera le rapine', sub: 'le casse tornano piene', run: () => { for (const k of Object.keys(robbed)) delete robbed[k]; localStorage.removeItem('gtm-rapine'); showToast('Casse riempite'); } },
 ]);
 /** cose con cui si interagisce negli interni */
+/** negoziante morto: la cassa da dietro il banco; corpo di chi ha reagito: i soldi in tasca */
+let hinted = false;
+function lootHere(list: Person[]): { label: string; run: () => void } | null {
+  const { x, z } = santiago.pos;
+  let o: { label: string; run: () => void } | null = null;
+  if (!car && !santiago.dead && !busy) {
+    const p = people.lootable(x, z, list);
+    if (inside && interior.kind === 'shop' && people.canTakeTill(x, z, interior.keeper)) o = { label: 'Prendi', run: () => people.takeTill() };
+    else if (p) o = { label: 'Fruga', run: () => people.loot(p) };
+  }
+  // sul PC non c'è il tasto a schermo: lo dice una scritta
+  if (o && !hinted && !input.touch) showToast(o.label === 'Prendi' ? 'E: prendi i soldi dalla cassa' : 'E: fruga il corpo');
+  hinted = !!o;
+  return o;
+}
 function usePoint(id: string) {
   const name = interior.shop?.shop.n || SHOP_NAME[interior.shop?.shop.t ?? ''] || '';
   if (id === 'armi') openArmeria(store, weapons, name || 'Armeria');
@@ -575,6 +607,8 @@ function frame() {
   if (input.consumeJump() && !car && !busy && !wheel.open) santiago.jump();
   if (!santiago.dead) hazards(dt); else dying(dt);
 
+  people.foe.pos.copy(santiago.pos).y += 1.25; people.foe.speed = santiago.speed;
+  people.foe.ok = !car && !santiago.dead && !busy && !santiago.swimming;
   if (inside) {
     if (santiago.dead) santiago.animate(dt); else santiago.update(dt, input, follow.yaw, interior, aimSetup());
     people.update(dt, santiago.pos.x, santiago.pos.z, interior);
@@ -583,8 +617,10 @@ function frame() {
     combat(dt, interior, people.shop, []);
     const atDoor = interior.nearDoor(santiago.pos.x, santiago.pos.z);
     const spot = !atDoor ? interior.nearPoint(santiago.pos.x, santiago.pos.z) : null;
-    input.setContext(false, atDoor || !!spot, spot ? spot.label : 'Esci');
-    if (action && spot) usePoint(spot.id);
+    const loot = lootHere(people.shop);
+    input.setContext(false, atDoor || !!spot || !!loot, loot ? loot.label : spot ? spot.label : 'Esci');
+    if (action && loot) loot.run();
+    else if (action && spot) usePoint(spot.id);
     else if (action && atDoor) exitShop();
     else if (action && items.current && items.start()) syncItem();
     interior.setDrawer(people.tillOpen ? 1 : 0, dt);
@@ -610,9 +646,11 @@ function frame() {
     const shopFirst = shop && (!nearCar || Math.hypot(sx - shop.x, sz - shop.z) < carDist + 0.5);
     const atGarage = car && Math.abs(car.speed) <= 3 ? nearGarage(car) : null;
     if (car) input.setContext(true, Math.abs(car.speed) <= 3, atGarage ? 'Officina' : 'Esci');
-    else input.setContext(false, nearCar || !!shop, 'Entra');
+    const loot = lootHere(people.street);
+    if (!car) input.setContext(false, nearCar || !!shop || !!loot, loot ? loot.label : 'Entra');
     if (action) {
-      if (atGarage) enterGarage(atGarage);
+      if (loot) loot.run();
+      else if (atGarage) enterGarage(atGarage);
       else if (car) { if (Math.abs(car.speed) <= 3) toggleCar(); else bailOut(); }
       else if (shopFirst && shop && shop.shop.t === 'casa') enterShop(homeDoor);
       else if (shopFirst && shop && shop.shop.t === 'officina') showToast('In officina si entra con l\'auto');
