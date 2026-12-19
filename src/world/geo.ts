@@ -40,13 +40,18 @@ export class GeoBuilder {
   }
 
   build(withColor = false): THREE.BufferGeometry | null {
+    const s = this.buildSteps(withColor);
+    for (;;) { const r = s.next(); if (r.done) return r.value; }
+  }
+  /** come build, un attributo alla volta (per la costruzione a pezzi) */
+  *buildSteps(withColor = false): Generator<void, THREE.BufferGeometry | null> {
     if (!this.idx.length) return null;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    if (withColor) g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); yield;
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3)); yield;
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); yield;
+    if (withColor) { g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); yield; }
+    g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1)); yield;
     g.computeBoundingSphere();
     g.computeBoundingBox();
     return g;

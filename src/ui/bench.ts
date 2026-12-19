@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 /** da cambiare quando si vuole rifare la prova su ogni dispositivo */
-const VERSION = '4';
+const VERSION = '5';
 const KEY = 'gtm-bench';
 const q = new URLSearchParams(location.search);
 /** ?bench: scena ferma, una cosa spenta alla volta. Senza: giro in auto automatico, sempre uguale */

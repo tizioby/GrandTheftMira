@@ -2,10 +2,11 @@
 // sceglie il LOD in base alla distanza e scarica quelli lontani.
 import * as THREE from 'three';
 import { GeoBuilder, pointInPoly } from './geo';
-import { buildBuildings, shopDoor, shopDoors, type BuildingData } from './buildings';
+import { buildBuildings, shopDoor, shopDoors, type BuildingData, type BuildingGeos } from './buildings';
 import { tagPlaces } from './places';
 import { ribbon, waterPoly, groundSplat, SPLAT_RES, WATER_Y, ROAD_Y, type LineData, type PolyData } from './terrain';
 import { groundMaterial } from './materials';
+import { GroundPool, Pool, type Piece } from './pool';
 import type { Materials } from './materials';
 import { placeProps, type Props } from './props';
 
@@ -45,7 +46,9 @@ function signMesh(d: ShopDoor) {
 
 class Chunk {
   group = new THREE.Group();
-  lods: (THREE.Group | null)[] = [null, null];
+  lods: ({ visible: boolean } | null)[] = [null, null];
+  /** pezzi nei disegni comuni (strade, acqua, edifici lontani), da togliere quando il blocco si scarica */
+  pieces: [Pool, Piece | null][] = [];
   lod = -1;
   disposables: { dispose(): void }[] = [];
   shops: ShopDoor[] = [];
@@ -82,8 +85,20 @@ export class ChunkManager {
   /** bordo della mappa (muro invisibile) */
   bounds: [number, number, number, number] = [-Infinity, -Infinity, Infinity, Infinity];
 
-  constructor(private mats: Materials, private waterMat: THREE.MeshStandardMaterial) {
+  /** disegni comuni a tutti i blocchi */
+  readonly pools: Record<'asphalt' | 'paving' | 'rail' | 'bed' | 'water' | 'bank' | 'wall' | 'roof' | 'facade', Pool>;
+  private ground!: GroundPool;
+
+  constructor(private mats: Materials, waterMat: THREE.MeshStandardMaterial) {
     this.root.name = 'città';
+    const M = mats;
+    this.pools = {
+      asphalt: new Pool(M.asphalt), paving: new Pool(M.paving), rail: new Pool(M.rail), bed: new Pool(M.bed, false, false, 512),
+      water: new Pool(waterMat), bank: new Pool(M.bank),
+      // capienze misurate a Mira Taglio: crescere a partita iniziata costerebbe uno scatto
+      wall: new Pool(M.wall, true, true, 24576), roof: new Pool(M.roof, false, true, 20480), facade: new Pool(M.facade, false, true, 98304),
+    };
+    for (const p of Object.values(this.pools)) this.root.add(p.mesh);
   }
 
   async init() {
@@ -91,6 +106,9 @@ export class ChunkManager {
     this.index = await res.json();
     this.bounds = this.index!.bounds;
     this.exists = new Set(this.index!.chunks);
+    const S = this.index!.chunk;
+    this.ground = new GroundPool((u) => groundMaterial(this.mats.groundTex, u, S), SPLAT_RES, S);
+    this.root.add(this.ground.mesh);
   }
 
   /** da chiamare ogni frame con la posizione del giocatore; budget: ms da dedicare alla costruzione */
@@ -205,6 +223,10 @@ export class ChunkManager {
     this.root.remove(c.group);
     c.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     c.disposables.forEach((d) => d.dispose());
+    if (c.lods[1]) c.lods[1].visible = false;
+    for (const [pool, p] of c.pieces) pool.remove(p);
+    c.pieces = [];
+    this.ground.remove(c);
     this.loaded.delete(c.key);
     this.buildQueue = this.buildQueue.filter((q) => q !== c);
     this.baseQueue = this.baseQueue.filter((q) => q !== c);
@@ -225,23 +247,18 @@ export class ChunkManager {
 
   /** parti comuni ai LOD: suolo, strade, acqua */
   private *buildBase(c: Chunk): Generator<string, void> {
-    const S = c.size, d = c.data, M = this.mats;
+    const S = c.size, d = c.data, M = this.pools;
+    const parts: [Pool, THREE.BufferGeometry | null][] = [];
     // suolo: prato, lastricato, cemento, terra; buchi dove c'è acqua
-    const ground = new THREE.PlaneGeometry(S, S, 1, 1);
-    ground.rotateX(-Math.PI / 2);
-    ground.translate(c.cx, 0, c.cz);
     const splat = groundSplat(d, c.x0, c.z0, S);
-    const gm = groundMaterial(M.groundTex, splat.tex, c.x0, c.z0, S);
-    c.disposables.push(splat.tex, gm);
     yield 'suolo';
     const props = placeProps(d, c.i, c.j, c.x0, c.z0, S, splat.px, SPLAT_RES);
     yield 'decorazioni';
     if (splat.water) {
       // fondale scuro sotto i buchi
       const bed = new THREE.PlaneGeometry(S, S); bed.rotateX(-Math.PI / 2); bed.translate(c.cx, -1.6, c.cz);
-      this.mesh(bed, M.bed, c.group, false, false);
+      parts.push([M.bed, bed]);
     }
-    this.mesh(ground, gm, c.group, false, true);
 
     // strade e marciapiedi
     const asphalt = new GeoBuilder(), paving = new GeoBuilder(), rails = new GeoBuilder();
@@ -253,9 +270,7 @@ export class ChunkManager {
       if (r.sw) ribbon(paving, r, r.w + 3.2, ROAD_Y - 0.01, 2.5);
     }
     for (const r of d.rails) ribbon(rails, r, r.w, ROAD_Y - 0.02, 4);
-    this.mesh(asphalt.build(), M.asphalt, c.group);
-    this.mesh(paving.build(), M.paving, c.group);
-    this.mesh(rails.build(), M.rail, c.group);
+    parts.push([M.asphalt, asphalt.build()], [M.paving, paving.build()], [M.rail, rails.build()]);
     yield 'strade';
 
     // negozi: insegne e ingressi
@@ -276,8 +291,10 @@ export class ChunkManager {
       if ('o' in w) waterPoly(surf, banks, w, box);
       else ribbon(surf, w, w.w, WATER_Y, 8, { banks });
     }
-    this.mesh(surf.build(), this.waterMat, c.group, false, true);
-    this.mesh(banks.build(), M.bank, c.group, false, true);
+    parts.push([M.water, surf.build()], [M.bank, banks.build()]);
+    yield 'acqua';
+    for (const [pool, g] of parts) c.pieces.push([pool, pool.add(g)]);
+    this.ground.add(c, splat.px, c.x0, c.z0, c.cx, c.cz);
     // pronto tutto insieme: suolo, acqua per la fisica, decorazioni
     c.water = splat.water; c.props = props; c.based = true;
     this.root.add(c.group);
@@ -285,15 +302,29 @@ export class ChunkManager {
   }
 
   private *buildLod(c: Chunk, lod: 0 | 1): Generator<void, void> {
-    const g = new THREE.Group();
     const b = yield* buildBuildings(c.data.buildings, lod);
-    const cast = lod === 0;
-    this.mesh(b.walls, this.mats.wall, g, cast, true);
-    this.mesh(b.roofs, this.mats.roof, g, cast, true);
+    if (lod === 1) { c.lods[1] = this.far(b); this.setLod(c, 1); return; }
+    const g = new THREE.Group();
+    this.mesh(b.walls, this.mats.wall, g, true, true);
+    this.mesh(b.roofs, this.mats.roof, g, true, true);
     this.mesh(b.facade, this.mats.facade, g, false, true);
     c.group.add(g);
     c.lods[lod] = g;
     this.setLod(c, lod);
+  }
+
+  /** edifici lontani di un blocco: nei disegni comuni finché sono visibili */
+  private far(b: BuildingGeos) {
+    const P = this.pools, parts: [Pool, THREE.BufferGeometry | null][] = [[P.wall, b.walls], [P.roof, b.roofs], [P.facade, b.facade]];
+    let on: (Piece | null)[] | null = null;
+    return {
+      get visible() { return !!on; },
+      set visible(v: boolean) {
+        if (v === !!on) return;
+        if (v) on = parts.map(([pool, g]) => pool.add(g));
+        else { parts.forEach(([pool], i) => pool.remove(on![i])); on = null; }
+      },
+    };
   }
 
   // ---------- interrogazioni per collisioni ----------

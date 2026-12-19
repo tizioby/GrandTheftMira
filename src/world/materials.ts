@@ -53,18 +53,18 @@ export function createMaterials(renderer: THREE.WebGLRenderer) {
   };
 }
 
-/** materiale del suolo di un blocco: mescola prato, lastricato, cemento e terra secondo la mappa del suolo */
-export function groundMaterial(t: Materials['groundTex'], splat: THREE.Texture, x0: number, z0: number, size: number) {
+/** materiale del suolo: mescola prato, lastricato, cemento e terra secondo la mappa del suolo (uno strato per blocco, GroundPool) */
+export function groundMaterial(t: Materials['groundTex'], splat: { value: THREE.Texture }, size: number) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
-      uSplat: { value: splat }, uOrigin: { value: new THREE.Vector2(x0, z0) }, uSize: { value: size },
+      uSplat: splat, uSize: { value: size },
       uGrass: { value: t.grass }, uPaving: { value: t.paving }, uConcrete: { value: t.concrete }, uSoil: { value: t.soil },
     });
-    sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'varying vec3 vGW;\nuniform sampler2D uSplat, uGrass, uPaving, uConcrete, uSoil;\nuniform vec2 uOrigin;\nuniform float uSize;\n' +
+    sh.vertexShader = 'varying vec3 vGW;\nattribute vec3 slot;\nflat varying vec3 vSlot;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSlot = slot; vGW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vGW;\nflat varying vec3 vSlot;\nuniform highp sampler2DArray uSplat;\nuniform sampler2D uGrass, uPaving, uConcrete, uSoil;\nuniform float uSize;\n' +
       sh.fragmentShader.replace('#include <map_fragment>', `
-        vec4 sp = texture2D(uSplat, (vGW.xz - uOrigin) / uSize);
+        vec4 sp = texture(uSplat, vec3((vGW.xz - vSlot.xy) / uSize, vSlot.z));
         if (sp.a < 0.5) discard;
         vec2 w = vGW.xz;
         // il prato varia a grande scala (zone più secche e più verdi) per non sembrare una moquette

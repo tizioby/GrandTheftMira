@@ -58,18 +58,19 @@ export function* buildBuildings(list: BuildingData[], lod: 0 | 1): Generator<voi
     const rand = rng(b.c + ring.length * 7);
     walls.color = b.k === 'ind' ? GREY : b.k === 'small' ? (rand() < 0.5 ? GREY : PALETTE[b.c % PALETTE.length]) : PALETTE[b.c % PALETTE.length];
     const wallTop = b.h;
-    addWalls(b, ring, wallTop, lod, rand, walls, facade);
+    yield* addWalls(b, ring, wallTop, lod, rand, walls, facade);
     if (lod === 0 && b.k !== 'small' && b.k !== 'ind') addCornice(ring, wallTop, facade);
+    yield;
     addRoof(b, ring, wallTop, roofs, walls);
     yield;
   }
-  const w = walls.build(true); yield;
-  const r = roofs.build(); yield;
-  return { walls: w, roofs: r, facade: facade.build() };
+  const w = yield* walls.buildSteps(true);
+  const r = yield* roofs.buildSteps();
+  return { walls: w, roofs: r, facade: yield* facade.buildSteps() };
 }
 
 // ---------- muri e moduli ----------
-function addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: () => number, walls: GeoBuilder, fac: GeoBuilder) {
+function* addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: () => number, walls: GeoBuilder, fac: GeoBuilder): Generator<void, void> {
   const floors = Math.max(1, b.l);
   const doors = shopDoors(b);
   const fh = top / floors;
@@ -99,6 +100,7 @@ function addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: ()
     if (bayShop.has(doorBay)) doorBay = bays > 1 ? (doorBay + 1) % bays : -1;
     if (lod === 1) wallQuad(0, L, 0, top);
     for (let f = 0; f < floors; f++) {
+      if (f || i) yield; // un piano di un lato alla volta: un palazzo intero sull'iPhone costava fino a 24 ms
       const y0 = f * fh;
       for (let k = 0; k < bays; k++) {
         const t0 = k * bw;

@@ -130,18 +130,14 @@ export function groundSplat(d: { water: (PolyData | LineData)[]; areas: PolyData
   g.strokeStyle = 'rgb(255,0,0)';
   for (const r of [...d.roads, ...d.rails]) { g.lineWidth = (r.w + (r.sw ? 3.2 : 0)) * M; linePath(r.p); g.stroke(); }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.flipY = false;
-  tex.generateMipmaps = false;
-  tex.minFilter = THREE.LinearFilter;
-  // pixel della mappa (servono alle decorazioni) e copia della sola acqua per la fisica (1 = acqua)
+  // pixel della mappa (per il disegno e per le decorazioni) e copia della sola acqua per la fisica (1 = acqua)
   const px = g.getImageData(0, 0, R, R).data;
   let water: Uint8Array | null = null;
   if (d.water.length) {
     water = new Uint8Array(R * R);
     for (let i = 0; i < R * R; i++) water[i] = px[i * 4 + 3] < 128 ? 1 : 0;
   }
-  return { tex, water, px };
+  return { water, px };
 }
 
 /** normal map procedurale per l'acqua (onde leggere) */

@@ -169,11 +169,12 @@ export class Car {
 
     // movimento e collisioni con edifici, decorazioni e altre auto (non con sé stessa)
     let x = this.pos.x + this.vel.x * dt, z = this.pos.z + this.vel.y * dt;
-    for (const off of this.circles) {
+    // una ricerca sola che copre tutta l'auto (prima una per cerchio: con 15 auto pesava sull'iPhone)
+    const obs = world.obstaclesNear(x, z, 3 + this.circles[0], this.near);
+    const own = obs.indexOf(this.rect);
+    if (own >= 0) obs.splice(own, 1);
+    if (obs.length) for (const off of this.circles) {
       const cx = x + nfx * off, cz = z + nfz * off;
-      const obs = world.obstaclesNear(cx, cz, 3, this.near);
-      const own = obs.indexOf(this.rect);
-      if (own >= 0) obs.splice(own, 1);
       const r = resolveCircle(cx, cz, this.radius, obs);
       if (r.hit) {
         x += r.x - cx; z += r.z - cz;
