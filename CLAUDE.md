@@ -50,7 +50,8 @@ Rispondi sempre in italiano.
   - `ui/store.ts` menu dei negozi, `ui/shops.ts` armeria, abbigliamento e parrucchiere (prova prima di comprare)
   - salto (Spazio o Salta), pugni e capriola uscendo dall'auto in corsa in `player/santiago.ts`, con animazioni vere (Jump_*, Punch_Jab/Cross, Roll) che bloccano la camminata finché non finiscono
   - `world/props.ts` decorazioni (alberi, lampioni, panchine, auto parcheggiate, barche) piazzate con regole fisse per blocco e disegnate in instancing
-- Debug: `window.__gtm` (fps, draw call, triangoli; `__gtm.three` per i test); `?prof` nell'indirizzo mostra il costo per parte a ogni fotogramma, gli scatti e il lavoro della scheda grafica (`ui/prof.ts`); col server di sviluppo aperto da un altro dispositivo (iPhone in rete locale) le misure arrivano da sole al PC in `.prof/log.jsonl` (e le richieste in `.prof/access.log`)
+- Debug: `window.__gtm` (fps, draw call, triangoli; `__gtm.three` per i test); `?prof` nell'indirizzo mostra il costo per parte a ogni fotogramma, gli scatti e il lavoro della scheda grafica (`ui/prof.ts`); col server di sviluppo aperto da un altro dispositivo (iPhone in rete locale) le misure arrivano da sole al PC in `.prof/log.jsonl` (e le richieste in `.prof/access.log`); `?bench` (solo sviluppo, `ui/bench.ts`) spegne una cosa alla volta e misura quanto pesa sul telefono
+- mai lavoro lungo in un solo fotogramma: la città si costruisce a pezzi (`ChunkManager.build`, 2 ms per fotogramma); ogni SkinnedMesh nuovo deve avere già la `boundingSphere` (senza, three.js passa tutti i vertici sulla CPU: 135 ms sull'iPhone a ogni passante)
 - vestiti dei passanti: i gusci si calcolano in un Web Worker (`player/shell.worker.ts`, calcolo in `player/shellcore.ts`), mai sulla linea del gioco (sull'iPhone un guscio costava 170-575 ms); un passante nasce solo con vestiti già pronti. Santiago li calcola subito (`buildShell`)
 - `tests/` test Playwright
 

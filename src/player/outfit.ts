@@ -211,6 +211,13 @@ export class Wardrobe {
     let ground = Infinity;
     for (let i = 0; i < n; i++) ground = Math.min(ground, this.rest[i * 3 + 1]);
     this.ref = { hem: pelvis.y - 0.03 + (opts.hemLift ?? 0), waist: pelvis.y + 0.07, neck: neck.y, arm: 0, leg: 0, ground };
+    // sfere di ingombro una volta per tutte, larghe abbastanza per ogni animazione: i cloni le copiano
+    body.computeBoundingSphere();
+    body.boundingSphere!.radius *= 1.5;
+    model.traverse((o) => {
+      const s = o as THREE.SkinnedMesh;
+      if (s.isSkinnedMesh && s !== body) s.boundingSphere = body.boundingSphere!.clone().applyMatrix4(toBody.clone().invert()).applyMatrix4(s.matrixWorld.clone().invert());
+    });
     // dati del corpo per calcolare i gusci (qui o nel worker)
     const uvA = geo.getAttribute('uv'), uv = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) { uv[i * 2] = uvA.getX(i); uv[i * 2 + 1] = uvA.getY(i); }
@@ -249,8 +256,8 @@ export class Wardrobe {
   }
 
   // ---------- altri personaggi con lo stesso corpo (passanti) ----------
-  private bodyIndexCache = new Map<string, number[]>();
-  private bodyIndexAttr = new Map<string, THREE.BufferAttribute>();
+  /** corpo senza le parti coperte, per combinazione di vestiti: condiviso da tutti i passanti vestiti uguale */
+  private bodyGeos = new Map<string, THREE.BufferGeometry>();
   private matCache = new Map<string, THREE.Material>();
   private skinMats = new Map<string, THREE.Material>();
   /**
@@ -263,6 +270,7 @@ export class Wardrobe {
     const b = body as unknown as THREE.SkinnedMesh;
     const bones = b.skeleton.bones;
     const skeleton = new THREE.Skeleton(bones, this.skeleton.boneInverses);
+    const sphere = b.boundingSphere;
     const head = bones.find((x) => x.name === 'Head')!;
     // sopracciglia del modello: del colore dei capelli
     model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.name === 'Eyebrows') m.material = this.tintedHair(m.material as THREE.MeshStandardMaterial, look.hairColor); });
@@ -289,22 +297,19 @@ export class Wardrobe {
       const g = new THREE.SkinnedMesh(sh.geo, mat);
       g.bind(skeleton, this.bindMatrix);
       g.position.copy(b.position); g.quaternion.copy(b.quaternion); g.scale.copy(b.scale);
-      g.frustumCulled = false;
+      // sfera già pronta: senza, three.js la calcola passando tutti i vertici sulla CPU al primo disegno (uno scatto a ogni passante)
+      if (sphere) g.boundingSphere = sphere.clone();
       b.parent!.add(g);
     }
-    let idx = this.bodyIndexCache.get(key);
-    let idxAttr = this.bodyIndexAttr.get(key);
-    if (!idx) {
-      const full = this.fullIndex.array;
-      idx = [];
+    let geo = this.bodyGeos.get(key);
+    if (!geo) {
+      const full = this.fullIndex.array, idx: number[] = [];
       for (let t = 0; t < full.length; t += 3) if (!(covered[full[t]] && covered[full[t + 1]] && covered[full[t + 2]])) idx.push(full[t], full[t + 1], full[t + 2]);
-      this.bodyIndexCache.set(key, idx);
+      geo = new THREE.BufferGeometry();
+      for (const [n, a] of Object.entries(this.body.geometry.attributes)) geo.setAttribute(n, a);
+      geo.setIndex(idx);
+      this.bodyGeos.set(key, geo);
     }
-    const geo = new THREE.BufferGeometry();
-    for (const [n, a] of Object.entries(this.body.geometry.attributes)) geo.setAttribute(n, a);
-    // l'indice del corpo (senza le parti coperte) è condiviso da chi ha gli stessi vestiti: niente buffer nuovi a ogni passante
-    if (!idxAttr) { idxAttr = this.verts.length > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1); this.bodyIndexAttr.set(key, idxAttr); }
-    geo.setIndex(idxAttr);
     b.geometry = geo;
     let sm = this.skinMats.get(skin);
     if (!sm) {
@@ -313,7 +318,6 @@ export class Wardrobe {
       this.skinMats.set(skin, (sm = m));
     }
     b.material = sm;
-    b.frustumCulled = false;
   }
   private tintedHair(src: THREE.MeshStandardMaterial, color: string) {
     const k = `${src.uuid}|${color}`;
@@ -360,6 +364,7 @@ export class Wardrobe {
       g.bind(this.skeleton, this.bindMatrix);
       g.position.copy(this.body.position); g.quaternion.copy(this.body.quaternion); g.scale.copy(this.body.scale);
       g.castShadow = true; g.frustumCulled = false; g.name = 'capo';
+      g.boundingSphere = this.body.boundingSphere!.clone();
       this.body.parent!.add(g);
       this.worn.set(slot, g);
     }

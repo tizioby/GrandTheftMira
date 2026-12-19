@@ -70,9 +70,13 @@ export class ChunkManager {
   private exists = new Set<string>();
   /** regioni (file da 1 km²) scaricate, con il momento dell'ultimo uso */
   private regions = new Map<string, { data: Promise<Record<string, ChunkData>>; used: number }>();
-  /** blocchi scaricati che aspettano di essere costruiti (al massimo due per frame) */
+  /** blocchi scaricati che aspettano di essere costruiti */
   private baseQueue: Chunk[] = [];
   private buildQueue: Chunk[] = [];
+  /** costruzione in corso: va avanti a pezzi, pochi millisecondi per fotogramma */
+  private job: { c: Chunk; lod: 0 | 1 | -1; steps: Generator<string | void, void> } | null = null;
+  /** pezzo più lungo da quando è stato letto (misure con ?prof) */
+  worst: Record<string, number> = {};
   readonly root = new THREE.Group();
   /** bordo della mappa (muro invisibile) */
   bounds: [number, number, number, number] = [-Infinity, -Infinity, Infinity, Infinity];
@@ -88,8 +92,8 @@ export class ChunkManager {
     this.exists = new Set(this.index!.chunks);
   }
 
-  /** da chiamare ogni frame con la posizione del giocatore */
-  update(px: number, pz: number, viewDist: number) {
+  /** da chiamare ogni frame con la posizione del giocatore; budget: ms da dedicare alla costruzione */
+  update(px: number, pz: number, viewDist: number, budget = 2) {
     const idx = this.index;
     if (!idx) return;
     const S = idx.chunk;
@@ -106,40 +110,49 @@ export class ChunkManager {
       if (d > viewDist + S * 1.5) { this.unload(c); continue; }
       if (!c.based) continue;
       const want = d < LOD0_DIST ? 0 : 1;
-      if (c.lod !== want && !this.buildQueue.includes(c)) {
+      if (c.lod !== want && this.job?.c !== c && !this.buildQueue.includes(c)) {
         if (c.lods[want]) this.setLod(c, want);
         else this.buildQueue.push(c);
       }
       c.group.visible = d <= viewDist + S * 0.75;
     }
-    // suolo, strade e acqua dei blocchi appena scaricati: due per frame, i più vicini prima
-    if (this.baseQueue.length) {
-      this.baseQueue.sort((a, b) => chunkDist(px, pz, a.i, a.j, S) - chunkDist(px, pz, b.i, b.j, S));
-      for (let n = 0; n < 2 && this.baseQueue.length; n++) {
-        const c = this.baseQueue.shift()!;
-        if (chunkDist(px, pz, c.i, c.j, S) > viewDist + S * 1.5) { this.loaded.delete(c.key); continue; }
-        this.buildBase(c);
-        c.based = true;
-        this.root.add(c.group);
-        this.buildQueue.push(c);
-      }
-    }
+    this.build(px, pz, viewDist, S, budget);
     // regioni non usate da un minuto: si liberano
     const now = performance.now();
     for (const [k, r] of this.regions) if (now - r.used > 60000) this.regions.delete(k);
-    // costruisce al massimo un blocco per frame (il più vicino)
-    if (this.buildQueue.length) {
-      this.buildQueue.sort((a, b) => chunkDist(px, pz, a.i, a.j, S) - chunkDist(px, pz, b.i, b.j, S));
-      const c = this.buildQueue.shift()!;
-      if (this.loaded.get(c.key) === c) {
-        const want = chunkDist(px, pz, c.i, c.j, S) < LOD0_DIST ? 0 : 1;
-        if (!c.lods[want]) c.lods[want] = this.buildLod(c, want);
-        this.setLod(c, want);
+  }
+
+  /** porta avanti la costruzione per circa `budget` ms, dal blocco più vicino (un blocco intero sull'iPhone costava 30-50 ms) */
+  private build(px: number, pz: number, viewDist: number, S: number, budget: number) {
+    const dist = (c: Chunk) => chunkDist(px, pz, c.i, c.j, S);
+    const nearest = (q: Chunk[]) => q.reduce<Chunk | null>((a, b) => (!a || dist(b) < dist(a) ? b : a), null);
+    // in una zona non ancora costruita (ci si è spostati di colpo) si va più in fretta
+    const here = this.chunkAt(px, pz);
+    if (here && here.lod < 0) budget = Math.max(budget, 12);
+    const t0 = performance.now();
+    while (performance.now() - t0 < budget) {
+      if (this.job && this.loaded.get(this.job.c.key) !== this.job.c) this.job = null; // scaricato nel frattempo
+      if (!this.job) {
+        const a = nearest(this.baseQueue), b = nearest(this.buildQueue);
+        if (a && (!b || dist(a) <= dist(b))) {
+          this.baseQueue.splice(this.baseQueue.indexOf(a), 1);
+          if (dist(a) > viewDist + S * 1.5) { this.loaded.delete(a.key); continue; }
+          this.job = { c: a, lod: -1, steps: this.buildBase(a) };
+        } else if (b) {
+          this.buildQueue.splice(this.buildQueue.indexOf(b), 1);
+          const lod = dist(b) < LOD0_DIST ? 0 : 1;
+          if (b.lods[lod]) { this.setLod(b, lod); continue; }
+          this.job = { c: b, lod, steps: this.buildLod(b, lod) };
+        } else return;
       }
+      const s = performance.now(), r = this.job.steps.next(), d = performance.now() - s;
+      const label = (r.value as string | undefined) ?? (this.job.lod < 0 ? 'acqua' : 'edifici');
+      if (d > (this.worst[label] ?? 0)) this.worst[label] = Math.round(d * 10) / 10;
+      if (r.done) { if (this.job.lod < 0) this.buildQueue.push(this.job.c); this.job = null; }
     }
   }
 
-  get pending() { return this.loading.size + this.baseQueue.length + this.buildQueue.length; }
+  get pending() { return this.loading.size + this.baseQueue.length + this.buildQueue.length + (this.job ? 1 : 0); }
   get chunkCount() { return this.loaded.size; }
 
   private async load(key: string, i: number, j: number, S: number) {
@@ -210,18 +223,18 @@ export class ChunkManager {
   }
 
   /** parti comuni ai LOD: suolo, strade, acqua */
-  private buildBase(c: Chunk) {
+  private *buildBase(c: Chunk): Generator<string, void> {
     const S = c.size, d = c.data, M = this.mats;
     // suolo: prato, lastricato, cemento, terra; buchi dove c'è acqua
     const ground = new THREE.PlaneGeometry(S, S, 1, 1);
     ground.rotateX(-Math.PI / 2);
     ground.translate(c.cx, 0, c.cz);
     const splat = groundSplat(d, c.x0, c.z0, S);
-    c.water = splat.water;
-    c.props = placeProps(d, c.i, c.j, c.x0, c.z0, S, splat.px, SPLAT_RES);
-    this.version++;
     const gm = groundMaterial(M.groundTex, splat.tex, c.x0, c.z0, S);
     c.disposables.push(splat.tex, gm);
+    yield 'suolo';
+    const props = placeProps(d, c.i, c.j, c.x0, c.z0, S, splat.px, SPLAT_RES);
+    yield 'decorazioni';
     if (splat.water) {
       // fondale scuro sotto i buchi
       const bed = new THREE.PlaneGeometry(S, S); bed.rotateX(-Math.PI / 2); bed.translate(c.cx, -1.6, c.cz);
@@ -242,6 +255,7 @@ export class ChunkManager {
     this.mesh(asphalt.build(), M.asphalt, c.group);
     this.mesh(paving.build(), M.paving, c.group);
     this.mesh(rails.build(), M.rail, c.group);
+    yield 'strade';
 
     // negozi: insegne e ingressi
     for (const b of d.buildings) {
@@ -250,6 +264,7 @@ export class ChunkManager {
       const sg = signMesh(sd);
       c.group.add(sg.m);
       c.disposables.push(sg.tex, sg.mat);
+      yield 'insegne';
       }
     }
 
@@ -262,17 +277,22 @@ export class ChunkManager {
     }
     this.mesh(surf.build(), this.waterMat, c.group, false, true);
     this.mesh(banks.build(), M.bank, c.group, false, true);
+    // pronto tutto insieme: suolo, acqua per la fisica, decorazioni
+    c.water = splat.water; c.props = props; c.based = true;
+    this.root.add(c.group);
+    this.version++;
   }
 
-  private buildLod(c: Chunk, lod: 0 | 1) {
+  private *buildLod(c: Chunk, lod: 0 | 1): Generator<void, void> {
     const g = new THREE.Group();
-    const b = buildBuildings(c.data.buildings, lod);
+    const b = yield* buildBuildings(c.data.buildings, lod);
     const cast = lod === 0;
     this.mesh(b.walls, this.mats.wall, g, cast, true);
     this.mesh(b.roofs, this.mats.roof, g, cast, true);
     this.mesh(b.facade, this.mats.facade, g, false, true);
     c.group.add(g);
-    return g;
+    c.lods[lod] = g;
+    this.setLod(c, lod);
   }
 
   // ---------- interrogazioni per collisioni ----------

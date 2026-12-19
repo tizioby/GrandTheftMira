@@ -56,7 +56,7 @@ function skyMaterial(sunDir: THREE.Vector3, sunStrength: number, clouds: number,
 export class Environment {
   readonly sun = new THREE.DirectionalLight(0xfff0dc, 2.6);
   readonly hemi = new THREE.HemisphereLight(0xbfd6ee, 0x6b6450, 0.5);
-  private dome: THREE.Mesh;
+  readonly dome: THREE.Mesh;
   private sunDir = new THREE.Vector3();
   private time = { value: 0 };
 

@@ -36,7 +36,9 @@ import { openArmeria, openVestiti, openParrucchiere } from './ui/shops';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const hud = document.getElementById('hud') as HTMLElement;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const params = new URLSearchParams(location.search);
+const benching = import.meta.env.DEV && params.has('bench'); // prova automatica sul telefono (ui/bench.ts)
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !(benching && params.has('noaa')), powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -197,7 +199,11 @@ let loadDone = 0;
 setLoad(6);
 for (const p of loadSteps) p.then(() => { loadDone++; setLoad(10 + (80 * loadDone) / loadSteps.length); }, () => {});
 await Promise.all(loadSteps);
+let ready = false;
+/** ms per fotogramma per costruire la città: tanti finché c'è la schermata di caricamento, pochi in gioco */
+const buildBudget = () => (ready ? 2 : 30);
 function hideLoading() {
+  ready = true;
   if (!loading || loading.classList.contains('off')) return;
   setLoad(100);
   loading.classList.add('off');
@@ -464,7 +470,7 @@ const camDir = new THREE.Vector3();
 const timer = new THREE.Timer();
 // menu principale: all'avvio (tranne ?gioca nei test o dopo Nuova partita) e dal menu pausa
 const menu = new MainMenu(input.touch, () => ({ money: santiago.money, weapons: weapons.owned.size - 1, car: ownCar ? ownCar.model.name : null }));
-const skipMenu = new URLSearchParams(location.search).has('gioca') || sessionStorage.getItem('gtm-gioca') !== null;
+const skipMenu = params.has('gioca') || benching || sessionStorage.getItem('gtm-gioca') !== null;
 sessionStorage.removeItem('gtm-gioca');
 if (!skipMenu) menu.show();
 menu.onPlay = () => { timer.getDelta(); follow.snap(); input.consumeAction(); input.consumeLook(); };
@@ -476,7 +482,7 @@ function menuFrame() {
   const dt = Math.min(timer.getDelta(), 0.1);
   menuT += dt;
   const c = inside && interior.shop ? interior.shop : car ? car.pos : santiago.pos;
-  world.update(c.x, c.z, settings.viewDistance);
+  world.update(c.x, c.z, settings.viewDistance, buildBudget());
   people.update(dt, c.x, c.z, null);
   vehicles.update(dt, c.x, c.z, car, people.positions());
   if (!inside && !car) santiago.animate(dt);
@@ -489,7 +495,7 @@ function menuFrame() {
   waterNormals.offset.x += dt * 0.02; waterNormals.offset.y += dt * 0.013;
   renderer.render(scene, camera);
   fps.tick();
-  if (debug.frames >= 8 && debug.chunks > 0) hideLoading();
+  if (debug.frames >= 8 && debug.chunks > 0 && !world.pending) hideLoading();
   debug.frames++; debug.fps = fps.value; debug.chunks = world.chunkCount;
 }
 timer.connect(document);
@@ -533,7 +539,7 @@ if (prof.on) {
   prof.wrap(weapons, 'update', 'armi');
   prof.wrap(input, 'update', 'comandi');
   Object.defineProperty(debug, 'prof', { get: () => prof.report });
-  prof.state = () => ({ auto: driving, dentro: inside, x: Math.round((car ?? santiago).pos.x), z: Math.round((car ?? santiago).pos.z), blocchi: world.chunkCount, passanti: people.street.length, traffico: vehicles.cars.length, ombre: settings.shadows, vista: settings.viewDistance, ris: settings.resolution, worker: Wardrobe.lastMs ? Math.round(Wardrobe.lastMs) : 'no' });
+  prof.state = () => ({ auto: driving, dentro: inside, x: Math.round((car ?? santiago).pos.x), z: Math.round((car ?? santiago).pos.z), blocchi: world.chunkCount, passanti: people.street.length, traffico: vehicles.cars.length, ombre: settings.shadows, vista: settings.viewDistance, ris: settings.resolution, pezzi: (() => { const w = world.worst; world.worst = {}; return w; })(), worker: Wardrobe.lastMs ? Math.round(Wardrobe.lastMs) : 'no' });
 }
 function frame() {
   timer.update();
@@ -574,7 +580,7 @@ function frame() {
     renderer.render(interior.scene, camera);
   } else {
     const here = car ? car.pos : santiago.pos;
-    world.update(here.x, here.z, settings.viewDistance);
+    world.update(here.x, here.z, settings.viewDistance, buildBudget());
     if (!carPlaced) {
       const spot = world.findRoadSpot(santiago.pos.x, santiago.pos.z);
       if (spot) {
@@ -639,8 +645,15 @@ function frame() {
   minimap.setStatus(santiago.health / 100, santiago.stamina / 100, santiago.tired);
   mapData.track(mp.x, mp.z);
   fps.tick();
-  if (debug.frames >= 8 && debug.chunks > 0) hideLoading(); // i primi blocchi della città ci sono
+  if (debug.frames >= 8 && debug.chunks > 0 && !world.pending) hideLoading(); // i primi blocchi della città ci sono
   debug.frames++; debug.fps = fps.value; debug.chunks = world.chunkCount; debug.inside = inside; debug.driving = insideCar;
   debug.calls = renderer.info.render.calls; debug.tris = renderer.info.render.triangles;
 }
 renderer.setAnimationLoop(() => { prof.begin(); frame(); prof.end(); });
+if (benching) {
+  const go = setInterval(() => {
+    if (!ready || people.street.length < 8) return;
+    clearInterval(go);
+    void import('./ui/bench').then((b) => b.runBench({ renderer, scene, people: people.root, props: props.root, cars: vehicles.root, city: world.root, santiago: santiago.root, sky: env.dome, sun: env.sun }));
+  }, 500);
+}

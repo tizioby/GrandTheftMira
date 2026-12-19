@@ -49,7 +49,8 @@ function rng(seed: number) { let s = seed * 9301 + 49297; return () => ((s = (s 
 
 export interface BuildingGeos { walls: THREE.BufferGeometry | null; roofs: THREE.BufferGeometry | null; facade: THREE.BufferGeometry | null }
 
-export function buildBuildings(list: BuildingData[], lod: 0 | 1): BuildingGeos {
+/** a pezzi (un edificio alla volta): chi chiama decide quanto fare a ogni fotogramma */
+export function* buildBuildings(list: BuildingData[], lod: 0 | 1): Generator<void, BuildingGeos> {
   const walls = new GeoBuilder(), roofs = new GeoBuilder(), facade = new GeoBuilder();
   for (const b of list) {
     const ring = simplify(ccw(toPts(b.p)));
@@ -60,8 +61,11 @@ export function buildBuildings(list: BuildingData[], lod: 0 | 1): BuildingGeos {
     addWalls(b, ring, wallTop, lod, rand, walls, facade);
     if (lod === 0 && b.k !== 'small' && b.k !== 'ind') addCornice(ring, wallTop, facade);
     addRoof(b, ring, wallTop, roofs, walls);
+    yield;
   }
-  return { walls: walls.build(true), roofs: roofs.build(), facade: facade.build() };
+  const w = walls.build(true); yield;
+  const r = roofs.build(); yield;
+  return { walls: w, roofs: r, facade: facade.build() };
 }
 
 // ---------- muri e moduli ----------

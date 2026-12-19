@@ -105,7 +105,7 @@ export class Person {
     this.height = (t.female ? 0.93 : 0.97) + Math.random() * 0.08;
     model.scale.setScalar(this.height);
     this.root.add(model);
-    model.traverse((o) => { if ((o as THREE.Mesh).isMesh) { this.meshes.push(o as THREE.Mesh); o.frustumCulled = false; } });
+    model.traverse((o) => { if ((o as THREE.Mesh).isMesh) { this.meshes.push(o as THREE.Mesh); o.frustumCulled = true; } });
     this.mixer = new THREE.AnimationMixer(model);
     for (const c of t.clips) this.actions.set(c.name, this.mixer.clipAction(c));
     const bone = (n: string) => model.getObjectByName(n)!;
@@ -373,6 +373,8 @@ export class Person {
   dispose() {
     this.mixer.stopAllAction();
     this.root.removeFromParent();
+    // ogni scheletro ha una texture delle ossa sulla scheda grafica: va liberata
+    for (const m of this.meshes) (m as THREE.SkinnedMesh).skeleton?.dispose();
     // le geometrie dei vestiti e i materiali sono condivisi; l'indice del corpo è in cache
   }
 }
