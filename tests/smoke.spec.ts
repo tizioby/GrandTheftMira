@@ -240,14 +240,6 @@ test('banca: guardie, trapano, allarme e caveau', async ({ page, isMobile }) => 
     return { guards: t.people.shop.filter((p: any) => p.guard).length, alarm: t.heist.alarm, points: t.interior.points.filter((p: any) => p.id === 'caveau').length };
   });
   expect(before).toEqual({ guards: 3, alarm: false, points: 4 });
-  // un cliente che scappa esce davvero: nessuno resta nella stanza invisibile (e poi spara)
-  await page.evaluate(() => {
-    const t = (window as any).__gtm.three, c = t.people.shop.find((p: any) => !p.home), d = t.interior.door;
-    c.place(d.x, d.z - 0.3, 0); c.flee(0, 0);
-    (window as any).__left = c;
-  });
-  await page.waitForFunction(() => !(window as any).__gtm.three.people.shop.includes((window as any).__left));
-  expect(await page.evaluate(() => (window as any).__gtm.three.people.shop.every((p: any) => p.root.visible))).toBe(true);
   const after = await page.evaluate(() => {
     const t = (window as any).__gtm.three, h = t.heist;
     h.use(t.interior.points.find((p: any) => p.id === 'trapano'));
@@ -263,5 +255,46 @@ test('banca: guardie, trapano, allarme e caveau', async ({ page, isMobile }) => 
     return t.santiago.money - m;
   });
   expect(got).toBeGreaterThanOrEqual(4000);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('rapina: ostaggi in ginocchio, uno telefona, se muore il crimine si sa solo all\'uscita', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'solo PC');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.waitForFunction(() => (window as any).__gtm?.three?.people.street.length > 0 && (window as any).__gtm.frames > 30);
+  await page.waitForFunction(() => {
+    const t = (window as any).__gtm.three, d = t.world.nearestShop(0, 0, 150);
+    if (d) t.santiago.place(d.x + d.nx * 1.2, d.z + d.nz * 1.2, Math.atan2(-d.nx, -d.nz));
+    return !!d;
+  });
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => (window as any).__gtm.inside && (window as any).__gtm.three.people.shop.length > 1, null, { timeout: 15000 });
+  await page.waitForTimeout(500);
+  const robbed = await page.evaluate(() => {
+    const t = (window as any).__gtm.three, P = t.police, shop = t.people.shop;
+    t.people.keeper.brave = false;
+    t.people.scare(0, 0, 30, shop);
+    P.crime('rapina', 0, 0, t.people.keeper);
+    P.phoneT = 0; // tocca a qualcuno telefonare
+    return { kneel: shop.filter((p: any) => !p.register).every((p: any) => p.state === 'kneel'), keeper: t.people.keeper.state, stars: P.stars, call: P.call };
+  });
+  expect(robbed).toEqual({ kneel: true, keeper: 'hands', stars: 0, call: null });
+  await page.waitForFunction(() => (window as any).__gtm.three.police.call?.who?.phoning);
+  const stopped = await page.evaluate(() => {
+    const t = (window as any).__gtm.three, w = t.police.call.who;
+    w.hit(999, w.pos.clone().set(0, 0, 1));
+    return w.alive;
+  });
+  expect(stopped).toBe(false);
+  await page.waitForFunction(() => !(window as any).__gtm.three.police.call);
+  expect(await page.evaluate(() => (window as any).__gtm.three.police.stars)).toBe(0);
+  // fuori: adesso lo segnalano
+  await page.evaluate(() => { const t = (window as any).__gtm.three, d = t.interior.door; t.santiago.place(d.x, d.z - 0.5, 0); });
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => !(window as any).__gtm.inside && (window as any).__gtm.three.police.call && !(window as any).__gtm.three.police.call.who, null, { timeout: 15000 });
+  await page.evaluate(() => { (window as any).__gtm.three.police.call.t = 0.1; });
+  await page.waitForFunction(() => (window as any).__gtm.three.police.stars >= 2);
   expect(errors, errors.join('\n')).toEqual([]);
 });

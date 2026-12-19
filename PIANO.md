@@ -49,7 +49,7 @@ Com'è venuta, rispetto al progetto qui sotto: 3 banche con **tre** guardie e 5 
 
 Sempre attiva, dalla prima missione e fuori dalle missioni. Il codice è in `npc/police.ts` (anche la guida, al posto di `vehicle/chase.ts`), `vehicle/livery.ts` e `ui/wanted.ts`.
 
-**Come prendi le stelle.** Conta solo se qualcuno ti vede o sente, oppure se suona un allarme: un passante testimone chiama dopo 4 secondi, e se lo fermi prima la chiamata non parte.
+**Come prendi le stelle.** Conta solo se qualcuno ti vede o sente, oppure se suona un allarme: un passante testimone chiama dopo 4 secondi, e se lo fermi prima la chiamata non parte. Nei negozi gli ostaggi stanno in ginocchio: a volte uno telefona, altrimenti il reato viene segnalato solo quando esci.
 
 | Cosa fai | Stelle |
 |---|---|

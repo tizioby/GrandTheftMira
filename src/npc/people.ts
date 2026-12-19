@@ -20,7 +20,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROAD_Y } from '../world/terrain';
 
 type Anim = 'Idle_Loop' | 'Walk_Loop' | 'Jog_Fwd_Loop' | 'Sprint_Loop';
-type State = 'walk' | 'idle' | 'flee' | 'hands' | 'down' | 'stand' | 'wander' | 'armed' | 'go';
+type State = 'walk' | 'idle' | 'flee' | 'hands' | 'down' | 'stand' | 'wander' | 'armed' | 'go' | 'kneel';
 
 interface Template { scene: THREE.Object3D; clips: THREE.AnimationClip[]; wardrobe: Wardrobe; female: boolean; starters: Look[] }
 
@@ -124,6 +124,7 @@ export class Person {
   private current?: THREE.AnimationAction;
   private arms: THREE.Object3D[];
   private legs: THREE.Object3D[];
+  private balls: THREE.Object3D[];
   private neck: THREE.Object3D[];
   private meshes: THREE.Mesh[] = [];
   private details: THREE.Mesh[] = [];
@@ -166,6 +167,16 @@ export class Person {
   goal: { x: number; z: number; v: number } | null = null;
   sees = false;
   lookT = 0;
+  /** cliente o negoziante: in una rapina si arrende sul posto invece di scappare */
+  captive = false;
+  /** in ginocchio: quanto è sceso (0..1), metri di cui si abbassa il bacino, secondi prima di muoversi */
+  low = 0;
+  private drop = 0;
+  private lowWait = 0;
+  /** sta telefonando alla polizia */
+  phoning = false;
+  /** di quanto è più basso del solito (in ginocchio): per mirare e colpire */
+  get sunk() { return this.low * this.drop; }
   /** muore (lo sa la polizia) */
   onDeath?: (p: Person) => void;
   /** posto fisso (negoziante) */
@@ -182,6 +193,7 @@ export class Person {
     this.mixer = new THREE.AnimationMixer(model);
     for (const c of t.clips) this.actions.set(c.name, this.mixer.clipAction(c));
     const bone = (n: string) => model.getObjectByName(n)!;
+    this.balls = ['ball_l', 'ball_r'].map(bone);
     this.arms = ['upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r'].map(bone);
     this.legs = ['thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'].map(bone);
     this.neck = ['neck_01', 'Head'].map(bone);
@@ -277,9 +289,20 @@ export class Person {
     if (this.home) this.state = 'stand'; else this.flee(this.threat.x, this.threat.y, 8);
   }
 
-  /** scappa da (x, z) */
+  /** si arrende: in ginocchio con le mani alzate (il negoziante solo dopo aver svuotato la cassa, prima resta in piedi) */
+  surrender(x: number, z: number) {
+    if (!this.alive || this.state === 'armed' || this.state === 'kneel' || this.giveT > 0) return;
+    this.threat.set(x, z);
+    if (this.register && !this.robbed) { this.state = 'hands'; return; }
+    this.state = 'kneel'; this.lowWait = this.register ? 0 : Math.random() * 0.5;
+    // il ginocchio arriva a terra: si scende della lunghezza dello stinco (non dell'altezza di adesso, che cambia a ogni passo)
+    this.root.updateMatrixWorld(true);
+    this.drop = this.legs[1].getWorldPosition(_a).distanceTo(this.legs[2].getWorldPosition(_b)) - 0.035;
+  }
+  /** scappa da (x, z) (chi è in un negozio non scappa: si arrende) */
   flee(x: number, z: number, time = 12) {
     if (this.state === 'down') return;
+    if (this.captive) { this.surrender(x, z); return; }
     this.state = 'flee'; this.timer = time; this.threat.set(x, z); this.giveT = 0;
     this.heading = Math.atan2(this.pos.x - x, this.pos.z - z);
   }
@@ -315,7 +338,7 @@ export class Person {
   }
   private die(dx: number, dz: number, push: number) {
     const l = Math.hypot(dx, dz) || 1;
-    this.state = 'down'; this.timer = 0; this.hp = 0; this.giveT = 0;
+    this.state = 'down'; this.timer = 0; this.hp = 0; this.giveT = 0; this.phoning = false;
     this.sees = false; this.goal = null;
     this.onDeath?.(this);
     this.fallDir.set(dx / l, dz / l);
@@ -403,6 +426,12 @@ export class Person {
           : Math.atan2(this.threat.x - this.pos.x, this.threat.y - this.pos.z);
         this.giveT = Math.max(0, this.giveT - dt);
         break;
+      case 'kneel':
+        if (this.low < 0.5) turnTo = Math.atan2(this.threat.x - this.pos.x, this.threat.y - this.pos.z);
+        this.lowWait -= dt;
+        if (this.lowWait <= 0) this.low = Math.min(1, this.low + dt * 1.9);
+        this.giveT = Math.max(0, this.giveT - dt);
+        break;
       case 'armed':
         turnTo = Math.atan2(this.threat.x - this.pos.x, this.threat.y - this.pos.z) + (this.chase && this.stuck > 0.3 ? (this.side * Math.PI) / 2.5 : 0);
         want = this.chase ? (this.cop ? 4.4 : this.guard ? 3.6 : 3) : 0;
@@ -422,6 +451,7 @@ export class Person {
         break;
       }
     }
+    if (this.low > 0 && this.state !== 'kneel' && this.state !== 'down') this.low = Math.max(0, this.low - dt * 2.5);
     if (this.flinch > 0) this.flinch -= dt;
     if (turnTo !== null) {
       const d = Math.atan2(Math.sin(turnTo - this.heading), Math.cos(turnTo - this.heading));
@@ -449,7 +479,9 @@ export class Person {
     // chi è a terra si muove ancora (braccia e gambe) e va aggiornato ogni volta
     if (!cheap || this.skip === 0 || (this.state === 'down' && !this.landed)) this.mixer.update(cheap ? dt * 2 : dt);
     this.sync();
-    if (this.state === 'hands') this.handsUp();
+    if (this.low > 0 && this.state !== 'down') this.kneelPose();
+    if (this.state === 'kneel' && this.phoning && this.giveT <= 0) this.phonePose();
+    else if (this.state === 'hands' || this.state === 'kneel') this.handsUp();
     else if (this.state === 'armed') this.aimPose();
     else if (this.state === 'down') this.deathPose();
     if (this.gun) this.gun.mesh.visible = this.state === 'armed' && this.armT > DRAW * 0.45;
@@ -522,7 +554,8 @@ export class Person {
       // ginocchia piegate in volo, gambe distese e un po' aperte a terra
       const thigh = g(new THREE.Vector3().addScaledVector(up, -1).addScaledVector(fwd, (1 - k) * 0.45 + k * r * 0.15).addScaledVector(left, s * (0.08 + k * 0.18)).normalize());
       pointBone(t, c, thigh);
-      pointBone(c, f, g(thigh.clone().addScaledVector(fwd, -(1 - k) * 0.7 - k * Math.max(0, r) * 0.4).normalize()));
+      // (chi era in ginocchio cade con le gambe ancora piegate)
+      pointBone(c, f, g(thigh.clone().addScaledVector(fwd, -(1 - k) * (0.7 + this.low * 3) - k * Math.max(0, r) * 0.4).normalize()));
     }
     // la testa si gira da un lato
     pointBone(this.neck[0], this.neck[1], g(new THREE.Vector3().addScaledVector(up, 1).addScaledVector(left, L[4] * 0.8 * k).normalize()));
@@ -544,6 +577,30 @@ export class Person {
     hr.getWorldPosition(mesh.position).addScaledVector(d, 0.05);
     mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), d, UP).multiply(new THREE.Matrix4().makeRotationY(Math.PI)));
     mesh.updateMatrixWorld();
+  }
+
+  /** gambe in ginocchio: cosce dritte, stinchi e piedi stesi all'indietro sul pavimento */
+  private kneelPose() {
+    const h = this.heading, left = new THREE.Vector3(Math.cos(h), 0, -Math.sin(h)), fwd = new THREE.Vector3(Math.sin(h), 0, Math.cos(h)), k = this.low * this.low * (3 - 2 * this.low);
+    const [tl, cl, fl, tr, cr, fr] = this.legs;
+    for (const [t, c, f, b, s] of [[tl, cl, fl, this.balls[0], 1], [tr, cr, fr, this.balls[1], -1]] as const) {
+      const thigh = new THREE.Vector3(0, -1, 0).addScaledVector(left, s * 0.1).addScaledVector(fwd, 0.5 * Math.sin(k * Math.PI)).normalize();
+      pointBone(t, c, thigh, Math.min(1, k * 4));
+      const shin = new THREE.Vector3(0, -Math.cos(k * 1.5), 0).addScaledVector(fwd, -Math.sin(k * 1.5)).addScaledVector(left, s * 0.05).normalize();
+      pointBone(c, f, shin, Math.min(1, k * 4));
+      pointBone(f, b, new THREE.Vector3(0, -0.1, 0).addScaledVector(fwd, -1), k);
+    }
+  }
+  /** telefono all'orecchio, l'altra mano alzata, testa china */
+  private phonePose() {
+    const h = this.heading, left = new THREE.Vector3(Math.cos(h), 0, -Math.sin(h)), fwd = new THREE.Vector3(Math.sin(h), 0, Math.cos(h));
+    const [ul, ll, hl, ur, lr, hr] = this.arms;
+    pointBone(this.neck[0], this.neck[1], new THREE.Vector3(0, 1, 0).addScaledVector(fwd, 0.45).addScaledVector(left, -0.15).normalize());
+    pointBone(ul, ll, new THREE.Vector3(0, 0.3, 0).addScaledVector(left, 0.8).addScaledVector(fwd, 0.4));
+    pointBone(ll, hl, new THREE.Vector3(0, 1, 0).addScaledVector(fwd, 0.15));
+    pointBone(ur, lr, new THREE.Vector3(0, -0.55, 0).addScaledVector(left, -0.55).addScaledVector(fwd, 0.55));
+    const ear = this.neck[1].getWorldPosition(new THREE.Vector3()).addScaledVector(left, -0.13).addScaledVector(fwd, 0.03).add(new THREE.Vector3(0, 0.05, 0));
+    pointBone(lr, hr, ear.sub(lr.getWorldPosition(new THREE.Vector3())).normalize());
   }
 
   private handsUp() {
@@ -582,8 +639,10 @@ export class Person {
       // ruota attorno ai piedi verso la direzione del colpo
       _q.setFromAxisAngle(_a.set(this.fallDir.y, 0, -this.fallDir.x), this.tilt);
       this.root.quaternion.premultiply(_q);
-      this.root.position.y = (this.tilt / (Math.PI / 2)) * 0.13 + this.air;
-    } else if (this.flinch > 0) {
+      this.root.position.y = (this.tilt / (Math.PI / 2)) * 0.13 + this.air - this.sunk * Math.cos(this.tilt);
+    } else if (this.flinch > 0 || this.low > 0) {
+      this.root.position.y -= this.sunk;
+      if (this.flinch <= 0) return;
       // sobbalzo del colpo
       _q2.setFromAxisAngle(_a.set(this.flinchDir.y, 0, -this.flinchDir.x), Math.sin((this.flinch / 0.3) * Math.PI) * 0.25);
       this.root.quaternion.premultiply(_q2);
@@ -796,7 +855,7 @@ export class People {
     this.notes.push({ mesh, from, t: 0, amount, p });
   }
 
-  constructor(private world: ChunkManager) { this.root.name = 'passanti'; this.fx.add(this.blood.root); }
+  constructor(private world: ChunkManager) { this.root.name = 'passanti'; this.phone.visible = false; this.fx.add(this.blood.root, this.phone); }
 
   async load() {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -916,7 +975,8 @@ export class People {
     k.state = 'stand';
     this.tillTaken = false;
     const braveP = interior.shop?.shop.t === 'armeria' ? 1 : BRAVE;
-    k.braveP = braveP;
+    k.braveP = braveP; k.captive = true;
+    this.robbing = false;
     for (const g of interior.posts) {
       const p = add(this.create(GUARD));
       p.guard = true; p.brave = true; p.hp = GUARD_HP; p.home = g; p.state = 'stand';
@@ -928,21 +988,35 @@ export class People {
     for (let i = 0; i < n && i < spots.length; i++) {
       const c = add(this.create());
       c.place(spots[i][0], spots[i][1], Math.random() * 6.28);
-      c.state = 'stand'; c.timer = Math.random() * 4; c.braveP = braveP;
+      c.state = 'stand'; c.timer = Math.random() * 4; c.brave = false; c.captive = true; // si ribella solo il negoziante
       c.threat.set(...(spots[(i + 1) % spots.length] as [number, number]));
     }
     this.shopSpots = interior.spots;
   }
   private shopSpots: [number, number][] = [];
+  private phone = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.15, 0.075), new THREE.MeshStandardMaterial({ color: 0x15161a, emissive: 0xff2d8a, emissiveIntensity: 0.25, roughness: 0.3 }));
   leaveShop() {
     for (const p of this.shop) p.dispose();
     this.shop.length = 0;
     for (const n of this.notes) this.fx.remove(n.mesh);
     this.notes.length = 0;
     this.blood.clear();
+    this.phone.visible = false;
   }
 
   // ---------- reazioni ----------
+  /** rapina in corso in questo negozio (si resta in ginocchio finché Santiago non esce) */
+  robbing = false;
+  onRobbery?: () => void;
+  /** comincia la rapina: il negoziante si ribella o alza le mani, i clienti in ginocchio */
+  private robbery(x: number, z: number) {
+    if (this.robbing || !this.shop.length) return;
+    this.robbing = true;
+    for (const p of this.shop) if (p.captive && p.alive && !(p.register && p.fightBack(x, z, this.fx))) p.surrender(x, z);
+    this.onRobbery?.();
+  }
+  /** chi può telefonare: un ostaggio già in ginocchio */
+  kneeling() { return this.shop.filter((p) => p.alive && p.state === 'kneel' && p.low >= 1 && p.giveT <= 0); }
   /** tutti quelli entro r metri da (x, z) che vedono o sentono: scappano */
   scare(x: number, z: number, r: number, list = this.street) {
     for (const p of list) {
@@ -950,6 +1024,7 @@ export class People {
       const d = Math.hypot(p.pos.x - x, p.pos.z - z);
       if (d < r) p.flee(x, z);
     }
+    if (list === this.shop) this.robbery(x, z);
   }
   /** chi vede un'arma in mano a qualcuno in (x, z): scappa solo se è a pochi passi e guarda da quella parte (o se gli è addosso) */
   seeGun(x: number, z: number, list: Person[]) {
@@ -965,11 +1040,15 @@ export class People {
   private givesUp(p: Person, x: number, z: number) {
     const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
     if (p.state === 'hands') return d < GIVE_UP + 1.5;
+    if (p.state === 'kneel') return d < GIVE_UP;
     if (d > (p.home ? GIVE_UP + 0.5 : GIVE_UP)) return false; // il negoziante sta dietro il banco
     return (dx * Math.sin(p.heading) + dz * Math.cos(p.heading)) / (d || 1) > 0.4;
   }
   /** allarme: tutte le guardie impugnano l'arma */
-  alertGuards() { for (const p of this.shop) if (p.guard && p.alive) p.fightBack(this.foe.pos.x, this.foe.pos.z, this.fx); }
+  alertGuards() {
+    for (const p of this.shop) if (p.guard && p.alive) p.fightBack(this.foe.pos.x, this.foe.pos.z, this.fx);
+    this.robbery(this.foe.pos.x, this.foe.pos.z);
+  }
   /** una guardia vede chi sta in (x, z)? (davanti a sé, o a un passo) */
   guardSees(x: number, z: number, room: Interior) {
     return this.shop.some((p) => {
@@ -981,14 +1060,16 @@ export class People {
   }
   /** spari in un negozio: il negoziante che reagisce tira fuori l'arma */
   alarm(x: number, z: number) { for (const p of this.shop) if (p.home && p.alive) p.fightBack(x, z, this.fx); }
-  /** pistola puntata addosso da vicino: chi reagisce tira fuori l'arma, gli altri mani alzate e consegna dei soldi (una volta sola); finita la minaccia scappa */
+  /** pistola puntata addosso da vicino: chi reagisce tira fuori l'arma, gli altri mani alzate e consegna dei soldi (una volta sola); finita la minaccia scappa. Nei negozi basta puntarla a uno e si arrendono tutti */
   aimedAt(target: Person | null, x: number, z: number, list: Person[]) {
+    const robs = list === this.shop && !!target?.alive && !target.cop;
     if (target && target.alive && !this.givesUp(target, x, z)) target = null;
     for (const p of list) {
       if (p.state === 'armed' || p.cop) continue;
       if (p === target && p.alive) {
-        if (p.state !== 'hands' && p.fightBack(x, z, this.fx)) continue;
-        if (p.state !== 'hands') { p.state = 'hands'; p.timer = 0; }
+        if (p.state !== 'hands' && p.state !== 'kneel' && p.fightBack(x, z, this.fx)) continue;
+        if (p.captive) p.surrender(x, z);
+        else if (p.state !== 'hands') { p.state = 'hands'; p.timer = 0; }
         p.threat.set(x, z);
         if (!p.robbed) {
           p.robbed = true;
@@ -1003,9 +1084,10 @@ export class People {
           if (p.register) this.till = 0;
         }
       } else if (p.state === 'hands' && p.giveT <= 0) {
-        if (p.home) { p.state = 'stand'; } else p.flee(x, z);
+        p.flee(x, z);
       }
     }
+    if (robs) this.robbery(x, z);
   }
 
   /** un'auto in corsa prende chi ha davanti o di fianco: muore, vola avanti e di lato (fuori dalla traiettoria) */
@@ -1033,7 +1115,7 @@ export class People {
 
   /** proiettile che colpisce un passante: danno (alla testa vale il triplo) e sangue. Vero se muore. */
   shoot(p: Person, point: THREE.Vector3, dir: THREE.Vector3, damage: number) {
-    const head = point.y > 1.5 * p.height;
+    const head = point.y > 1.5 * p.height - p.sunk;
     const killed = p.hit(head ? damage * 3 : damage, dir);
     if (!killed) this.onHurt?.(p);
     if (!killed && !p.cop) p.fightBack(this.foe.pos.x, this.foe.pos.z, this.fx); // ferito: c'è chi risponde al fuoco
@@ -1044,7 +1126,7 @@ export class People {
   /** schizzo di sangue (Santiago colpito) */
   bleed(at: THREE.Vector3, dir: THREE.Vector3) { this.blood.spray(at, dir, 10); }
   /** vero se un colpo all'altezza y prende la testa */
-  isHead(p: Person, y: number) { return p.alive && y > 1.5 * p.height; }
+  isHead(p: Person, y: number) { return p.alive && y > 1.5 * p.height - p.sunk; }
   /** colpo alla testa con un'arma pesante: esplode in sangue e pezzetti */
   blowHead(p: Person, dir: THREE.Vector3) {
     if (p.headless) return;
@@ -1068,7 +1150,7 @@ export class People {
       if (disc < 0 || a < 1e-6) continue;
       const t = (-b - Math.sqrt(disc)) / (2 * a);
       if (t < 0 || t > bt) continue;
-      const y = origin.y + dir.y * t, top = p.alive ? 1.85 * p.height : 0.35;
+      const y = origin.y + dir.y * t, top = p.alive ? 1.85 * p.height - p.sunk : 0.35;
       if (y < -assist * t * 2 || y > top + assist * t * 2) continue;
       bt = t; best = p;
     }
@@ -1081,7 +1163,7 @@ export class People {
       const n = this.notes[i], p = n.p;
       if (n.t < 0) {
         // ancora in mano: compare quando la tira fuori di tasca
-        if (!p || !p.alive || p.state !== 'hands') {
+        if (!p || !p.alive || (p.state !== 'hands' && p.state !== 'kneel')) {
           if (p?.register) this.till += n.amount; // interrotto: l'incasso resta in cassa
           this.fx.remove(n.mesh); this.notes.splice(i, 1); continue; }
         n.mesh.visible = p.giveT < GIVE_TIME - 0.45;
@@ -1107,20 +1189,18 @@ export class People {
     this.blood.update(dt);
     this.updateNotes(dt);
     if (inside) {
-      for (let i = this.shop.length - 1; i >= 0; i--) {
-        const p = this.shop[i];
+      for (const p of this.shop) {
         if (p.state === 'stand' && !p.home && p.timer <= 0 && this.shopSpots.length) { const s = pick(this.shopSpots); p.threat.set(s[0], s[1]); p.state = 'wander'; }
-        // nel negozio chi scappa va verso la porta ed esce davvero (solo nascosto, poteva ribellarsi e sparare da invisibile)
-        if (p.state === 'flee' && !p.home) {
-          p.threat.set(p.pos.x * 2 - inside.door.x, p.pos.z * 2 - inside.door.z);
-          if (inside.nearDoor(p.pos.x, p.pos.z)) { p.dispose(); this.shop.splice(i, 1); continue; }
-        }
         p.lost = false;
         this.fighting(p, dt, inside);
         p.update(dt, inside, false);
         p.shadows = false;
         if (p.cop || p.guard) p.face = Math.hypot(p.pos.x - px, p.pos.z - pz) < 5;
       }
+      // telefono nella mano di chi chiama
+      const c = this.shop.find((p) => p.phoning && p.giveT <= 0);
+      this.phone.visible = !!c;
+      if (c) { c.hand.getWorldPosition(this.phone.position).y += 0.07; this.phone.rotation.set(0.25, c.heading, 0.1); }
       return;
     }
     if (this.world.version !== this.graphVersion) {

@@ -136,6 +136,8 @@ people.onMoney = (n, p) => {
   // il negoziante ha svuotato la cassa
   if (p.register && interior.shop) { robbed[shopKey(interior.shop)] = Date.now(); localStorage.setItem('gtm-rapine', JSON.stringify(robbed)); showToast(`Rapina: € ${n.toLocaleString('it-IT')}`); }
 };
+// rapina cominciata: anche solo minacciare è un reato
+people.onRobbery = () => police.crime('aggressione', santiago.pos.x, santiago.pos.z);
 // chi reagisce spara a Santiago: danno, schizzo e bordo rosso
 const hurtEl = document.createElement('div'); hurtEl.className = 'hurt'; hud.appendChild(hurtEl);
 people.onShot = (s) => {
@@ -181,7 +183,7 @@ function combat(dt: number, collider: Collider, list: Person[], rects: number[][
       const dx = p.pos.x - santiago.pos.x, dz = p.pos.z - santiago.pos.z, d = Math.hypot(dx, dz);
       if (d > (stab?.range ?? 1.25) || (dx * fx + dz * fz) / (d || 1) < 0.55) continue;
       const dir = new THREE.Vector3(fx, 0, fz);
-      if (stab) people.shoot(p, new THREE.Vector3(p.pos.x - fx * 0.2, 1.15, p.pos.z - fz * 0.2), dir, stab.dmg);
+      if (stab) people.shoot(p, new THREE.Vector3(p.pos.x - fx * 0.2, 1.15 - p.sunk, p.pos.z - fz * 0.2), dir, stab.dmg);
       else if (p.cop) { if (!p.hit(25, dir)) people.onHurt?.(p); }
       else { if (!p.hit(25, dir)) people.onHurt?.(p); p.fightBack(santiago.pos.x, santiago.pos.z, people.fx); }
       people.scare(santiago.pos.x, santiago.pos.z, 5, list);

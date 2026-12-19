@@ -17,8 +17,8 @@ export class WantedHud {
   }
   update(p: Police) {
     const calling = p.call, arrest = p.arresting > 0.05;
-    const text = arrest ? 'Arresto: scappa' : calling ? 'Un testimone chiama la polizia' : p.stars && !p.seen ? 'Ti cercano: nasconditi' : '';
-    const k = arrest ? p.arresting : calling ? 1 - Math.max(0, calling.t) / 4 : p.hidden;
+    const text = arrest ? 'Arresto: scappa' : calling ? (!calling.who ? 'Segnalano il crimine' : calling.shop ? 'Un ostaggio chiama la polizia' : 'Un testimone chiama la polizia') : p.stars && !p.seen ? 'Ti cercano: nasconditi' : '';
+    const k = arrest ? p.arresting : calling ? 1 - Math.max(0, calling.t) / calling.max : p.hidden;
     const state = `${p.stars}|${p.seen}|${text}`;
     if (state !== this.last) {
       this.last = state;
