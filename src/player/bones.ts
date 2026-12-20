@@ -14,3 +14,10 @@ export function pointBone(bone: THREE.Object3D, child: THREE.Object3D, dir: THRE
   bone.quaternion.slerp(target, weight);
   bone.updateWorldMatrix(false, true);
 }
+
+/** colpo di racchetta: il braccio destro va da dietro a davanti (k da 0 a 1) */
+export function racketSwing(upper: THREE.Object3D, lower: THREE.Object3D, hand: THREE.Object3D, heading: number, k: number) {
+  const a = 1.9 - Math.min(1, k * 1.5) * 2.7, w = Math.min(1, k * 8, (1 - k) * 4 + 0.05), h = heading - a;
+  const d = new THREE.Vector3(Math.sin(h), -0.25 + k * 0.5, Math.cos(h)).normalize();
+  pointBone(upper, lower, d, w); pointBone(lower, hand, d, w);
+}

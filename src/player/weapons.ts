@@ -185,6 +185,8 @@ export class Weapons {
   private cooldown = 0;
   private fireHeld = false;
   private firePressed = false;
+  /** clic o pulsante usato per altro (tirare un pallone) */
+  takeFire() { const f = this.firePressed; this.firePressed = false; return f; }
   private aimHeld = false;
   private aimToggle = false;
   private guns = new Map<string, THREE.Mesh>();

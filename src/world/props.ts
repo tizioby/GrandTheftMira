@@ -28,7 +28,7 @@ export interface Props {
   solids: number[][];
 }
 
-interface PlaceInput {
+interface PlaceInput { /** zone senza barche (piscina) */ clear?: number[][];
   buildings: { p: number[] }[]; /** edifici dei blocchi accanto che sconfinano in questo */ near?: { p: number[] }[]; roads: LineData[]; water: (PolyData | LineData)[];
 }
 
@@ -206,6 +206,7 @@ export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: 
     const bx = x + nx * 1.7, bz = z + nz * 1.7;
     if (!inside(bx, bz)) return;
     if (!water(bx, bz) || !water(x + nx * 4.5, z + nz * 4.5) || !water(bx + dx * 2.6, bz + dz * 2.6) || !water(bx - dx * 2.6, bz - dz * 2.6)) return;
+    if (d.clear?.some((p) => pointInPoly(bx, bz, p))) return; // piscina
     P.boats.push(bx, bz, Math.atan2(dx, dz) + (rnd() < 0.5 ? 0 : Math.PI), Math.floor(rnd() * 4));
   };
   for (const w of d.water) {

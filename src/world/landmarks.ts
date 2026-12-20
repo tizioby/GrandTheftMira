@@ -4,6 +4,7 @@ import { Kit, BRICKS, sub, lit, frame, go, solid, round, type Frame } from './ki
 import { TILE, tileUV } from './facade';
 import { villaMarks, dressVillas } from './villas';
 import { tagChurches, churchMarks, dressChurches, CHURCH_CLEAR, type Cemetery } from './churches';
+import { giochi, GIOCHI_SOLIDS, tagSports, sportMarks, dressSports, type Sport } from './sports';
 import { pointInPoly, type GeoBuilder } from './geo';
 import type { BuildingData } from './buildings';
 import type { Props } from './props';
@@ -329,56 +330,10 @@ function* parco(k: Kit): Generator<void, void> {
   k.at(508.6, -101, 0);
   for (const s of [-1, 1]) { k.box(s * 2.7, 0, 0, 0.8, 2, 0.8, STONE); k.box(s * 2.7, 2, 0, 1, 0.16, 1, STONE, { bottom: true }); k.ball(s * 2.7, 2.5, 0, 0.36, STONE); k.box(s * 5.6, 0, 0, 5, 0.6, 0.4, 0xd8cfbb); k.box(s * 5.6, 0.6, 0, 5.1, 0.1, 0.55, STONE, { bottom: true }); }
   yield;
-  yield* giochi(k);
+  go(k, PLAY); yield* giochi(k);
 }
 
-function* giochi(k: Kit): Generator<void, void> {
-  go(k, PLAY);
-  const R = 0xd0413a, Y = 0xf0b92e, B = 0x2f78bd, G = 0x4aa052, W = 0xf2efe6, P = 0x8e5bb0;
-  // pavimento di gomma colorata
-  k.box(0, 0, 0, 20, 0.06, 14, 0x5aa08c);
-  for (const [x, z, r, c] of [[-6, -3, 3, 0xe39a4e], [3.8, -2.6, 3.8, 0x4d86b8], [-5.2, 3.6, 2.6, 0xe6c65a], [1.6, 4, 2.4, 0xd9685a], [7, 4, 2, 0xe39a4e]]) k.lathe(x, 0.06, z, [[r, 0], [0, 0.012]], 20, c);
-  // recinto a pali colorati, aperto verso il viale
-  const C = [R, Y, B, G], post = (x: number, z: number, i: number) => k.box(x, 0, z, 0.1, 0.95, 0.1, C[i % 4]);
-  const st = k.fine ? 0.5 : 2;
-  for (let x = -10, i = 0; x <= 10; x += st, i++) { post(x, 7, i); if (Math.abs(x) > 1.6) post(x, -7, i); }
-  for (let z = -7 + st, i = 1; z < 7; z += st, i++) { post(-10, z, i); post(10, z, i); }
-  for (const y of [0.25, 0.7]) { k.box(0, y, 7, 20, 0.06, 0.05, W, { bottom: true }); for (const s of [-1, 1]) { k.box(s * 5.85, y, -7, 8.3, 0.06, 0.05, W, { bottom: true }); k.box(s * 10, y, 0, 0.05, 0.06, 14, W, { bottom: true }); } }
-  yield;
-  // altalena a due posti, con i montanti a V rovesciata
-  for (const x of [-8.2, -3.8]) for (const s of [-1, 1]) k.beam(x, 0, -3 + s * 0.95, x, 2.5, -3, 0.12, 0.12, B);
-  k.beam(-8.3, 2.5, -3, -3.7, 2.5, -3, 0.14, 0.14, R);
-  for (const [x, o] of [[-7, 0.25], [-5, -0.35]]) { k.box(x, 0.55, -3 + o, 0.55, 0.07, 0.26, IRON, { bottom: true }); for (const s of [-1, 1]) k.beam(x + s * 0.24, 0.6, -3 + o, x + s * 0.24, 2.45, -3, 0.03, 0.03, GREY); }
-  yield;
-  // castello: due torrette col tetto, ponte, scivolo, scala e parete da arrampicata
-  for (const [tx, ty, rc] of [[2, 1.5, R], [6, 1.2, P]] as number[][]) {
-    for (const x of [-0.8, 0.8]) for (const z of [-0.8, 0.8]) k.box(tx + x, 0, -3 + z, 0.14, ty + 1.9, 0.14, Y);
-    k.box(tx, ty - 0.1, -3, 1.7, 0.1, 1.7, 0x9a6a3e, { bottom: true });
-    k.spire(tx, ty + 1.85, -3, 2.2, 1.3, rc); k.lathe(tx, ty + 1.85, -3, [[0, 0], [1.5, 0.001]], 4, rc);
-    k.box(tx, ty, -3.82, 1.5, 0.7, 0.07, G, { bottom: true });
-    k.ball(tx, ty + 3.15, -3, 0.12, Y, 0.12, 6);
-  }
-  k.beam(2.85, 1.45, -3, 5.15, 1.15, -3, 1.1, 0.08, 0x9a6a3e); for (const s of [-1, 1]) { k.beam(2.85, 2.15, -3 + s * 0.55, 5.15, 1.85, -3 + s * 0.55, 0.06, 0.06, B); if (k.fine) for (let i = 1; i < 6; i++) { const t = i / 6; k.beam(2.85 + 2.3 * t, 1.45 - 0.3 * t, -3 + s * 0.55, 2.85 + 2.3 * t, 2.12 - 0.3 * t, -3 + s * 0.55, 0.04, 0.04, B); } }
-  yield;
-  // scivolo: piano inclinato e sponde, con l'uscita dritta
-  const sl = [[1.5, -2.15], [0.45, 0], [0.32, 0.7]];
-  for (let i = 0; i < 2; i++) { const [y0, z0] = sl[i], [y1, z1] = sl[i + 1]; k.beam(2, y0, z0, 2, y1, z1, 0.62, 0.06, Y); for (const s of [-1, 1]) k.beam(2 + s * 0.33, y0 + 0.12, z0, 2 + s * 0.33, y1 + 0.12, z1, 0.06, 0.28, R); }
-  k.box(2, 0, 0.4, 0.1, 0.34, 0.1, IRON);
-  for (const s of [-1, 1]) k.beam(0.15, 0, -3 + s * 0.3, 1.2, 2.1, -3 + s * 0.3, 0.07, 0.07, B); for (let i = 1; i < 6; i++) k.beam(0.15 + i * 0.15, i * 0.3, -3.3, 0.15 + i * 0.15, i * 0.3, -2.7, 0.06, 0.06, W);
-  k.beam(7.9, 0.02, -3, 6.85, 1.18, -3, 1.3, 0.08, B); if (k.fine) for (let i = 0; i < 9; i++) k.ball(7.75 - (i % 5) * 0.19, 0.22 + (i % 5) * 0.21, -3.4 + (i % 3) * 0.4, 0.07, C[i % 2], 0.07, 5);
-  yield;
-  if (!k.fine) return;
-  // bilico, giostrina, cavallucci a molla
-  k.box(-5.2, 0, 3.6, 0.3, 0.5, 0.3, B); k.beam(-7, 0.3, 3.6, -3.4, 0.86, 3.6, 0.28, 0.07, R);
-  for (const s of [-1, 1]) { const x = -5.2 + s * 1.6, y = 0.58 + s * 0.25; k.box(x, y, 3.6, 0.36, 0.08, 0.34, Y); k.box(x - s * 0.3, y, 3.6, 0.05, 0.34, 0.05, IRON); k.box(x - s * 0.3, y + 0.32, 3.6, 0.05, 0.05, 0.34, IRON); }
-  k.lathe(1.6, 0.08, 4, [[1.5, 0], [1.5, 0.16], [0, 0.161]], 16, B); k.cyl(1.6, 0.2, 4, 0.08, 0.9, 8, Y); k.lathe(1.6, 1, 4, [[0.32, 0], [0.32, 0.06], [0, 0.1]], 10, R);
-  for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3, x = Math.sin(a), z = Math.cos(a); k.beam(1.6 + x * 1.35, 0.24, 4 + z * 1.35, 1.6 + x * 1.35, 0.9, 4 + z * 1.35, 0.05, 0.05, W); k.beam(1.6 + x * 1.35, 0.9, 4 + z * 1.35, 1.6 + x * 0.1, 0.9, 4 + z * 0.1, 0.05, 0.05, W); }
-  for (const [x, z, a, c] of [[6.2, 3.4, 0.6, R], [8, 4.7, -0.5, B]]) k.sub(x, z, a, () => {
-    for (let i = 0; i < 4; i++) k.box(0, 0.08 + i * 0.1, 0, i % 2 ? 0.24 : 0.18, 0.06, i % 2 ? 0.18 : 0.24, IRON, { bottom: true });
-    k.beam(0, 0.6, -0.42, 0, 0.6, 0.42, 0.24, 0.3, c); k.beam(0, 0.68, 0.32, 0, 1.12, 0.56, 0.18, 0.24, c); k.beam(0, 1.1, 0.48, 0, 1.02, 0.84, 0.16, 0.18, c); k.box(0, 0.74, -0.05, 0.28, 0.06, 0.36, Y); k.beam(-0.24, 0.98, 0.42, 0.24, 0.98, 0.42, 0.04, 0.04, IRON); k.beam(0, 0.66, -0.42, 0, 0.42, -0.6, 0.08, 0.08, W);
-  });
-  yield;
-}
+export const PLAY_SITE: Sport = { t: 'giochi', x: PLAY.x, z: PLAY.z, a: PLAY.a, w: 20, d: 14, v: 0 };
 
 // ---------- torre dell'acqua, sili, fabbrica ----------
 function* torre(k: Kit): Generator<void, void> {
@@ -575,10 +530,10 @@ function* cisterne(k: Kit, list: BuildingData[]): Generator<void, void> {
 
 const done = new WeakSet<BuildingData[]>();
 /** luoghi disegnati dal blocco; segna (una volta) gli edifici generici che sostituiscono e aggiunge i muri di cinta */
-export function landmarksOf(key: string, data: { buildings: BuildingData[]; roads: LineData[]; cem?: Cemetery }): Landmark[] {
+export function landmarksOf(key: string, data: { buildings: BuildingData[]; roads: LineData[]; cem?: Cemetery; sp?: Sport[] }): Landmark[] {
   const list = data.buildings;
   if (!done.has(list)) {
-    done.add(list); tagChurches(list);
+    done.add(list); tagChurches(list); tagSports(list);
     if (key === '5_-1') for (const a of AVENUES) data.roads.push({ t: 'footway', w: a.w, p: a.p, g: [0, 0] });
     for (let i = list.length - 1; i >= 0; i--) {
       const b = list[i], t = TAGS.find((q) => Math.abs(q[0] - b.p[0]) < 0.15 && Math.abs(q[1] - b.p[1]) < 0.15)?.[2];
@@ -590,7 +545,7 @@ export function landmarksOf(key: string, data: { buildings: BuildingData[]; road
     if (key === '9_-4') for (const w of CEMETERY) list.push({ st: 'no', p: thick(w, 0.2), h: 2.5, l: 1, k: 'small', r: 'flat', c: 0 });
   }
   const tanks = list.filter((b) => b.st === 'no' && isTank(b) && !SILOS.some(([x, z]) => Math.hypot(b.p[0] - x, b.p[1] - z) < 5) && Math.hypot(b.p[0] - WT.x, b.p[1] - WT.z) > 8);
-  return [...MARKS.filter((m) => m.key === key), ...(tanks.length ? [{ key, build: (k: Kit) => cisterne(k, tanks) }] : []), ...villaMarks(key, list), ...churchMarks(key, data.cem)];
+  return [...MARKS.filter((m) => m.key === key), ...(tanks.length ? [{ key, build: (k: Kit) => cisterne(k, tanks) }] : []), ...villaMarks(key, list), ...churchMarks(key, data.cem), ...sportMarks(key, data.sp)];
 }
 
 export function* buildLandmarks(marks: Landmark[], walls: GeoBuilder, roofs: GeoBuilder, fac: GeoBuilder, fine: boolean): Generator<void, void> {
@@ -614,9 +569,7 @@ const SOLIDS: number[][] = [
   ...TABLES.map(([x, z]) => round(x, z, 1)), ...[-1, 1].flatMap((s) => [508.6 + s * 2.7 - 0.4, 508.6 + s * 5.6 - 2.5].map((x, i) => [x, -101.4, x + (i ? 5 : 0.8), -101.4, x + (i ? 5 : 0.8), -100.6, x, -100.6])),
   // parapetto del gazebo (sette lati) e recinto dei giochi (a tratti corti)
   ...Array.from({ length: 7 }, (_, i) => { const o = Math.atan2(525.2 - GAZEBO.x, -114 - GAZEBO.z), q = (j: number, r: number) => [GAZEBO.x + Math.sin(o + ((j + 0.5) * Math.PI) / 4) * r, GAZEBO.z + Math.cos(o + ((j + 0.5) * Math.PI) / 4) * r]; return [...q(i, 3.1), ...q(i + 1, 3.1), ...q(i + 1, 3.35), ...q(i, 3.35)]; }),
-  ...[-7.5, -2.5, 2.5, 7.5].map((x) => solid(PLAY, x, 7, 5, 0.12)), ...[-7.9, -3.75, 3.75, 7.9].map((x) => solid(PLAY, x, -7, 4.2, 0.12)), ...[-10, 10].flatMap((x) => [-4.67, 0, 4.67].map((z) => solid(PLAY, x, z, 0.12, 4.67))),
-  solid(PLAY, -8.2, -3, 0.2, 1.9), solid(PLAY, -3.8, -3, 0.2, 1.9), solid(PLAY, 2, -3, 1.8, 1.8), solid(PLAY, 2, -0.9, 0.8, 3), solid(PLAY, 0.6, -3, 1, 0.8), solid(PLAY, 4, -3, 2.4, 1.2), solid(PLAY, 6.4, -3, 2.8, 1.8),
-  solid(PLAY, -5.2, 3.6, 3.6, 0.4), round(...PLAY.p(1.6, 4), 1.5), round(...PLAY.p(6.2, 3.4), 0.5), round(...PLAY.p(8, 4.7), 0.5),
+  ...GIOCHI_SOLIDS.map((b) => solid(PLAY, ...b)),
   ...SHELTERS.flatMap(([f, u, v, w]) => posts(w).map((x) => solid(f, u + x, v, 0.25, 0.25))),
   ...BARRIERS.map((b) => round(b.x, b.z, 0.5)),
   ...[-1, 1].map((s) => [GATE.x - 0.55, GATE.z + s * 2.6 - 0.55, GATE.x + 0.55, GATE.z + s * 2.6 - 0.55, GATE.x + 0.55, GATE.z + s * 2.6 + 0.55, GATE.x - 0.55, GATE.z + s * 2.6 + 0.55]),
@@ -655,7 +608,7 @@ const LAMPS: [number, number, number][] = [
 const box = (q: number[]) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < q.length; i += 2) { a = Math.min(a, q[i]); c = Math.max(c, q[i]); b = Math.min(b, q[i + 1]); d = Math.max(d, q[i + 1]); } return [a, b, c, d]; };
 const sq = (x: number, z: number, h: number) => [x - h, z - h, x + h, z - h, x + h, z + h, x - h, z + h];
 /** toglie le decorazioni a caso dai luoghi speciali del blocco e mette quelle pensate per loro */
-export function dressLandmarks(P: Props, x0: number, z0: number, S: number, buildings: BuildingData[], gardens: number[][] = [], cem?: Cemetery) {
+export function dressLandmarks(P: Props, x0: number, z0: number, S: number, buildings: BuildingData[], gardens: number[][] = [], cem?: Cemetery, sp?: Sport[]) {
   const inside = (x: number, z: number) => x >= x0 && z >= z0 && x < x0 + S && z < z0 + S;
   const clear = [...CLEAR, ...CHURCH_CLEAR, ...gardens].filter((q) => { const b = box(q); return b[0] < x0 + S && b[2] > x0 && b[1] < z0 + S && b[3] > z0; });
   if (clear.length) {
@@ -669,5 +622,5 @@ export function dressLandmarks(P: Props, x0: number, z0: number, S: number, buil
   for (const [x, z, r] of BENCHES) if (inside(x, z)) { P.benches.push(x, z, r); P.solids.push(sq(x, z, 0.6)); }
   for (const [x, z, s] of BUSHES) if (inside(x, z)) P.bushes.push(x, z, Math.abs(x * 3 + z) % 6, s);
   for (const [x, z, r] of LAMPS) if (inside(x, z)) { P.lamps.push(x, z, r); P.solids.push(sq(x, z, 0.12)); }
-  dressVillas(P, buildings); dressChurches(P, inside, cem);
+  dressVillas(P, buildings); dressChurches(P, inside, cem); dressSports(P, sp);
 }

@@ -15,7 +15,7 @@ import { buildRoadGraph, nodeKey, type RoadNode } from '../world/roadgraph';
 import type { ChunkManager } from '../world/chunks';
 import type { LineData } from '../world/terrain';
 import type { Interior } from '../world/interior';
-import { pointBone } from '../player/bones';
+import { pointBone, racketSwing } from '../player/bones';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ROAD_Y } from '../world/terrain';
 
@@ -164,7 +164,9 @@ export class Person {
   /** guardia giurata: sta al suo posto finché non scatta l'allarme, poi spara e non si arrende */
   guard = false;
   /** agente: dove va (v = velocità, 0 = fermo e girato da quella parte), se vede Santiago, prossima occhiata */
-  goal: { x: number; z: number; v: number } | null = null;
+  goal: { x: number; z: number; v: number; /** dove guardare una volta arrivato */ h?: number } | null = null;
+  /** secondi che restano del colpo di racchetta */
+  swing = 0;
   sees = false;
   lookT = 0;
   /** cliente o negoziante: in una rapina si arrende sul posto invece di scappare */
@@ -441,7 +443,8 @@ export class Person {
         const g = this.goal;
         if (!g) break;
         turnTo = Math.atan2(g.x - this.pos.x, g.z - this.pos.z) + (g.v && this.stuck > 0.25 ? (this.side * Math.PI) / 2.3 : 0);
-        want = Math.hypot(g.x - this.pos.x, g.z - this.pos.z) < 0.6 ? 0 : g.v;
+        want = Math.hypot(g.x - this.pos.x, g.z - this.pos.z) < (g.h === undefined ? 0.6 : 0.25) ? 0 : g.v;
+        if (!want && g.h !== undefined) turnTo = g.h;
         if (this.stuck > 1.6) { this.side = -this.side; this.stuck = 0.3; }
         break;
       }
@@ -484,6 +487,7 @@ export class Person {
     else if (this.state === 'hands' || this.state === 'kneel') this.handsUp();
     else if (this.state === 'armed') this.aimPose();
     else if (this.state === 'down') this.deathPose();
+    else if (this.swing > 0) { this.swing -= dt; racketSwing(this.arms[3], this.arms[4], this.arms[5], this.heading, 1 - Math.max(0, this.swing) / 0.45); }
     if (this.gun) this.gun.mesh.visible = this.state === 'armed' && this.armT > DRAW * 0.45;
     if (this.headless) { this.neck[1].scale.setScalar(0.001); this.neck[1].updateMatrixWorld(true); }
   }
@@ -902,6 +906,11 @@ export class People {
     p.wearCap();
     p.place(x, z, heading);
     if (room) { this.shop.push(p); room.scene.add(p.root); } else { this.street.push(p); this.root.add(p.root); }
+    return p;
+  }
+  /** un compagno di gioco negli impianti sportivi (play.ts): va dove gli si dice, ma scappa come tutti */
+  addPlayer(x: number, z: number, heading: number) {
+    const p = this.create(); p.state = 'go'; p.place(x, z, heading); this.street.push(p); this.root.add(p.root);
     return p;
   }
   /** toglie subito un agente (risalito in auto, o non serve più) */

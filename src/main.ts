@@ -15,6 +15,7 @@ import { Car } from './vehicle/car';
 import { Vehicles } from './vehicle/traffic';
 import { MODELS, modelById } from './vehicle/models';
 import { Police } from './npc/police';
+import { Play } from './world/play';
 import { CLOSED_MIN, Heist, buyDrill, isSecure } from './npc/heist';
 import { WantedHud } from './ui/wanted';
 import { pickModel } from './world/props';
@@ -109,7 +110,7 @@ onSettingsChange(() => {
 
 const debug = { frames: 0, chunks: 0, calls: 0, tris: 0, inside: false, driving: false, fps: 0 };
 (window as any).__gtm = debug;
-Object.defineProperty(debug, 'three', { value: { camera, env, get follow() { return follow; }, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get police() { return police; }, get heist() { return heist; }, get weapons() { return weapons; }, get interior() { return interior; }, get items() { return items; }, get store() { return store; } }, enumerable: false });
+Object.defineProperty(debug, 'three', { value: { camera, env, get follow() { return follow; }, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get police() { return police; }, get play() { return play; }, get heist() { return heist; }, get weapons() { return weapons; }, get interior() { return interior; }, get items() { return items; }, get store() { return store; } }, enumerable: false });
 
 // auto: quella guidata (car), l'ultima guidata (myCar, segnata sulla minimappa), traffico e parcheggiate
 const vehicles = new Vehicles(world, props);
@@ -159,12 +160,16 @@ function syncItem() {
 }
 items.onChange = syncItem;
 syncItem();
+// impianti sportivi e parchi giochi
+const play = new Play(hud, world, santiago, people, mats.wall, input.touch, (t) => showToast(t));
+scene.add(play.root);
 const aimTmp = new THREE.Vector3();
 /** coltello usato nel gesto in corso (null: pugno) */
 let stab: Weapon | null = null;
 /** a piedi: arma in mano, mira, spari; i passanti reagiscono */
 function combat(dt: number, collider: Collider, list: Person[], rects: number[][]) {
-  const onFoot = !car && !santiago.swimming && !busy && !santiago.dead;
+  const onFoot = !car && !santiago.swimming && !busy && !santiago.dead && !play.riding && !play.hands;
+  if (!inside && (play.hands || (play.canFire && !weapons.armed)) && weapons.takeFire()) play.fire();
   weapons.blocked = wheel.open;
   wheel.enabled = onFoot;
   if (!onFoot && wheel.open) wheel.hide(false);
@@ -298,6 +303,7 @@ function enterShop(shop: ShopDoor) {
   // dopo un colpo banche e gioiellerie restano chiuse
   const shut = isSecure(shop.shop.t) ? CLOSED_MIN - (Date.now() - (robbed[shopKey(shop)] ?? 0)) / 60000 : 0;
   if (shut > 0) { showToast(`Chiuso dopo la rapina: riapre tra ${Math.ceil(shut)} min`); return; }
+  play.stop();
   transition(() => {
     interior.build(shop, shop.shop.n || SHOP_NAME[shop.shop.t] || 'Negozio');
     people.till = tillFor(shop);
@@ -384,6 +390,7 @@ store.onClose = () => syncItem();
 const cheat = { god: false, stamina: false };
 function teleport(x: number, z: number, heading: number) {
   if (inside) { showToast('Esci prima dal negozio'); return; }
+  play.stop();
   pause.toggle(false);
   if (car) car.place(x, z, heading); else santiago.place(x, z, heading);
   follow.yaw = heading + Math.PI; follow.snap();
@@ -679,7 +686,7 @@ function frame() {
   if (driving) input.driveTouch(dt);
   const action = input.consumeAction() && !busy && !santiago.dead;
   const look = () => { const l = input.consumeLook(); if (wheel.open) l.x = l.y = 0; return l; };
-  if (input.consumeJump() && !car && !busy && !wheel.open) santiago.jump();
+  if (input.consumeJump() && !car && !busy && !wheel.open) { if (play.riding) play.jump(); else santiago.jump(); }
   if (!santiago.dead) hazards(dt); else dying(dt);
 
   people.foe.pos.copy(santiago.pos).y += 1.25; people.foe.speed = santiago.speed;
@@ -728,9 +735,10 @@ function frame() {
     const atGarage = car && Math.abs(car.speed) <= 3 ? nearGarage(car) : null;
     if (car) input.setContext(true, Math.abs(car.speed) <= 3, atGarage ? 'Officina' : 'Esci');
     const loot = lootHere(people.street);
-    if (!car) input.setContext(false, nearCar || !!shop || !!loot, loot ? loot.label : 'Entra');
+    if (!car) input.setContext(false, nearCar || !!shop || !!loot || !!play.prompt, loot ? loot.label : play.prompt ? play.prompt.label : 'Entra');
     if (action) {
       if (loot) loot.run();
+      else if (play.prompt && !car) play.prompt.run();
       else if (atGarage) enterGarage(atGarage);
       else if (car) { if (Math.abs(car.speed) <= 3) toggleCar(); else bailOut(); }
       else if (shopFirst && shop && shop.shop.t === 'casa') enterShop(homeDoor);
@@ -751,15 +759,17 @@ function frame() {
     vehicles.update(dt, here.x, here.z, car, people.positions());
     if (car) {
       santiago.animate(dt);
+      play.update(dt, false, input, follow.yaw);
       focus.copy(car.pos);
       follow.aim = false;
       follow.update(dt, focus, car.heading, Math.abs(car.speed), look(), world);
       combat(dt, world, people.street, []);
     } else {
-      if (santiago.dead) santiago.animate(dt); else santiago.update(dt, input, follow.yaw, world, aimSetup());
+      if (santiago.dead) santiago.animate(dt); else if (!play.riding) santiago.update(dt, input, follow.yaw, world, aimSetup());
+      play.update(dt, !santiago.dead && !busy, input, follow.yaw);
       focus.copy(santiago.pos);
       if (santiago.swimming) focus.y = world.waterLevel - 1;
-      follow.update(dt, focus, santiago.heading, santiago.speed, look(), world);
+      follow.update(dt, focus, play.riding ? play.view : santiago.heading, santiago.speed, look(), world);
       combat(dt, world, people.street, vehicles.cars.map((c) => c.rect));
     }
     props.update(dt, focus.x, focus.z, world.chunks, world.version, settings.viewDistance);

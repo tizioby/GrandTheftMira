@@ -54,6 +54,18 @@ export class Kit {
     if (o.top !== false) cap(y + h, 1);
     if (o.bottom) cap(y, -1);
   }
+  /** superficie a terra (punti in ordine attorno al bordo) alla quota y; il colore compensa l'ombra che il materiale dei muri mette in basso */
+  ground(pts: [number, number][], y: number, color: number) {
+    const c = lin(color), g = y < 1.6 ? 1.75 : 1; this.walls.color = [Math.min(1.45, c[0] * g), Math.min(1.45, c[1] * g), Math.min(1.45, c[2] * g)];
+    const p = pts.map((q) => this.p(q[0], y, q[1]));
+    this.walls.poly(p, p.slice(2).flatMap((_, i) => [0, i + 1, i + 2]), [0, 1, 0], (q) => [q[0] / UV, q[2] / UV]);
+  }
+  flat(x: number, z: number, w: number, d: number, y: number, color: number) { this.ground([[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]], y, color); }
+  /** telo sottile visto da tutti e due i lati (punti [x, y, z] attorno al bordo) */
+  sheet(pts: V3[], n: V3, color: number) {
+    this.walls.color = lin(color); const v = pts.map((q) => this.p(q[0], q[1], q[2])), t = v.slice(2).flatMap((_, i) => [0, i + 1, i + 2]);
+    for (const s of [1, -1]) this.walls.poly(v, t, this.n(n[0] * s, n[1] * s, n[2] * s), (q) => [(q[0] + q[2]) / UV, q[1] / UV]);
+  }
   /** fila di scatole uguali (pilastrini, gradini, mensole) */
   row(n: number, f: (i: number, t: number) => void) { for (let i = 0; i < n; i++) f(i, n > 1 ? i / (n - 1) : 0.5); }
 

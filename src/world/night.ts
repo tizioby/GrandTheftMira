@@ -28,6 +28,12 @@ export const poolMaterial = () => material(ground('position.x * 13.0 + 1.15, 0.0
 /** alone attorno alla lampada, sempre rivolto alla telecamera */
 export const haloMaterial = () => material(VERT('vec4 mv = modelViewMatrix * instanceMatrix * vec4(1.15, 5.08, 0.0, 1.0); mv.xy += position.xy * 2.4;'), 'vec3 col = vec3(1.0, 0.72, 0.40); float r = min(length(vP), 1.0); a = pow(1.0 - r, 3.0) * 0.75;', false);
 
+/** campi illuminati dalle torri faro: schiarisce quello che c'è sotto (moltiplica invece di sommare, così i colori restano) */
+export function fieldMaterial() {
+  const m = material(ground('position.x, 0.0, -position.y'), 'vec3 col = vec3(0.80, 0.62, 0.36); vec2 e = 1.0 - smoothstep(0.8, 1.0, abs(vP)); a = e.x * e.y;', true);
+  m.blendSrc = THREE.DstColorFactor; return m;
+}
+
 const MAX = 24;
 /** fasci dei fari sull'asfalto, per le auto in marcia */
 export class Beams {

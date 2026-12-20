@@ -6,6 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { buildBridges, type Fence, type Cabin, type Way } from './bridges.ts';
 import { buildVillas } from './villas.ts';
 import { buildCemeteries } from './cemeteries.ts';
+import { buildSports } from './sports.ts';
 
 const CHUNK = 100;
 const ORIGIN_NAME = 'Piazza Nove Martiri'; // centro di Mira, sul Naviglio
@@ -450,6 +451,9 @@ console.log(`negozi agganciati: ${ns}`);
 
 // ---------- cimiteri (quello di Mira, 237825601, è in landmarks.ts) ----------
 buildCemeteries([...ways].filter(([id, w]) => w.tags.landuse === 'cemetery' && id !== '237825601').map(([, w]) => wayPts(w.nds)), chunks, CHUNK, BOUNDS);
+
+// ---------- sport e parchi giochi ----------
+buildSports(chunks, CHUNK, BOUNDS, (ring) => addPolygon(ring, [], (c, p) => c.water.push(p)));
 
 // ---------- scrittura ----------
 rmSync('public/map', { recursive: true, force: true });

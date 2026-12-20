@@ -8,7 +8,7 @@ import type { Collider } from '../world/collide';
 import { resolveCircle } from '../world/collide';
 import { Wardrobe } from './outfit';
 import { photoFace } from './face';
-import { pointBone } from './bones';
+import { pointBone, racketSwing } from './bones';
 
 const WALK = 1.7, JOG = 3.6, SPRINT = 6.0, SWIM = 1.6, SWIM_FAST = 2.6;
 const GRAVITY = 16, JUMP_V = 5.2;
@@ -77,6 +77,8 @@ export class Santiago {
     this.root.add(model);
     this.arms = ['upperarm_r', 'lowerarm_r', 'hand_r', 'upperarm_l', 'lowerarm_l', 'hand_l'].map((n) => model.getObjectByName(n)!);
     this.hand = this.arms[2];
+    this.legs = ['thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'].map((n) => model.getObjectByName(n)!);
+    this.pelvis = model.getObjectByName('pelvis')!;
     this.head = model.getObjectByName('Head')!;
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));
@@ -197,7 +199,7 @@ export class Santiago {
     else this.play('Sprint_Loop', 0.2, this.speed / SPRINT);
     this.mixer.update(dt);
     this.sync();
-    this.pose();
+    this.pose(); this.sport(dt);
     if (this.punchT >= 0) this.punchTick(dt);
   }
   private strafe = new THREE.Vector2();
@@ -288,6 +290,49 @@ export class Santiago {
     this.sync();
     this.mixer.update(dt);
     if (t >= this.tumbleLen) { this.tumbleT = -1; this.lock = 0; }
+  }
+
+  // ---------- sport e giochi (world/play.ts) ----------
+  private legs: THREE.Object3D[] = []; private pelvis!: THREE.Object3D;
+  /** pallone in mano: braccia verso quel punto (tutte e due, e in alto per il tiro) */
+  reach: { p: THREE.Vector3; both: boolean; up: boolean } | null = null;
+  /** secondi dall'inizio di colpo di racchetta, tiro a canestro, calcio (-1: fermo) */
+  swingT = -1; throwT = -1; private kickT = -1;
+  kick() { this.kickT = 0; }
+  private sport(dt: number) {
+    if (!this.reach && this.swingT < 0 && this.throwT < 0 && this.kickT < 0) return;
+    this.root.updateMatrixWorld(true);
+    const h = this.heading, f = new THREE.Vector3(Math.sin(h), 0, Math.cos(h)), r = new THREE.Vector3(-Math.cos(h), 0, Math.sin(h)), [ur, lr, hr, ul, ll, hl] = this.arms;
+    if (this.kickT >= 0) {
+      // la gamba destra carica indietro e calcia in avanti
+      const t = (this.kickT += dt) / 0.42, a = t < 0.35 ? -0.7 * Math.sin((t / 0.35) * 1.57) : -0.7 + 1.9 * Math.sin(Math.min(1, (t - 0.35) / 0.3) * 1.57), w = t > 0.75 ? Math.max(0, 1 - (t - 0.75) * 4) : Math.min(1, t * 8), [, , , tr, cr, fr] = this.legs;
+      pointBone(tr, cr, new THREE.Vector3(0, -Math.cos(a), 0).addScaledVector(f, Math.sin(a)), w); const b = a - (t < 0.45 ? 1.1 : 0.1); pointBone(cr, fr, new THREE.Vector3(0, -Math.cos(b), 0).addScaledVector(f, Math.sin(b)), w);
+      if (t >= 1) this.kickT = -1;
+    }
+    if (this.reach) {
+      const { p, both, up } = this.reach, aim = (u: THREE.Object3D, l: THREE.Object3D, hd: THREE.Object3D, s: number) => {
+        const to = p.clone().addScaledVector(r, s * 0.1).sub(u.getWorldPosition(new THREE.Vector3())).normalize();
+        pointBone(u, l, to.clone().multiplyScalar(0.7).addScaledVector(r, s * 0.5).add(new THREE.Vector3(0, up ? 0 : -0.6, 0)).normalize()); pointBone(l, hd, p.clone().addScaledVector(r, s * 0.1).sub(l.getWorldPosition(new THREE.Vector3())).normalize());
+      };
+      aim(ur, lr, hr, 1); if (both) aim(ul, ll, hl, -1);
+    }
+    if (this.throwT >= 0) { this.throwT += dt; const w = Math.min(1, (0.6 - this.throwT) * 5), d = new THREE.Vector3(0, 1, 0).addScaledVector(f, 0.45).normalize(); if (w > 0) { pointBone(ur, lr, d, w); pointBone(lr, hr, d, w); pointBone(ul, ll, d, w * 0.7); } else this.throwT = -1; }
+    if (this.swingT >= 0) { this.swingT += dt; racketSwing(ur, lr, hr, h, this.swingT / 0.45); if (this.swingT > 0.45) this.swingT = -1; }
+  }
+  /** portato da qualcosa (scivolo, skateboard, tuffo): la posizione la decide chi lo porta */
+  carried(dt: number, anim: Anim, pitch = 0, roll = 0, crouch = 0) {
+    this.speed = 0; this.airborne = this.swimming = false; this.play(anim, 0.15, 1, true); this.mixer.update(dt);
+    this.root.rotation.set(pitch, this.heading, roll, 'YXZ'); this.root.position.copy(this.pos);
+    if (crouch > 0) {
+      const a = crouch * 1.5, q = this.root.getWorldQuaternion(new THREE.Quaternion()); this.root.position.y -= 0.8 * (1 - Math.cos(a)) * 0.95; this.root.updateMatrixWorld(true);
+      for (const i of [0, 3]) { const s = i ? -1 : 1; pointBone(this.legs[i], this.legs[i + 1], new THREE.Vector3(s * 0.28, -Math.cos(a), Math.sin(a)).applyQuaternion(q)); pointBone(this.legs[i + 1], this.legs[i + 2], new THREE.Vector3(s * 0.05, -Math.cos(a), -Math.sin(a)).applyQuaternion(q)); }
+    }
+  }
+  /** seduto col bacino in `at`, inclinato avanti o indietro di `pitch` */
+  seated(dt: number, at: THREE.Vector3, pitch = 0) {
+    this.speed = 0; this.airborne = this.swimming = false; this.play('Driving_Loop', 0.15, 1, true); this.mixer.update(dt);
+    const r = this.root; r.rotation.set(pitch, this.heading, 0, 'YXZ'); r.position.set(0, 0, 0); r.updateMatrixWorld(true);
+    const hip = this.pelvis.getWorldPosition(new THREE.Vector3()); r.position.copy(at).sub(hip); r.position.y += 0.1; this.pos.copy(r.position);
   }
 
   /** danni: incidenti, investimenti, annegamento */

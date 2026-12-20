@@ -405,3 +405,28 @@ test('chiese e cimiteri: campanile e facciata solidi, portone libero, cancello a
   expect(await full([p(-2.6), p(0), p(2.6)])).toEqual([true, false, true]);
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('sport: gol, canestro, altalena e skateboard', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.waitForFunction(() => ((window as any).__gtm?.frames ?? 0) > 10 && (window as any).__gtm.three?.world, null, { timeout: 20000 });
+  /** mette Santiago nell'impianto (coordinate locali) e aspetta che il blocco sia pronto */
+  const go = async (x: number, z: number, u: number, v: number) => {
+    await page.evaluate(([x, z]) => { const t = (window as any).__gtm.three; t.play.stop(); t.santiago.pos.set(x, 0, z); }, [x, z]);
+    await page.waitForFunction(([x, z]) => { const s = (window as any).__gtm.three.play.site; return s && Math.hypot(s.x - x, s.z - z) < 12 && [...(window as any).__gtm.three.world.chunks].some((c: any) => c.key === s.key && c.lod >= 0); }, [x, z], { timeout: 40000 });
+    await page.evaluate(([u, v]) => { const t = (window as any).__gtm.three, p = t.play, s = p.site, c = Math.cos(s.a), q = Math.sin(s.a); t.santiago.pos.set(s.x + u * c + v * q, 0, s.z - u * q + v * c); t.santiago.heading = Math.PI / 2 + s.a; }, [u, v]);
+  };
+  // i passi si fanno a mano, senza aspettare i fotogrammi lenti della grafica emulata
+  const play = (f: string) => page.evaluate((f) => new Function('t', 'p', 'm', 'run', f)((window as any).__gtm.three, (window as any).__gtm.three.play, (window as any).__gtm.three.santiago, (n: number) => { const t = (window as any).__gtm.three; for (let i = 0; i < n; i++) t.play.update(1 / 60, true, { move: { x: 0, y: 0 }, run: false }, 0); }), f);
+  await go(4325, -2528, 12, 0);
+  expect(await play("const r = Math.random; p.setBall(12.8, 0.2, 0); p.npcWait = 99; p.npcs.forEach((n) => n && t.people.dropCop(n)); p.npcs = []; run(1); const a = p.prompt?.label; p.prompt?.run(); run(90); return [a, p.goals];")).toEqual(['Tira', 1]);
+  await go(391, -694, 6, 1);
+  expect(await play("p.cool = 0; p.setBall(6.3, 0.3, 1); run(2); const a = p.holding; p.prompt.run(); run(1); p.meter = 0.7; p.prompt.run(); run(150); return [a, p.points];")).toEqual([true, 3]);
+  await go(14, -371, -7, -2.2);
+  expect(await play("run(1); const a = p.prompt?.label; p.prompt?.run(); run(60); const y = m.pos.y, r = p.riding; p.prompt?.run(); run(1); return [a, r, y > -0.2 && y < 2, p.riding, m.pos.y];")).toEqual(['Altalena', true, true, false, 0]);
+  await go(1937, -116, -6, 4);
+  expect(await play("run(1); const a = p.prompt?.label; p.prompt?.run(); p.jump(); let y = 0; for (let i = 0; i < 60; i++) { run(1); y = Math.max(y, m.pos.y); } return [a, p.riding, y > 0.8];")).toEqual(['Skate', true, true]);
+  expect(errors, errors.join('\n')).toEqual([]);
+});

@@ -55,7 +55,7 @@ export function createMaterials(renderer: THREE.WebGLRenderer) {
   atlas.map.anisotropy = aniso;
   return {
     // muri: intonaco chiaro colorato per edificio tramite vertex color
-    wall: groundAO(pbr('plaster', aniso, { vertexColors: true, normalScale: new THREE.Vector2(0.6, 0.6) }), 'muro', '\nif (vColor.r > 1.5) roughnessFactor = 1.0;', BRICKWORK),
+    wall: groundAO(pbr('plaster', aniso, { vertexColors: true, normalScale: new THREE.Vector2(0.6, 0.6) }), 'muro', '\nroughnessFactor = max(roughnessFactor, vColor.r > 1.5 ? 1.0 : 0.82);', BRICKWORK),
     roof: pbr('roof', aniso, { side: THREE.DoubleSide }),
     asphalt: pbr('asphalt', aniso, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     paving: pbr('paving', aniso, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
