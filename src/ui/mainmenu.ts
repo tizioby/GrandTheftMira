@@ -3,6 +3,7 @@
 import { settingsRows } from './hud';
 import { controlsHtml } from './pause';
 import { icon } from './icons';
+import { newsHtml, newsRead, newsUnread } from './news';
 
 /** chiavi del salvataggio cancellate da Nuova partita (le impostazioni restano) */
 const SAVE_KEYS = ['gtm-trapano', 'gtm-disturbatore', 'gtm-money', 'gtm-items', 'gtm-armi', 'gtm-mycar', 'gtm-rapine', 'gtm-look'];
@@ -48,6 +49,7 @@ export class MainMenu {
           <dt>Motore</dt><dd>three.js</dd>
         </dl>
       </section>
+      <section class="mm-panel mm-news" data-pane="news" hidden><h2>Novità <span>aggiornamento</span></h2><div class="mm-news-list">${newsHtml()}</div><button class="mm-ok">Ho capito</button></section>
       <section class="mm-panel mm-confirm" data-pane="new" hidden>
         <h2>Nuova partita?</h2>
         <p>Si ricomincia da capo: soldi, armi, oggetti, vestiti e auto registrata vengono cancellati. Le impostazioni restano.</p>
@@ -60,7 +62,7 @@ export class MainMenu {
       b.addEventListener('click', () => this.go(b.dataset.go!));
       b.addEventListener('pointerenter', () => this.focus(i));
     });
-    this.el.querySelectorAll('.mm-back, .mm-cancel').forEach((b) => b.addEventListener('click', () => this.pane(null)));
+    this.el.querySelectorAll('.mm-back, .mm-cancel, .mm-ok').forEach((b) => b.addEventListener('click', () => this.pane(null)));
     this.el.querySelector('.mm-reset')!.addEventListener('click', () => {
       for (const k of [...SAVE_KEYS, 'gtm-ora']) localStorage.removeItem(k);
       sessionStorage.setItem('gtm-gioca', '1'); // dopo il riavvio si entra subito in gioco
@@ -71,7 +73,7 @@ export class MainMenu {
     addEventListener('keydown', (e) => {
       if (!this.open) return;
       e.stopImmediatePropagation();
-      if (e.code === 'Escape' || e.code === 'Backspace') { if (this.panel) this.pane(null); return; }
+      if (e.code === 'Escape' || e.code === 'Backspace' || (this.panel === 'news' && (e.code === 'Enter' || e.code === 'Space'))) { e.preventDefault(); if (this.panel) this.pane(null); return; }
       if (this.panel) return;
       if (e.code === 'ArrowDown' || e.code === 'KeyS') this.focus((this.sel + 1) % this.items.length);
       else if (e.code === 'ArrowUp' || e.code === 'KeyW') this.focus((this.sel + this.items.length - 1) % this.items.length);
@@ -83,7 +85,7 @@ export class MainMenu {
   show() {
     this.open = true; this.el.hidden = false;
     document.body.classList.add('menu-open');
-    this.pane(null); this.focus(0);
+    this.pane(newsUnread() ? 'news' : null); this.focus(0);
     const s = this.info();
     const parts = [`€ ${s.money.toLocaleString('it-IT')}`, `${s.weapons} ${s.weapons === 1 ? 'arma' : 'armi'}`];
     if (s.car) parts.push(s.car);
@@ -102,10 +104,11 @@ export class MainMenu {
     this.items.forEach((b, k) => b.classList.toggle('sel', k === i));
   }
   private go(what: string) {
-    if (what === 'play') { this.hide(); this.onPlay(); }
+    if (what === 'play') { this.pane(null); this.hide(); this.onPlay(); }
     else this.pane(what);
   }
   private pane(name: string | null) {
+    if (this.panel === 'news' && name !== 'news') newsRead();
     this.panel = name;
     this.el.classList.toggle('has-panel', !!name);
     this.el.querySelectorAll<HTMLElement>('.mm-panel').forEach((p) => (p.hidden = p.dataset.pane !== name));

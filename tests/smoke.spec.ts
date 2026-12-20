@@ -187,6 +187,13 @@ test('menu principale: si apre dopo il caricamento e Gioca entra in partita', as
   await page.goto('./');
   await expect(page.locator('.mm-item.primary')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('#hud')).toBeHidden();
+  // la prima volta ci sono le novità: chiuse una volta non tornano
+  await expect(page.locator('.mm-news')).toBeVisible();
+  await page.locator('.mm-ok').click();
+  await expect(page.locator('.mm-news')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('.mm-item.primary')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.mm-news')).toBeHidden();
   await page.locator('.mm [data-go=controls]').click();
   await expect(page.locator('.mm-panel[data-pane=controls]')).toBeVisible();
   await page.locator('.mm-panel[data-pane=controls] .mm-back').click();

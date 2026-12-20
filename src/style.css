@@ -448,6 +448,12 @@ body.menu-open #hud, body.menu-open #osm-credit { display: none; }
 .mm-panel dt { font-weight: 800; color: var(--neon); white-space: nowrap; }
 .mm-panel dd { margin: 0; opacity: .85; }
 .mm-panel .seg button.on { background: linear-gradient(135deg, var(--neon), #c8166f); box-shadow: 0 0 14px rgba(255,45,149,.45); }
+.mm-news { display: flex; flex-direction: column; overflow: hidden; }
+.mm-news[hidden] { display: none; }
+.mm-news-list { overflow: auto; min-height: 0; padding-right: 6px; }
+.mm-news h3 { margin: 12px 0 5px; font: 800 13px system-ui; color: var(--neon); } .mm-news h3:first-child { margin-top: 0; }
+.mm-news ul { margin: 0; padding-left: 17px; font-size: 13px; line-height: 1.4; } .mm-news li { margin-bottom: 3px; opacity: .88; }
+.mm-ok { flex: none; margin-top: 12px; padding: 11px; border: 0; border-radius: 9px; color: #fff; font: 800 15px system-ui; background: linear-gradient(135deg, var(--neon), #c8166f); cursor: pointer; }
 .mm-confirm p { margin: 0 0 16px; font-size: 14px; line-height: 1.45; opacity: .85; }
 .mm-btns { display: flex; gap: 10px; justify-content: flex-end; }
 .mm-btns button { padding: 10px 18px; border-radius: 10px; border: 0; font: 800 14px system-ui; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
