@@ -9,7 +9,9 @@ import { roofFace } from './buildings';
 type UV4 = [number, number, number, number];
 const UV = 3; // metri per ripetizione dell'intonaco
 const rgb = new Map<number, [number, number, number]>();
-const lin = (hex: number) => { let c = rgb.get(hex); if (!c) { const k = new THREE.Color(hex); rgb.set(hex, (c = [k.r, k.g, k.b])); } return c; };
+/** aggiunto a un colore: muro di mattoni a vista (la trama la disegna il materiale dei muri, che lo riconosce dal colore sopra 2) */
+export const BRICKS = 0x1000000;
+const lin = (hex: number) => { let c = rgb.get(hex); if (!c) { const k = new THREE.Color(hex % BRICKS), o = hex >= BRICKS ? 2 : 0; rgb.set(hex, (c = [k.r + o, k.g + o, k.b + o])); } return c; };
 
 /** una parte di una tessera dell'atlante (x, y da 0 a 1, y verso il basso) */
 export function sub(id: number, x0: number, y0: number, x1: number, y1: number): UV4 {
@@ -18,6 +20,9 @@ export function sub(id: number, x0: number, y0: number, x1: number, y1: number):
 }
 /** luce di notte: 0 spenta, 1-3 accesa (vedi litUV) */
 export const lit = (r: UV4, n: number): UV4 => [r[0] + n, r[1], r[2] + n, r[3]];
+
+/** punti nell'ordine in cui `wall` guarda verso fuori */
+function outward(p: [number, number][]) { let s = 0; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; }); return s > 0 ? p.slice().reverse() : p; }
 
 export class Kit {
   private ox = 0; private oz = 0; private a = 0; private c = 1; private s = 0;
@@ -66,6 +71,18 @@ export class Kit {
   ball(x: number, y: number, z: number, r: number, color: number, ry = r, n = 10) {
     const m = !this.fine ? 3 : r > 0.25 ? 5 : 4;
     this.lathe(x, y, z, Array.from({ length: m + 1 }, (_, i) => [r * Math.sin((i / m) * Math.PI), -ry * Math.cos((i / m) * Math.PI)] as [number, number]), n, color);
+  }
+
+  /** muri su una pianta qualsiasi (punti locali [x, z]); `top`: chiude sopra */
+  prism(pts: [number, number][], y: number, h: number, color: number, top = true) {
+    const r = outward(pts);
+    r.forEach((p, i) => { const q = r[(i + 1) % r.length]; this.wall(p[0], p[1], q[0], q[1], y, y + h, color); });
+    if (top) { const t = THREE.ShapeUtils.triangulateShape(r.map((p) => new THREE.Vector2(p[0], p[1])), []); this.walls.poly(r.map((p) => this.p(p[0], y + h, p[1])), t.flat(), [0, 1, 0], (p) => [p[0] / UV, p[2] / UV]); }
+  }
+  /** tetto in coppi a spicchi da una pianta qualsiasi a una punta in (x, z) */
+  tent(pts: [number, number][], y: number, x: number, z: number, h: number, over = 0.6) {
+    const r = outward(pts).map(([a, b]) => { const k = 1 + over / Math.hypot(a - x, b - z); return [x + (a - x) * k, z + (b - z) * k]; }), T = this.p(x, y + h, z);
+    r.forEach((p, i) => { const q = r[(i + 1) % r.length], A = this.p(p[0], y, p[1]), B = this.p(q[0], y, q[1]); roofFace(this.roofs, [A, B, T], A, B); });
   }
 
   /** solido di rotazione: profilo [raggio, altezza] dal basso; normali morbide attorno */
@@ -124,6 +141,18 @@ export class Kit {
       const a = this.p(x + s * X, Y, z1), b = this.p(x + s * X, Y, z0);
       roofFace(this.roofs, [a, b, this.p(x, y + h + 0.06, z0), this.p(x, y + h + 0.06, z1)], a, b);
     }
+  }
+  /** falda lungo z con la quota che va da y0 (in x0) a y1 (in x1); davanti e dietro chiude il muro da `base`. Coppi, o colore `flat` */
+  lean(x0: number, x1: number, y0: number, y1: number, z1: number, z0: number, color: number, base = Math.min(y0, y1), flat = 0) {
+    this.walls.color = lin(color);
+    for (const [z, n] of [[z1, 1], [z0, -1]]) {
+      const v = [[x0, base], [x1, base], [x1, y1], [x0, y0]].filter((p, i) => i < 2 || p[1] > base + 0.01).map((p) => this.p(p[0], p[1], z));
+      this.walls.poly(v, v.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2], this.n(0, 0, n), (p) => [(p[0] + p[2]) / UV, p[1] / UV]);
+    }
+    const up = y0 < y1, e = 0.2, A = this.p(up ? x0 : x1, Math.min(y0, y1) + 0.08, z1 + e), B = this.p(up ? x0 : x1, Math.min(y0, y1) + 0.08, z0 - e), C = this.p(up ? x1 : x0, Math.max(y0, y1) + 0.08, z0 - e), D = this.p(up ? x1 : x0, Math.max(y0, y1) + 0.08, z1 + e);
+    if (!flat) { roofFace(this.roofs, [A, B, C, D], A, B); return; }
+    this.walls.color = lin(flat); const L = Math.hypot(x1 - x0, y1 - y0), s = Math.sign(x1 - x0);
+    this.walls.quadUV(A, B, C, D, this.n((-s * (y1 - y0)) / L, Math.abs(x1 - x0) / L, 0), [0, 0, (z1 - z0) / UV, L / UV]);
   }
   /** dente di sega: falda che dalla cima a z = 0 scende verso dietro, coi fianchi chiusi */
   shed(w: number, d: number, y: number, h: number, color: number) {
@@ -215,3 +244,15 @@ export class Kit {
     this.lathe(x, y, z, [[0.3 * k, 0], [0.24 * k, 0.5 * k], [0.19 * k, 0.95 * k], [0.27 * k, 1.35 * k], [0.09 * k, 1.5 * k], [0.13 * k, 1.64 * k], [0, 1.8 * k]], 8, color);
   }
 }
+
+// ---------- sistemi di riferimento: origine a metà della facciata, +z verso chi la guarda, +x alla sua destra ----------
+/** (lx, lz) e (rx, rz): estremi sinistro e destro della facciata per chi la guarda */
+export function frame(lx: number, lz: number, rx: number, rz: number) {
+  const w = Math.hypot(rx - lx, rz - lz), dx = (rx - lx) / w, dz = (rz - lz) / w, x = (lx + rx) / 2, z = (lz + rz) / 2;
+  return { x, z, w, a: Math.atan2(-dz, dx), p: (u: number, v: number): [number, number] => [x + u * dx - v * dz, z + u * dz + v * dx] };
+}
+export type Frame = ReturnType<typeof frame>;
+export const go = (k: Kit, f: Frame) => k.at(f.x, f.z, f.a);
+/** rettangolo d'ingombro in un sistema di riferimento */
+export const solid = (f: Frame, u: number, v: number, w: number, d: number) => [...f.p(u - w / 2, v - d / 2), ...f.p(u + w / 2, v - d / 2), ...f.p(u + w / 2, v + d / 2), ...f.p(u - w / 2, v + d / 2)];
+export const round = (x: number, z: number, r: number) => Array.from({ length: 8 }, (_, i) => [x + Math.sin((i * Math.PI) / 4) * r, z + Math.cos((i * Math.PI) / 4) * r]).flat();

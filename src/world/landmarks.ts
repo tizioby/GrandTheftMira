@@ -1,8 +1,9 @@
 // Luoghi speciali di Mira, modellati uno per uno dal codice con i pezzi di kit.ts. Posizione e pianta sono quelle vere
 // della mappa: gli edifici generici corrispondenti (riconosciuti dal primo vertice) si spengono ma restano come ingombro.
-import { Kit, sub, lit } from './kit';
+import { Kit, BRICKS, sub, lit, frame, go, solid, round, type Frame } from './kit';
 import { TILE, tileUV } from './facade';
 import { villaMarks, dressVillas } from './villas';
+import { tagChurches, churchMarks, dressChurches, CHURCH_CLEAR, type Cemetery } from './churches';
 import { pointInPoly, type GeoBuilder } from './geo';
 import type { BuildingData } from './buildings';
 import type { Props } from './props';
@@ -10,19 +11,7 @@ import type { LineData } from './terrain';
 
 export interface Landmark { /** blocco che lo disegna */ key: string; build: (k: Kit) => Generator<void, void> }
 
-const STONE = 0xe9e4d8, WARM = 0xead7ad, WHITE = 0xf1ece0, BRICK = 0xa5604a, DARK = 0x4a4844, GREY = 0xa9aaa6, STEEL = 0xbfc6c9, COPPER = 0x6f9d8a, IRON = 0x2c2f31;
-
-// ---------- sistemi di riferimento: origine a metà della facciata, +z verso chi la guarda, +x alla sua destra ----------
-/** (lx, lz) e (rx, rz): estremi sinistro e destro della facciata per chi la guarda */
-function frame(lx: number, lz: number, rx: number, rz: number) {
-  const w = Math.hypot(rx - lx, rz - lz), dx = (rx - lx) / w, dz = (rz - lz) / w, x = (lx + rx) / 2, z = (lz + rz) / 2;
-  return { x, z, w, a: Math.atan2(-dz, dx), p: (u: number, v: number): [number, number] => [x + u * dx - v * dz, z + u * dz + v * dx] };
-}
-type Frame = ReturnType<typeof frame>;
-const go = (k: Kit, f: Frame) => k.at(f.x, f.z, f.a);
-/** rettangolo d'ingombro in un sistema di riferimento */
-const solid = (f: Frame, u: number, v: number, w: number, d: number) => [...f.p(u - w / 2, v - d / 2), ...f.p(u + w / 2, v - d / 2), ...f.p(u + w / 2, v + d / 2), ...f.p(u - w / 2, v + d / 2)];
-const round = (x: number, z: number, r: number) => Array.from({ length: 8 }, (_, i) => [x + Math.sin((i * Math.PI) / 4) * r, z + Math.cos((i * Math.PI) / 4) * r]).flat();
+const STONE = 0xe9e4d8, WARM = 0xead7ad, WHITE = 0xf1ece0, BRICK = BRICKS + 0xa5604a, DARK = 0x4a4844, GREY = 0xa9aaa6, STEEL = 0xbfc6c9, COPPER = 0x6f9d8a, IRON = 0x2c2f31;
 
 const MUN = frame(39.1, 45.7, -2.2, 50.1), PIAZZA = { x: 16.4, z: 29 }, MONUMENT = { x: 0.6, z: 32 };
 const CHURCH = frame(693.6, -150.4, 709.6, -150.4), TOWER = { x: 688, z: -167.6 };
@@ -586,10 +575,10 @@ function* cisterne(k: Kit, list: BuildingData[]): Generator<void, void> {
 
 const done = new WeakSet<BuildingData[]>();
 /** luoghi disegnati dal blocco; segna (una volta) gli edifici generici che sostituiscono e aggiunge i muri di cinta */
-export function landmarksOf(key: string, data: { buildings: BuildingData[]; roads: LineData[] }): Landmark[] {
+export function landmarksOf(key: string, data: { buildings: BuildingData[]; roads: LineData[]; cem?: Cemetery }): Landmark[] {
   const list = data.buildings;
   if (!done.has(list)) {
-    done.add(list);
+    done.add(list); tagChurches(list);
     if (key === '5_-1') for (const a of AVENUES) data.roads.push({ t: 'footway', w: a.w, p: a.p, g: [0, 0] });
     for (let i = list.length - 1; i >= 0; i--) {
       const b = list[i], t = TAGS.find((q) => Math.abs(q[0] - b.p[0]) < 0.15 && Math.abs(q[1] - b.p[1]) < 0.15)?.[2];
@@ -601,7 +590,7 @@ export function landmarksOf(key: string, data: { buildings: BuildingData[]; road
     if (key === '9_-4') for (const w of CEMETERY) list.push({ st: 'no', p: thick(w, 0.2), h: 2.5, l: 1, k: 'small', r: 'flat', c: 0 });
   }
   const tanks = list.filter((b) => b.st === 'no' && isTank(b) && !SILOS.some(([x, z]) => Math.hypot(b.p[0] - x, b.p[1] - z) < 5) && Math.hypot(b.p[0] - WT.x, b.p[1] - WT.z) > 8);
-  return [...MARKS.filter((m) => m.key === key), ...(tanks.length ? [{ key, build: (k: Kit) => cisterne(k, tanks) }] : []), ...villaMarks(key, list)];
+  return [...MARKS.filter((m) => m.key === key), ...(tanks.length ? [{ key, build: (k: Kit) => cisterne(k, tanks) }] : []), ...villaMarks(key, list), ...churchMarks(key, data.cem)];
 }
 
 export function* buildLandmarks(marks: Landmark[], walls: GeoBuilder, roofs: GeoBuilder, fac: GeoBuilder, fine: boolean): Generator<void, void> {
@@ -666,9 +655,9 @@ const LAMPS: [number, number, number][] = [
 const box = (q: number[]) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < q.length; i += 2) { a = Math.min(a, q[i]); c = Math.max(c, q[i]); b = Math.min(b, q[i + 1]); d = Math.max(d, q[i + 1]); } return [a, b, c, d]; };
 const sq = (x: number, z: number, h: number) => [x - h, z - h, x + h, z - h, x + h, z + h, x - h, z + h];
 /** toglie le decorazioni a caso dai luoghi speciali del blocco e mette quelle pensate per loro */
-export function dressLandmarks(P: Props, x0: number, z0: number, S: number, buildings: BuildingData[], gardens: number[][] = []) {
+export function dressLandmarks(P: Props, x0: number, z0: number, S: number, buildings: BuildingData[], gardens: number[][] = [], cem?: Cemetery) {
   const inside = (x: number, z: number) => x >= x0 && z >= z0 && x < x0 + S && z < z0 + S;
-  const clear = [...CLEAR, ...gardens].filter((q) => { const b = box(q); return b[0] < x0 + S && b[2] > x0 && b[1] < z0 + S && b[3] > z0; });
+  const clear = [...CLEAR, ...CHURCH_CLEAR, ...gardens].filter((q) => { const b = box(q); return b[0] < x0 + S && b[2] > x0 && b[1] < z0 + S && b[3] > z0; });
   if (clear.length) {
     const hit = (x: number, z: number) => clear.some((q) => pointInPoly(x, z, q));
     const drop = (a: number[], n: number, also?: number[][]) => { for (let i = a.length - n; i >= 0; i -= n) if (hit(a[i], a[i + 1])) { a.splice(i, n); also?.splice(i / n, 1); } };
@@ -680,5 +669,5 @@ export function dressLandmarks(P: Props, x0: number, z0: number, S: number, buil
   for (const [x, z, r] of BENCHES) if (inside(x, z)) { P.benches.push(x, z, r); P.solids.push(sq(x, z, 0.6)); }
   for (const [x, z, s] of BUSHES) if (inside(x, z)) P.bushes.push(x, z, Math.abs(x * 3 + z) % 6, s);
   for (const [x, z, r] of LAMPS) if (inside(x, z)) { P.lamps.push(x, z, r); P.solids.push(sq(x, z, 0.12)); }
-  dressVillas(P, buildings);
+  dressVillas(P, buildings); dressChurches(P, inside, cem);
 }

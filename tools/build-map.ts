@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { buildBridges, type Fence, type Cabin, type Way } from './bridges.ts';
 import { buildVillas } from './villas.ts';
+import { buildCemeteries } from './cemeteries.ts';
 
 const CHUNK = 100;
 const ORIGIN_NAME = 'Piazza Nove Martiri'; // centro di Mira, sul Naviglio
@@ -446,6 +447,9 @@ console.log(`negozi agganciati: ${ns}`);
   const list = buildVillas(chunks, CHUNK);
   if (args.includes('--ville')) console.log(list.join('\n'));
 }
+
+// ---------- cimiteri (quello di Mira, 237825601, è in landmarks.ts) ----------
+buildCemeteries([...ways].filter(([id, w]) => w.tags.landuse === 'cemetery' && id !== '237825601').map(([, w]) => wayPts(w.nds)), chunks, CHUNK, BOUNDS);
 
 // ---------- scrittura ----------
 rmSync('public/map', { recursive: true, force: true });

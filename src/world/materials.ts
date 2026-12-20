@@ -25,14 +25,29 @@ function pbr(name: string, aniso: number, opts: THREE.MeshStandardMaterialParame
 export type Materials = ReturnType<typeof createMaterials>;
 
 /** scurisce la base dei muri (ombra di contatto col suolo, come l'occlusione ambientale) */
-function groundAO(m: THREE.MeshStandardMaterial, key: string, extra = '') {
+function groundAO(m: THREE.MeshStandardMaterial, key: string, extra = '', color = '#include <color_fragment>') {
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = 'varying float vWY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;');
-    sh.fragmentShader = 'varying float vWY;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 1.6, vWY));').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + extra);
+    sh.fragmentShader = 'varying float vWY;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 1.6, vWY));').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + extra).replace('#include <color_fragment>', color);
   };
   m.customProgramCacheKey = () => key;
   return m;
 }
+
+/** colore dei muri; sopra 2 (BRICKS in kit.ts) ci disegna i mattoni, che sfumano in tinta unita quando diventano più piccoli dei pixel */
+const BRICKWORK = `
+  vec3 wc = vColor.rgb;
+  if (wc.r > 1.5) {
+    wc -= 2.0;
+    vec2 q = vMapUv * vec2(10.0, 27.0), e = fwidth(q); // mattoni da 30 x 11 cm
+    q.x += 0.5 * mod(floor(q.y), 2.0);
+    vec2 f = abs(fract(q) - 0.5), id = floor(q);
+    float joint = max(smoothstep(0.455 - e.x, 0.455 + e.x, f.x), smoothstep(0.4 - e.y, 0.4 + e.y, f.y)), near = 1.0 - smoothstep(0.35, 0.9, max(e.x, e.y));
+    float tone = fract(sin(dot(mod(id, 64.0), vec2(12.99, 78.23))) * 437.58);
+    wc *= mix(1.0, mix(0.72 + 0.5 * tone, 1.0, joint), near);
+    wc = mix(wc, vec3(0.5, 0.44, 0.36), mix(0.2, joint * 0.8, near));
+  }
+  diffuseColor.rgb *= wc;`;
 
 export function createMaterials(renderer: THREE.WebGLRenderer) {
   const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -40,7 +55,7 @@ export function createMaterials(renderer: THREE.WebGLRenderer) {
   atlas.map.anisotropy = aniso;
   return {
     // muri: intonaco chiaro colorato per edificio tramite vertex color
-    wall: groundAO(pbr('plaster', aniso, { vertexColors: true, normalScale: new THREE.Vector2(0.6, 0.6) }), 'muro'),
+    wall: groundAO(pbr('plaster', aniso, { vertexColors: true, normalScale: new THREE.Vector2(0.6, 0.6) }), 'muro', '\nif (vColor.r > 1.5) roughnessFactor = 1.0;', BRICKWORK),
     roof: pbr('roof', aniso, { side: THREE.DoubleSide }),
     asphalt: pbr('asphalt', aniso, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     paving: pbr('paving', aniso, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),

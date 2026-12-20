@@ -379,3 +379,29 @@ test('ville: giardino col cancello aperto, muretti che fermano, casa solida', as
   expect(r).toEqual({ tipo: 'V', casa: true, muretto: true, siepe: true, cancello: false, portone: false });
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('chiese e cimiteri: campanile e facciata solidi, portone libero, cancello aperto nel muro', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.waitForFunction(() => ((window as any).__gtm?.frames ?? 0) > 10 && (window as any).__gtm.three?.world, null, { timeout: 20000 });
+  const at = async (x: number, z: number, key: string) => {
+    await page.evaluate(([x, z]) => (window as any).__gtm.three.santiago.pos.set(x, 0, z), [x, z]);
+    await page.waitForFunction((k) => [...(window as any).__gtm.three.world.chunks].some((c: any) => c.key === k && c.based && c.lod >= 0), key, { timeout: 30000 });
+  };
+  const full = (pts: [number, number][]) => page.evaluate((pts) => {
+    const W = (window as any).__gtm.three.world;
+    const inside = (x: number, z: number, p: number[]) => { let k = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) k = !k; return k; };
+    return pts.map(([x, z]) => W.obstaclesNear(x, z, 1, []).filter((o: number[]) => !W.dynamic.includes(o)).some((o: number[]) => inside(x, z, o)));
+  }, pts);
+  // Borbiago: navata, campanile, davanti al portone
+  await at(2353, -2398, '24_-24');
+  expect(await full([[2370, -2405], [2390.9, -2399.7], [2359, -2399.8]])).toEqual([true, true, false]);
+  // cimitero di Lughetto: pilastri del cancello e passaggio in mezzo
+  await at(139, 5648, '1_56');
+  const g = await page.evaluate(() => [...(window as any).__gtm.three.world.chunks].find((c: any) => c.key === '1_56').data.cem.g as number[]);
+  const p = (u: number): [number, number] => [g[0] + u * Math.cos(g[2]), g[1] - u * Math.sin(g[2])];
+  expect(await full([p(-2.6), p(0), p(2.6)])).toEqual([true, false, true]);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
