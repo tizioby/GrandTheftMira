@@ -31,6 +31,8 @@ export interface CarModel {
   grip: number; steerK: number; brake: number; mass: number;
   /** auto di servizio: livrea e lampeggianti (livery.ts) */
   police?: boolean;
+  /** trattore: carrozzeria a parte e ruote di due misure (raggio e larghezza), cerchi gialli */
+  tractor?: { front: [number, number, number]; rear: [number, number, number] };
 }
 
 /** forma di base di una carrozzeria (misure in metri, distanze dal muso) */
@@ -144,7 +146,11 @@ export const MODELS: CarModel[] = [
 /** auto di servizio: fuori da MODELS, così non nascono nel traffico e nei parcheggi */
 export const POLICE_CAR: CarModel = { ...model('pattuglia', 'Nembo Prefetto Polizia', SEDAN, 1.25, 1.08, [0x1b4f9c], { sL: 1.08, sH: 1.03, sW: 1.04, r: 0.34, feel: { grip: 1.2, brake: 1.25, mass: 1700 } }), police: true };
 export const POLICE_VAN: CarModel = { ...model('blindato', 'Torva Mulo Polizia', VAN, 1.0, 0.92, [0x16305c], { feel: { grip: 1.0, brake: 1.15, mass: 2900 } }), police: true };
-export const modelById = (id: string) => [...MODELS, POLICE_CAR, POLICE_VAN].find((m) => m.id === id);
+/** trattore: fuori da MODELS (niente traffico né parcheggi), si trova solo in campagna (country.ts). Ruote: mezza carreggiata, raggio, larghezza */
+export const TRACTOR: CarModel = { ...model('trattore', 'Brenta Bue 70', CITY, 0.32, 0.3, [0xb8322a, 0x2d6b3a, 0x2c5f9a], { L: 3.9, W: 2.1, r: 0.8, axles: [0.72, 2.95], feel: { grip: 0.85, steerK: 1.5, brake: 0.55, mass: 3200 } }), seat: [0, 0.78, -0.72], tractor: { front: [0.72, 0.48, 0.3], rear: [0.82, 0.8, 0.46] } };
+/** tutto ciò che si può trovare fermo e rubare (l'indice è salvato in Props.cars) */
+export const PARKED: CarModel[] = [...MODELS, TRACTOR];
+export const modelById = (id: string) => [...PARKED, POLICE_CAR, POLICE_VAN].find((m) => m.id === id);
 
 // ---------- profili ----------
 /** curva liscia (Hermite monotona) per i punti chiave */
@@ -315,6 +321,30 @@ function bodyGeometry(mo: CarModel) {
   return out.build();
 }
 
+/** trattore: cofano, posto aperto col tettuccio su quattro montanti, parafanghi, scarico */
+function tractorGeometry(mo: CarModel) {
+  const out = new Mesh(), B = (w: number, h: number, d: number, k: K, x: number, y: number, z: number, rx = 0) => out.add(box(w, h, d), k, at(x, y, z, rx));
+  const ax = mo.L / 2 - mo.axles[0], bx = mo.L / 2 - mo.axles[1], [rx, rr, rw] = mo.tractor!.rear;
+  B(0.44, 0.4, 3.1, K.Trim, 0, 0.72, 0.1); B(1.3, 0.16, 0.18, K.Trim, 0, 0.5, ax); B(1.4, 0.3, 0.34, K.Trim, 0, rr, bx);
+  // cofano con la mascherina, le feritoie e i fari
+  B(0.72, 0.62, 1.75, K.Paint, 0, 1.2, 0.98); B(0.6, 0.08, 1.7, K.Paint, 0, 1.54, 0.97); B(0.62, 0.56, 0.05, K.Trim, 0, 1.18, 1.87); B(0.5, 0.12, 0.3, K.Trim, 0, 0.72, 1.78);
+  for (const s of [1, -1]) { out.add(new THREE.CylinderGeometry(0.1, 0.1, 0.04, 12), K.Head, at(s * 0.19, 1.34, 1.9, Math.PI / 2)); for (let i = 0; i < 4; i++) B(0.015, 0.05, 0.6, K.Trim, s * 0.365, 1.04 + i * 0.1, 1.15); B(0.02, 0.07, 1.3, K.Chrome, s * 0.366, 1.46, 0.95); }
+  out.add(new THREE.CylinderGeometry(0.045, 0.045, 1, 8), K.Trim, at(0.24, 2.0, 1.2)); out.add(new THREE.CylinderGeometry(0.07, 0.07, 0.4, 8), K.Trim, at(0.24, 1.85, 1.2));
+  // pedana, cruscotto, volante, sedile
+  B(1.15, 0.06, 1.25, K.Trim, 0, 0.82, -0.4); B(0.62, 0.5, 0.16, K.Paint, 0, 1.25, 0.06); B(0.5, 0.2, 0.03, K.Trim, 0, 1.42, -0.04, 0.3);
+  out.add(new THREE.CylinderGeometry(0.025, 0.025, 0.4, 6), K.Trim, at(0, 1.4, -0.14, -0.7)); out.add(new THREE.TorusGeometry(0.2, 0.018, 6, 18), K.Trim, at(0, 1.55, -0.27, 0.87));
+  B(0.5, 0.12, 0.5, K.Trim, 0, 1.14, -0.82); B(0.5, 0.5, 0.1, K.Trim, 0, 1.42, -1.08, -0.12); B(0.3, 0.3, 0.3, K.Trim, 0, 0.95, -0.82);
+  // parafanghi ad arco sulle ruote grandi
+  for (const s of [1, -1]) {
+    for (let i = 0; i < 5; i++) { const a = -0.45 + i * 0.42, R = rr + 0.1; B(rw + 0.1, 0.045, R * 0.45, K.Paint, s * rx, rr + Math.cos(a) * R, bx - Math.sin(a) * R + 0.0, -a); }
+    B(0.04, 0.5, 0.9, K.Paint, s * (rx - rw / 2 - 0.05), 1.2, bx); B(0.12, 0.1, 0.05, K.Tail, s * 0.85, 1.4, -1.74); B(0.16, 0.06, 0.08, K.Trim, s * 0.85, 1.4, -1.69);
+    for (const z of [-0.12, -1.42]) B(0.07, 1.42, 0.07, K.Trim, s * 0.56, 1.82, z);
+    B(0.06, 0.06, 1.3, K.Trim, s * 0.56, 2.5, -0.77); B(0.18, 0.05, 0.3, K.Trim, s * 0.62, 0.55, -0.1);
+  }
+  B(1.32, 0.09, 1.6, K.Paint, 0, 2.57, -0.77); B(1.2, 0.05, 1.48, K.Paint, 0, 2.63, -0.77); B(0.4, 0.11, 0.02, K.Plate, 0, 0.98, -1.5); B(0.9, 0.08, 0.5, K.Trim, 0, 0.55, -1.6);
+  return out.build();
+}
+
 /** disegni dei cerchi (razze: quante e quanto larghe) */
 export const RIMS = [
   { name: 'Di serie', spokes: 5, w: 0.06 },
@@ -368,20 +398,25 @@ export function carExtras(mo: CarModel, spoiler: number, skirts: boolean) {
 
 /** posizioni delle ruote in coordinate locali */
 export function wheelSpots(mo: CarModel) {
-  const out: { x: number; z: number; front: boolean }[] = [];
+  const out: { x: number; z: number; front: boolean; r: number; /** larghezza rispetto alla ruota normale */ k: number }[] = [];
+  if (mo.tractor) {
+    for (const [i, [x, r, w]] of [mo.tractor.front, mo.tractor.rear].entries()) for (const s of [1, -1]) out.push({ x: s * x, z: mo.L / 2 - mo.axles[i], front: i === 0, r, k: w / 0.22 });
+    return out;
+  }
   for (const [i, d] of mo.axles.entries()) {
     const x = curve(mo.hw)(d) - 0.1;
-    for (const s of [1, -1]) out.push({ x: s * x, z: mo.L / 2 - d, front: i === 0 });
+    for (const s of [1, -1]) out.push({ x: s * x, z: mo.L / 2 - d, front: i === 0, r: mo.r, k: 1 });
   }
   return out;
 }
 
+export const TRACTOR_RIM = 0xe0a81c;
 const bodyCache = new Map<string, THREE.BufferGeometry>();
 const wheelCache = new Map<string, THREE.BufferGeometry>();
 const fullCache = new Map<string, THREE.BufferGeometry>();
 export function carBody(mo: CarModel) {
   let g = bodyCache.get(mo.id);
-  if (!g) bodyCache.set(mo.id, (g = bodyGeometry(mo)));
+  if (!g) bodyCache.set(mo.id, (g = mo.tractor ? tractorGeometry(mo) : bodyGeometry(mo)));
   return g;
 }
 export function carWheel(r: number, style = 0) {
@@ -405,7 +440,11 @@ export function carFull(mo: CarModel) {
   let g = fullCache.get(mo.id);
   if (!g) {
     const parts = [carBody(mo)];
-    for (const w of wheelSpots(mo)) parts.push(carWheel(mo.r).clone().applyMatrix4(at(w.x, mo.r, w.z, 0, w.x < 0 ? Math.PI : 0)));
+    for (const w of wheelSpots(mo)) {
+      const q = carWheel(w.r, mo.tractor ? 5 : 0).clone().applyMatrix4(at(w.x, w.r, w.z, 0, w.x < 0 ? Math.PI : 0).scale(new THREE.Vector3(w.k, 1, 1)));
+      if (mo.tractor) { const c = q.getAttribute('cb'), y = new THREE.Color(TRACTOR_RIM); for (let i = 0; i < c.count; i++) if (c.getW(i) === K.Rim) c.setXYZW(i, y.r, y.g, y.b, K.Plate); } // cerchi gialli: colore proprio, non quello comune
+      parts.push(q);
+    }
     fullCache.set(mo.id, (g = mergeGeometries(parts, false)!));
   }
   return g;

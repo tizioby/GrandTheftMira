@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { ChunkManager } from '../world/chunks';
 import { TRAFFIC_ROADS, pickModel, type PropRenderer, type Props } from '../world/props';
 import { Car, WheelPool } from './car';
-import { MODELS } from './models';
+import { MODELS, PARKED } from './models';
 import { Beams } from '../world/night';
 import type { LineData } from '../world/terrain';
 import { buildRoadGraph, nodeKey, type RoadNode } from '../world/roadgraph';
@@ -71,7 +71,7 @@ export class Vehicles {
       const p = c.props;
       if (!p) continue;
       for (let i = 0; i < p.cars.length; i += 5) {
-        const d = Math.hypot(x - p.cars[i], z - p.cars[i + 1]) - MODELS[p.cars[i + 4]].W / 2;
+        const d = Math.hypot(x - p.cars[i], z - p.cars[i + 1]) - PARKED[p.cars[i + 4]].W / 2;
         if (d < (best?.d ?? r)) best = { props: p, i, d };
       }
     }
@@ -80,7 +80,7 @@ export class Vehicles {
 
   /** l'auto parcheggiata diventa un'auto vera (si può guidare) */
   takeParked(props: Props, i: number) {
-    const l = props.cars, mo = MODELS[l[i + 4]];
+    const l = props.cars, mo = PARKED[l[i + 4]];
     const car = this.add(new Car(mo, mo.paints[l[i + 3] % mo.paints.length]));
     car.place(l[i], l[i + 1], l[i + 2]);
     const solid = props.carSolids[i / 5];

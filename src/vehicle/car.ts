@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { addLod, shareGeometry, useLod } from '../world/lod';
 import type { ChunkManager } from '../world/chunks';
 import { resolveCircle } from '../world/collide';
-import { carBody, carExtras, carMaterial, carWheel, carWheelFar, wheelSpots, type CarModel, type CarLook } from './models';
+import { carBody, carExtras, carMaterial, carWheel, carWheelFar, wheelSpots, TRACTOR_RIM, type CarModel, type CarLook } from './models';
 import { PoliceKit } from './livery';
 import { FINISHES, COLORS_RIM, COLORS_STRIPE, HEADS, NEONS, PAINTS, rideHeight, tuning, type Mods } from './mods';
 
@@ -78,7 +78,7 @@ export class Car {
   private body: THREE.Mesh;
   private spin = 0;
   private near: number[][] = [];
-  private wheels: { x: number; z: number; front: boolean }[];
+  private wheels: ReturnType<typeof wheelSpots>;
   private circles: number[];
   private radius: number;
   /** ingombro attuale (rettangolo in pianta) per le collisioni degli altri */
@@ -114,6 +114,7 @@ export class Car {
     this.root.add(this.body);
     if (model.police) { this.kit = new PoliceKit(model); this.body.add(this.kit.root); }
     this.wheels = wheelSpots(model);
+    if (model.tractor) this.rimColor = new THREE.Color(TRACTOR_RIM);
     this.radius = model.W / 2 - 0.08;
     const off = model.L / 2 - this.radius;
     this.circles = [off, 0, -off];
@@ -225,14 +226,15 @@ export class Car {
   private static q = new THREE.Quaternion();
   private static e = new THREE.Euler(0, 0, 0, 'YXZ');
   private static p = new THREE.Vector3();
-  private static one = new THREE.Vector3(1, 1, 1);
+  private static size = new THREE.Vector3(1, 1, 1);
   /** mette le quattro ruote nel disegno comune */
   drawWheels(pool: WheelPool, far = false) {
     this.root.updateMatrixWorld();
     for (const w of this.wheels) {
-      Car.e.set(w.x < 0 ? -this.spin : this.spin, (w.front ? this.steer : 0) + (w.x < 0 ? Math.PI : 0), 0);
-      Car.m.compose(Car.p.set(w.x, this.model.r, w.z), Car.q.setFromEuler(Car.e), Car.one).premultiply(this.root.matrixWorld);
-      pool.add(this.model.r, Car.m, this.mods?.rim ?? 0, this.rimColor, far);
+      const spin = (this.spin * this.model.r) / w.r;
+      Car.e.set(w.x < 0 ? -spin : spin, (w.front ? this.steer : 0) + (w.x < 0 ? Math.PI : 0), 0);
+      Car.m.compose(Car.p.set(w.x, w.r, w.z), Car.q.setFromEuler(Car.e), Car.size.set(w.k, 1, 1)).premultiply(this.root.matrixWorld);
+      pool.add(w.r, Car.m, this.mods?.rim ?? (this.model.tractor ? 5 : 0), this.rimColor, far);
     }
   }
 
@@ -284,7 +286,7 @@ export function carSpecs(m: CarModel) {
     if (!t100 && v >= 100 / 3.6) t100 = t;
     if (Math.abs(v - before) < 1e-5) break;
   }
-  let s = 0, u = 100 / 3.6;
+  let s = 0, u = Math.min(v, 100 / 3.6); // chi non arriva a 100 frena dalla sua velocità massima
   while (u > 0) { u -= (BRAKE * m.brake + u * DRAG + ROLL) * dt; s += Math.max(0, u) * dt; }
   return { top: Math.round(v * 3.6), t100: t100 || null, stop: Math.round(s), handling: m.grip * m.steerK, mass: m.mass };
 }

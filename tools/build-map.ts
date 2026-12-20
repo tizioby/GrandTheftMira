@@ -8,6 +8,7 @@ import { buildVillas } from './villas.ts';
 import { buildCemeteries } from './cemeteries.ts';
 import { buildSports } from './sports.ts';
 import { buildServices } from './services.ts';
+import { buildCountry, type Land, type RoadWay } from './country.ts';
 
 const CHUNK = 100;
 const ORIGIN_NAME = 'Piazza Nove Martiri'; // centro di Mira, sul Naviglio
@@ -171,6 +172,8 @@ function buildingInfo(tags: Tags, a: number, id: string) {
   return { kind, levels, height: r2(height), roof, color: Math.floor(rnd * 1000) };
 }
 let nb = 0;
+/** edifici che country.ts riconosce dall'etichetta (`o`, tolta lì) */
+const TOLD = new Set(['farm_auxiliary', 'storage_tank', 'greenhouse', 'transformer_tower', 'construction']);
 const addBuilding = (ring: Ring, tags: Tags, id: string) => {
   ring = openRing(ring);
   if (ring.length < 3) return;
@@ -180,7 +183,7 @@ const addBuilding = (ring: Ring, tags: Tags, id: string) => {
   const c = centroid(ring);
   if (!inRegion(c[0], c[1])) return;
   const info = buildingInfo(tags, a, id);
-  getChunk(ckey(c[0], c[1])).buildings.push({ p: flat(ring), h: info.height, l: info.levels, k: info.kind, r: info.roof, c: info.color, ...(tags.name ? { n: tags.name } : {}) });
+  getChunk(ckey(c[0], c[1])).buildings.push({ p: flat(ring), h: info.height, l: info.levels, k: info.kind, r: info.roof, c: info.color, ...(tags.name ? { n: tags.name } : {}), ...(TOLD.has(tags.building) ? { o: tags.building } : {}) });
   nb++;
 };
 
@@ -459,9 +462,22 @@ buildSports(chunks, CHUNK, BOUNDS, (ring) => addPolygon(ring, [], (c, p) => c.wa
 // ---------- servizi: benzinai, supermercati, parcheggi, scuole ----------
 buildServices(chunks, CHUNK, (ring, t) => addPolygon(ring, [], (c, p) => c.areas.push(p), { t }));
 
+// ---------- campagna e zona industriale ----------
+{
+  const LAND = new Set(['vineyard', 'orchard', 'plant_nursery', 'greenhouse_horticulture', 'farmyard', 'farmland', 'industrial', 'construction']), land: Land[] = [], lanes: RoadWay[] = [];
+  for (const { nds, tags: t } of ways.values()) {
+    const k = t.building === 'construction' ? 'b_construction' : LAND.has(t.landuse) ? t.landuse : '';
+    if (k) { const p = openRing(wayPts(nds)); if (p.length > 2) land.push({ k, p }); }
+    else if (t.highway && ROAD_W[t.highway] && t.area !== 'yes') lanes.push({ p: wayPts(nds), t: t.highway, w: Number(t.width) || ROAD_W[t.highway] * (t.lanes ? Math.max(0.8, Number(t.lanes) / 2) : 1), sw: SIDEWALK.has(t.highway), n: t.name, round: t.junction === 'roundabout' });
+  }
+  buildCountry(chunks, CHUNK, land, lanes);
+}
+
 // ---------- scrittura ----------
 rmSync('public/map', { recursive: true, force: true });
 mkdirSync('public/map', { recursive: true });
+// anche i quadrati senza niente dentro: senza blocco non c'è suolo e si vedrebbe il cielo
+for (let i = Math.round(BOUNDS[0] / CHUNK); i <= Math.round(BOUNDS[2] / CHUNK); i++) for (let j = Math.round(BOUNDS[1] / CHUNK); j <= Math.round(BOUNDS[3] / CHUNK); j++) getChunk(`${i}_${j}`);
 const keys = [...chunks.keys()].sort();
 // i blocchi sono raggruppati in regioni da REGION×REGION (1 km²): pochi file, scaricati solo quando servono
 const REGION = 10;

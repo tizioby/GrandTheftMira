@@ -7,7 +7,7 @@ const ALL = MODELS.map(carSpecs);
 const span = (f: (s: ReturnType<typeof carSpecs>) => number) => { const v = ALL.map(f); return [Math.min(...v), Math.max(...v)]; };
 const R = { top: span((s) => s.top), t100: span((s) => s.t100 ?? 30), stop: span((s) => s.stop), handling: span((s) => s.handling), mass: span((s) => s.mass) };
 const bar = (v: number, [lo, hi]: number[], invert = false) => {
-  const k = (v - lo) / (hi - lo || 1);
+  const k = Math.min(1, Math.max(0, (v - lo) / (hi - lo || 1))); // i trattori sono fuori scala
   return 0.12 + 0.88 * (invert ? 1 - k : k);
 };
 

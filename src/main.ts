@@ -362,6 +362,7 @@ let paintBefore = 0;
 function enterGarage(d: ShopDoor) {
   const c = car!;
   if (police.stars && police.seen) { showToast('Prima semina la polizia'); return; }
+  if (c.model.tractor) { showToast('Qui i trattori non li prendono'); return; }
   paintBefore = c.paint.getHex();
   garageNow = d;
   // si registra solo da Nicolò

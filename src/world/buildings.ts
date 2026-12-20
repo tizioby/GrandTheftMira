@@ -8,7 +8,7 @@ import { BOXES } from './servicesdata';
 import { villaColor, frontWidth, type Villa } from './villas';
 
 export interface ShopData { t: string; n: string; x: number; z: number; /** campate in più della vetrina, prima e dopo la porta (shopfront.ts) */ l?: number; r?: number }
-export interface BuildingData { /** stile di un luogo speciale (landmarks.ts); 'no' = lo disegna il luogo stesso, qui resta solo l'ingombro */ st?: 'no' | 'fabbrica' | 'loculi' | 'villa' | 'forte' | 'box'; /** supermercato o centro commerciale: indice in BOXES (servicesdata.ts) */ bx?: number; /** villa o luogo storico (villas.ts) */ v?: Villa; p: number[]; h: number; l: number; k: string; r: string; c: number; n?: string; s?: ShopData; /** altri negozi (centri commerciali) */ ss?: ShopData[] }
+export interface BuildingData { /** stile di un luogo speciale (landmarks.ts); 'no' = lo disegna il luogo stesso, qui resta solo l'ingombro */ st?: 'no' | 'fabbrica' | 'loculi' | 'villa' | 'forte' | 'box' | /** campagna e industria (country.ts) */ 'camp'; /** cosa disegna country.ts: tipo e misure */ cy?: (string | number)[]; /** supermercato o centro commerciale: indice in BOXES (servicesdata.ts) */ bx?: number; /** villa o luogo storico (villas.ts) */ v?: Villa; p: number[]; h: number; l: number; k: string; r: string; c: number; n?: string; s?: ShopData; /** altri negozi (centri commerciali) */ ss?: ShopData[] }
 
 /** ingresso del negozio: lato e campata del piano terra più vicini al punto OSM (stessa logica per mesh e interazione) */
 export function shopDoor(b: BuildingData, s = b.s) {
@@ -63,7 +63,7 @@ export interface BuildingGeos { walls: THREE.BufferGeometry | null; roofs: THREE
 export function* buildBuildings(list: BuildingData[], lod: 0 | 1, special?: (walls: GeoBuilder, roofs: GeoBuilder, facade: GeoBuilder) => Generator<void, void>): Generator<void, BuildingGeos> {
   const walls = new GeoBuilder(), roofs = new GeoBuilder(), facade = new GeoBuilder();
   for (const b of list) {
-    if (b.st === 'no') continue;
+    if (b.st === 'no' || b.st === 'camp') continue;
     const ring = simplify(ccw(toPts(b.p)));
     if (ring.length < 3) continue;
     const rand = rng(b.c + ring.length * 7);

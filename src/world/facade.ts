@@ -6,8 +6,10 @@ export const TILE = { WIN: 0, WIN_CLOSED: 1, DOOR: 2, SHOP: 3, SHUTTER: 4, STONE
   // luoghi speciali (kit.ts)
   TALL: 8, ARCH: 9, CLOCK: 10, PORTAL: 11, FLAGS: 12, SIGNS: 13, BELL: 14, WATER: 15, METAL: 16, ROSE: 17, ARCADE: 18, NICHES: 19,
   // negozi e servizi (shopfront.ts, services.ts)
-  V_BAR: 20, V_REST: 21, V_FOOD: 22, V_PHARM: 23, V_TABAC: 24, V_GOODS: 25, V_CLOTH: 26, V_HAIR: 27, V_GUNS: 28, V_JEWEL: 29, V_BANK: 30, GDOOR: 31, SUPER: 32, SCHOOL: 33, BLADES: 34, GOODS: 35 } as const;
-const COLS = 4, ROWS = 9, S = 256;
+  V_BAR: 20, V_REST: 21, V_FOOD: 22, V_PHARM: 23, V_TABAC: 24, V_GOODS: 25, V_CLOTH: 26, V_HAIR: 27, V_GUNS: 28, V_JEWEL: 29, V_BANK: 30, GDOOR: 31, SUPER: 32, SCHOOL: 33, BLADES: 34, GOODS: 35,
+  // campagna e zona industriale (country.ts): vetro delle serre, fianchi dei container, segnali e vetri, paglia/assi/giornali
+  GLASS: 36, CONT: 37, ROAD: 38, FARM: 39 } as const;
+const COLS = 4, ROWS = 10, S = 256;
 
 /** finestra accesa di notte (una su tre circa): un intero sommato a u, che non cambia il disegno ma si legge nello shader */
 export function litUV(r: [number, number, number, number], p: number[]): [number, number, number, number] {
@@ -198,6 +200,40 @@ export function makeFacadeAtlas() {
     rough(x, y, S, S, 200); const D = (qx: number, qy: number, base: string, cs: string[], r: number) => { g.fillStyle = base; g.fillRect(x + qx, y + qy, 128, 128); for (let i = 0; i < 110; i++) { const a = (i * 37) % 128, b = (i * 61 + (i >> 3) * 17) % 128; g.fillStyle = cs[(Math.floor(a / 43) + Math.floor(b / 64) * 2) % cs.length]; g.beginPath(); g.arc(x + qx + 5 + a * 0.92, y + qy + 5 + b * 0.92, r, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(x + qx + 3 + a * 0.92, y + qy + 3 + b * 0.92, r * 0.4, 0, 7); g.fill(); } };
     D(0, 0, '#7a3d1a', ['#e8842a', '#c9302c', '#e9c53a', '#8fb53c'], 7); D(128, 0, '#22401f', ['#3f8f3a', '#c8352c', '#6aa84a', '#8a3f78', '#e07a2c'], 7); D(0, 128, '#2f5a2c', ['#e0567c', '#f2d24a', '#f4f0ee', '#b04ab8', '#e8482f'], 5); D(128, 128, '#8a6238', ['#d9a55a', '#f0d890', '#b8763a', '#efe2b8'], 10);
     g.fillStyle = 'rgba(60,38,18,.9)'; for (const q of [0, 128]) for (const p of [0, 128]) { g.fillRect(x + q, y + p + 61, 128, 6); g.fillRect(x + q + 40, y + p, 5, 128); g.fillRect(x + q + 84, y + p, 5, 128); }
+  });
+
+  // serra: piante dietro il vetro, montanti bianchi
+  tile(TILE.GLASS, (x, y) => {
+    const q = g.createLinearGradient(0, y, 0, y + S); q.addColorStop(0, '#cfe3e2'); q.addColorStop(0.55, '#a9c8bf'); q.addColorStop(1, '#5f8a5c'); g.fillStyle = q; g.fillRect(x, y, S, S); rough(x, y, S, S, 60);
+    for (let i = 0; i < 90; i++) { g.fillStyle = ['rgba(62,110,52,.45)', 'rgba(96,150,70,.4)', 'rgba(40,84,44,.4)', 'rgba(200,70,50,.35)'][i % 9 === 8 ? 3 : i % 3]; g.beginPath(); g.arc(x + ((i * 97) % 256), y + 150 + ((i * 53) % 100), 6 + (i % 7), 0, 7); g.save(); g.beginPath(); g.rect(x, y, S, S); g.clip(); g.beginPath(); g.arc(x + ((i * 97) % 256), y + 150 + ((i * 53) % 100), 6 + (i % 7), 0, 7); g.fill(); g.restore(); }
+    g.fillStyle = '#eef1ee'; for (let i = 0; i <= 4; i++) g.fillRect(x + Math.min(i * 64, S - 5) - (i ? 2 : 0), y, 5, S); for (const v of [0, 84, 168, 250]) g.fillRect(x, y + v, S, 6);
+  });
+  // container: fianco in lamiera grecata, un colore per striscia
+  tile(TILE.CONT, (x, y) => ['#a83a2c', '#2b5d8c', '#3f7a52', '#c8752a'].forEach((c, i) => {
+    const b = y + i * 64; g.fillStyle = c; g.fillRect(x, b, S, 64); rough(x, b, S, 64, 150); for (let j = 0; j < 32; j++) { g.fillStyle = j % 2 ? 'rgba(0,0,0,.2)' : 'rgba(255,255,255,.1)'; g.fillRect(x + j * 8, b + 4, 4, 56); }
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, b, S, 3); g.fillRect(x, b + 60, S, 4); g.fillRect(x, b, 4, 64); g.fillRect(x + S - 4, b, 4, 64);
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.font = 'bold 22px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(['LAGUNA', 'ADRIA LINE', 'BRENTA', 'DOGE'][i], x + 150, b + 30);
+  }));
+  tile(TILE.ROAD, (x, y) => {
+    g.textAlign = 'center'; g.textBaseline = 'middle'; rough(x, y, S, S, 130);
+    g.fillStyle = '#c01c22'; g.fillRect(x, y, 128, 128); g.fillStyle = '#ffffff'; g.font = 'bold 50px Arial, sans-serif'; g.fillText('STOP', x + 64, y + 66, 112);
+    g.fillStyle = '#1d57a8'; g.fillRect(x + 128, y, 128, 128); g.strokeStyle = g.fillStyle = '#ffffff'; g.lineWidth = 13;
+    for (let i = 0; i < 3; i++) { const a = i * 2.094; g.beginPath(); g.arc(x + 192, y + 64, 38, a + 0.35, a + 1.6); g.stroke(); const e = a + 0.2, X = x + 192 + Math.cos(e) * 38, Y = y + 64 + Math.sin(e) * 38; g.save(); g.translate(X, Y); g.rotate(e); g.beginPath(); g.moveTo(-17, 8); g.lineTo(17, 8); g.lineTo(0, -16); g.fill(); g.restore(); }
+    g.fillStyle = '#1d57a8'; g.fillRect(x, y + 128, 128, 128); g.fillStyle = '#ffffff'; g.fillRect(x + 22, y + 152, 84, 70); g.fillStyle = '#1d57a8'; g.fillRect(x + 30, y + 166, 68, 26); g.fillStyle = '#17181a'; for (const q of [42, 86]) { g.beginPath(); g.arc(x + q, y + 224, 10, 0, 7); g.fill(); }
+    glass(x + 128, y + 128, 128, 128); g.fillStyle = 'rgba(188,212,220,.68)'; g.fillRect(x + 128, y + 128, 128, 128); g.strokeStyle = '#2f3b40'; g.lineWidth = 6; g.strokeRect(x + 131, y + 131, 122, 122);
+  });
+  tile(TILE.FARM, (x, y) => {
+    rough(x, y, S, S, 220); const R = (i: number) => Math.abs(Math.sin(i * 127.1) * 43758.5) % 1;
+    // paglia con gli spaghi
+    g.fillStyle = '#cfa94f'; g.fillRect(x, y, 128, 128); g.lineWidth = 2; for (let i = 0; i < 260; i++) { g.strokeStyle = ['#e6c878', '#b48a36', '#f0d998', '#9a742c'][i % 4]; const a = x + 4 + R(i) * 112, b = y + 4 + R(i + 500) * 118; g.beginPath(); g.moveTo(a, b); g.lineTo(a + 4 + R(i + 900) * 8, b + (R(i + 700) - 0.5) * 6); g.stroke(); }
+    g.fillStyle = 'rgba(70,48,18,.5)'; for (const q of [40, 84]) g.fillRect(x, y + q, 128, 4); for (const q of [0, 64]) g.fillRect(x + q, y, 3, 128);
+    // balla tonda vista dal fianco
+    g.fillStyle = '#c9a24a'; g.fillRect(x + 128, y, 128, 128); g.lineWidth = 3; for (let r = 4; r < 62; r += 5) { g.strokeStyle = r % 2 ? '#a57c30' : '#e3c472'; g.beginPath(); g.arc(x + 192, y + 64, r, r, r + 5.6); g.stroke(); }
+    // portone di assi
+    for (let i = 0; i < 8; i++) { g.fillStyle = ['#6b4a2c', '#74512f', '#634426', '#7a5634'][i % 4]; g.fillRect(x + i * 16, y + 128, 15, 128); } g.fillStyle = '#2a1c10'; for (let i = 0; i < 9; i++) g.fillRect(x + i * 16 - 1, y + 128, 2, 128); g.fillStyle = '#4b3320'; g.fillRect(x, y + 146, 128, 12); g.fillRect(x, y + 224, 128, 12); g.fillRect(x + 61, y + 128, 6, 128);
+    // giornali e riviste
+    g.fillStyle = '#2b2a28'; g.fillRect(x + 128, y + 128, 128, 128); rough(x + 128, y + 128, 128, 128, 30);
+    for (let i = 0; i < 30; i++) { const a = x + 132 + (i % 6) * 21, b = y + 131 + Math.floor(i / 6) * 25; g.fillStyle = ['#d8402f', '#f2ead8', '#2f7fb0', '#e8b53a', '#f2ead8', '#7a3f8a', '#3f8f5a'][(i * 5) % 7]; g.fillRect(a, b, 18, 22); g.fillStyle = 'rgba(20,20,20,.75)'; g.fillRect(a + 2, b + 2, 14, 4); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(a + 3, b + 9, 12, 9); }
   });
 
   const map = new THREE.CanvasTexture(c);

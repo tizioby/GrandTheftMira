@@ -9,7 +9,7 @@ import { skyData } from './sky';
 import { poolMaterial, haloMaterial } from './night';
 import { pointInPoly } from './geo';
 import { WATER_Y, type LineData, type PolyData } from './terrain';
-import { MODELS, carFull, carMaterial } from '../vehicle/models';
+import { MODELS, PARKED, carFull, carMaterial } from '../vehicle/models';
 
 export interface Props {
   /** x, z, rotazione, scala, variante */
@@ -24,6 +24,8 @@ export interface Props {
   carSolids: number[][];
   /** x, z, rotazione, colore */
   boats: number[];
+  /** filari di vite, frutta e vivai (country.ts), pezzi da 8 m: x, z, rotazione, scala */
+  vines: number[];
   /** ingombri per le collisioni (tronchi, pali, auto) */
   solids: number[][];
 }
@@ -69,7 +71,7 @@ const NO_LAMP = new Set(['track', 'steps', 'path', 'footway', 'cycleway', 'motor
  */
 export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: number, size: number, px: Uint8ClampedArray, res: number): Props {
   const rnd = mulberry(i * 73856093 ^ j * 19349663);
-  const P: Props = { trees: [], bushes: [], lamps: [], benches: [], bins: [], cars: [], carSolids: [], boats: [], solids: [] };
+  const P: Props = { trees: [], bushes: [], lamps: [], benches: [], bins: [], cars: [], carSolids: [], boats: [], vines: [], solids: [] };
   const idx = (x: number, z: number) => {
     const a = Math.floor(((x - x0) / size) * res), b = Math.floor(((z - z0) / size) * res);
     return a < 0 || b < 0 || a >= res || b >= res ? -1 : (b * res + a) * 4;
@@ -285,6 +287,33 @@ function leafTexture(hue: number) {
   return t;
 }
 
+/** pezzo di filare: tronchi, pali, fili e foglie disegnati su una striscia trasparente (8 m x 1,9 m) */
+function vineTexture() {
+  const W = 1024, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d')!, rnd = mulberry(77);
+  g.strokeStyle = '#8a8a84'; g.lineWidth = 2; for (const y of [60, 120]) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  g.fillStyle = '#8d8371'; for (const x of [4, 516]) g.fillRect(x, 0, 11, H);
+  g.strokeStyle = '#4b3626'; g.lineCap = 'round'; for (let i = 0; i < 8; i++) { const x = 64 + i * 128; g.lineWidth = 11; g.beginPath(); g.moveTo(x, H); g.quadraticCurveTo(x + (rnd() - 0.5) * 30, 190, x + 4, 120); g.stroke(); g.lineWidth = 6; g.beginPath(); g.moveTo(x - 58, 112); g.lineTo(x + 58, 118); g.stroke(); }
+  for (let k = 0; k < 2600; k++) {
+    const x = rnd() * W, y = 14 + Math.pow(rnd(), 1.15) * 150 + Math.sin(x / 40) * 8, l = 22 + rnd() * 26, s = 7 + rnd() * 8;
+    g.fillStyle = `hsl(${78 + rnd() * 30}, ${42 + rnd() * 24}%, ${l}%)`; for (const X of [x, x - W, x + W]) { g.beginPath(); g.ellipse(X, y, s, s * 0.72, rnd() * 3, 0, 7); g.fill(); }
+  }
+  for (let k = 0; k < 26; k++) { const x = 20 + rnd() * (W - 40), y = 130 + rnd() * 34; for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#3c2348' : '#573463'; g.beginPath(); g.arc(x + (i % 3) * 6 - 6, y + Math.floor(i / 3) * 6, 4.4, 0, 7); g.fill(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping;
+  return t;
+}
+/** due strisce appena inclinate e una fascia di foglie sopra: sei triangoli */
+function vineGeometry() {
+  const q = (lean: number, z: number, h: number, v0: number) => { const p = new THREE.PlaneGeometry(8, h); p.translate(0, h / 2, 0); p.rotateX(lean); p.translate(0, 0, z); const uv = p.getAttribute('uv'); for (let i = 0; i < 4; i++) uv.setY(i, v0 + uv.getY(i) * (1 - v0)); return part(p, 0xffffff); };
+  const top = q(Math.PI / 2, -0.3, 0.6, 0.62); top.translate(0, 1.5, 0);
+  const geo = merge([q(0.1, -0.06, 1.9, 0), q(-0.1, 0.06, 1.9, 0), top]), nor = geo.getAttribute('normal');
+  // luce dall'alto, morbida; più in ombra verso il basso, come le chiome degli alberi
+  const py = geo.getAttribute('position'), col = new Float32Array(nor.count * 3);
+  for (let i = 0; i < nor.count; i++) { const z = nor.getZ(i) * 0.5; nor.setXYZ(i, 0, 0.87, z); col.fill(0.42 + 0.34 * Math.min(1, py.getY(i) / 1.9), i * 3, i * 3 + 3); }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+
 /** chioma fatta di ciuffi di foglie piatti, con normali "a sfera" per una luce morbida e piena */
 function canopy(cx: number, cy: number, rx: number, ry: number, rz: number, cards: number, cardSize: number, seed: number) {
   const rnd = mulberry(seed);
@@ -382,6 +411,9 @@ export class PropRenderer {
     // cespugli
     this.kind([this.inst(canopy(0, 0.6, 0.95, 0.7, 0.95, 12, 1.3, 7), leaves(92), false)], { range: 110, stride: 4, list: (p) => p.bushes, scale: true, colors: treeTints });
 
+    const vine = new THREE.MeshStandardMaterial({ map: vineTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.95, vertexColors: true, alphaToCoverage: true });
+    this.kind([this.inst(vineGeometry(), vine, true)], { range: 220, stride: 4, list: (p) => p.vines, scale: true, colors: treeTints });
+
     const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 });
     // lampione: palo verde scuro con braccio verso la strada
     const pole = 0x2c3530, lamp = merge([
@@ -430,7 +462,7 @@ export class PropRenderer {
     if (this.carsReady) return;
     this.carsReady = true;
     const mat = carMaterial();
-    MODELS.forEach((mo, i) => {
+    PARKED.forEach((mo, i) => {
       const inst = this.inst(addLod(shareGeometry(carFull(mo)), 0.25, 'cb'), mat, true);
       useLod(inst, 18);
       this.kind([inst], { range: 150, stride: 5, list: (p) => p.cars, variant: i, colors: mo.paints.map((c) => new THREE.Color(c)), bigShadow: true });

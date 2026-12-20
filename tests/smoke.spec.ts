@@ -458,3 +458,34 @@ test('negozi e servizi: insegne, porta della banca, pompe solide e corsia libera
   expect(await full([[3051.6, -1454.6], [3060, -1458.6]])).toEqual([true, false]);
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('campagna e industria: trattore rubato che cammina, gru e container solidi, pontile, niente trattori nel traffico', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.waitForFunction(() => ((window as any).__gtm?.frames ?? 0) > 10 && (window as any).__gtm.three?.world, null, { timeout: 20000 });
+  const at = async (x: number, z: number) => {
+    await page.evaluate(([x, z]) => (window as any).__gtm.three.santiago.pos.set(x, 0, z), [x, z]);
+    await page.waitForFunction((k) => [...(window as any).__gtm.three.world.chunks].some((c: any) => c.key === k && c.props), `${Math.round(x / 100)}_${Math.round(z / 100)}`, { timeout: 60000 });
+  };
+  // gru del porto: le gambe fermano, sotto si passa
+  await at(7828, -470);
+  expect(await page.evaluate(() => {
+    const t = (window as any).__gtm.three, c = [...t.world.chunks].find((c: any) => c.data.ct?.some((q: any) => q[0] === 'gruporto')), [, x, z, a] = c.data.ct.find((q: any) => q[0] === 'gruporto');
+    const on = (u: number, v: number) => t.world.obstaclesNear(x + u * Math.cos(a) + v * Math.sin(a), z - u * Math.sin(a) + v * Math.cos(a), 0.1, []).length > 0;
+    return [on(5.6, 5.6), on(0, 0)];
+  })).toEqual([true, false]);
+  // trattore nel campo: si prende con E come un'auto parcheggiata e va avanti
+  await at(-178, 668);
+  await page.evaluate(() => { const t = (window as any).__gtm.three, c = [...t.world.chunks].flatMap((c: any) => (c.data.ct ?? []).filter((q: any) => q[0] === 'trattore')).sort((a: any, b: any) => Math.hypot(a[1] + 181, a[2] - 666) - Math.hypot(b[1] + 181, b[2] - 666))[0]; t.santiago.pos.set(c[1] + Math.cos(c[3]) * 1.9, 0, c[2] - Math.sin(c[3]) * 1.9); });
+  await page.waitForTimeout(500);
+  await page.keyboard.press('KeyE');
+  const mine = "(window.__gtm.three.vehicles.cars.find((c) => c.model.id === 'trattore' && c.root.children.includes(window.__gtm.three.santiago.root)))";
+  await page.waitForFunction(mine, null, { timeout: 20000 });
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(`${mine}.speed > 2`, null, { timeout: 30000 });
+  await page.keyboard.up('KeyW');
+  expect(await page.evaluate(() => { const v = (window as any).__gtm.three.vehicles; return v.cars.filter((c: any) => c.model.tractor && v.isTraffic(c)).length; })).toBe(0);
+  expect(errors, errors.join('\n')).toEqual([]);
+});

@@ -4,7 +4,7 @@ import type { LineData } from './terrain';
 
 const BASE = import.meta.env.BASE_URL;
 const REGION = 1000;
-const SKIP = new Set(['steps', 'rail', 'construction']);
+const SKIP = new Set(['steps', 'rail', 'construction', 'pier']);
 
 interface Node { x: number; z: number; links: Node[]; len: number[] }
 type Region = Record<string, { roads?: LineData[] }>;

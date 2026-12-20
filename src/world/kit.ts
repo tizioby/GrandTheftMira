@@ -115,6 +115,18 @@ export class Kit {
       }
     }
   }
+  /** cilindro coricato da (x0, z0) a (x1, z1), asse alla quota y; `caps`: chiuso ai capi */
+  pipe(x0: number, z0: number, x1: number, z1: number, y: number, r: number, n: number, color: number, caps = true) {
+    if (!this.fine) n = Math.max(5, Math.round(n * 0.6));
+    this.walls.color = lin(color);
+    const L = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / L, dz = (z1 - z0) / L;
+    const N = (t: number): [number, number, number] => [-dz * Math.sin(t), Math.cos(t), dx * Math.sin(t)], P = (e: number, t: number) => { const q = N(t); return this.p((e ? x1 : x0) + q[0] * r, y + q[1] * r, (e ? z1 : z0) + q[2] * r); };
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2, A = N(a), B = N(b), u0 = (i * r * 6.28) / n / UV, u1 = ((i + 1) * r * 6.28) / n / UV;
+      this.walls.smooth([P(0, a), P(0, b), P(1, b), P(1, a)], [this.n(...A), this.n(...B), this.n(...B), this.n(...A)], [[u0, 0], [u1, 0], [u1, L / UV], [u0, L / UV]]);
+    }
+    if (caps) for (const e of [0, 1]) this.walls.poly(Array.from({ length: n }, (_, i) => P(e, (i / n) * Math.PI * 2)), Array.from({ length: n - 2 }, (_, i) => [0, i + 1, i + 2]).flat(), this.n(e ? dx : -dx, 0, e ? dz : -dz), (p) => [(p[0] + p[2]) / UV, p[1] / UV]);
+  }
   cyl(x: number, y: number, z: number, r: number, h: number, n: number, color: number, r1 = r) { this.lathe(x, y, z, r1 > 0.01 ? [[r, 0], [r1, h], [0, h]] : [[r, 0], [0, h]], n, color); }
   dome(x: number, y: number, z: number, r: number, h: number, n: number, color: number) {
     const m = this.fine ? 5 : 3;

@@ -13,10 +13,11 @@ import { groundMaterial } from './materials';
 import { GroundPool, Pool, SignPool, type Piece } from './pool';
 import { clearShops, layShops, shopMarks, shopSigns, spanShops } from './shopfront';
 import { dressServices, serviceMarks, serviceSigns, type School } from './services';
+import { countryMarks, countrySigns, dressCountry, type Thing } from './country';
 import type { Materials } from './materials';
 import { placeProps, type Props } from './props';
 
-interface ChunkData { buildings: BuildingData[]; roads: LineData[]; water: (PolyData | LineData)[]; areas: PolyData[]; rails: LineData[]; bridges?: Fence[]; cabins?: Cabin[]; cem?: Cemetery; sp?: Sport[]; /** posti auto e ingressi delle scuole (services.ts) */ pk?: number[]; sch?: School[]; /** giardini delle ville: niente decorazioni a caso */ clear?: number[][] }
+interface ChunkData { buildings: BuildingData[]; roads: LineData[]; water: (PolyData | LineData)[]; areas: PolyData[]; rails: LineData[]; bridges?: Fence[]; cabins?: Cabin[]; cem?: Cemetery; sp?: Sport[]; /** posti auto e ingressi delle scuole (services.ts) */ pk?: number[]; sch?: School[]; /** campagna e industria (country.ts) */ ct?: Thing[]; vy?: number[]; /** giardini delle ville: niente decorazioni a caso */ clear?: number[][] }
 interface MapIndex { chunk: number; region: number; bounds: [number, number, number, number]; chunks: string[] }
 
 /** fin dove gli edifici hanno finestre scavate e cornici: meno col raggio visivo corto del telefono */
@@ -199,7 +200,7 @@ export class ChunkManager {
       tagPlaces(data.buildings); spanShops(data.buildings, near);
       const c = new Chunk(key, i, j, S, data);
       c.marks = landmarksOf(key, data);
-      c.marks.push(...serviceMarks(key, data));
+      c.marks.push(...serviceMarks(key, data), ...countryMarks(key, data));
       c.near = near; c.nearBridges = nearBridges;
       this.loaded.set(key, c);
       this.baseQueue.push(c);
@@ -268,7 +269,7 @@ export class ChunkManager {
     dressLandmarks(props, c.x0, c.z0, S, d.buildings, d.clear, d.cem, d.sp);
     if (d.bridges || c.nearBridges.length) clearBridges(props, [...(d.bridges ?? []), ...c.nearBridges]);
     if (d.bridges || d.cabins) props.solids.push(...bridgeSolids(d.bridges ?? [], d.cabins ?? []));
-    clearShops(props, d.buildings); dressServices(props, c.key, d);
+    clearShops(props, d.buildings); dressServices(props, c.key, d); dressCountry(props, d);
     yield 'decorazioni';
     if (splat.water) {
       // fondale scuro sotto i buchi
@@ -280,6 +281,7 @@ export class ChunkManager {
     const asphalt = new GeoBuilder(), paving = new GeoBuilder(), rails = new GeoBuilder();
     const rank = (t?: string) => ['primary', 'secondary', 'tertiary'].indexOf(t ?? '') + 1;
     for (const r of d.roads) {
+      if (r.t === 'pier') continue; // pontile: lo disegna country.ts
       const minor = r.t === 'footway' || r.t === 'path' || r.t === 'cycleway' || r.t === 'steps' || r.t === 'pedestrian';
       if (minor) { ribbon(paving, r, r.w, ROAD_Y - 0.01, 2.5); continue; }
       ribbon(asphalt, r, r.w, ROAD_Y + rank(r.t) * 0.002, 6);
@@ -293,7 +295,7 @@ export class ChunkManager {
     const wet = (x: number, z: number) => !!splat.water && splat.water[Math.min(SPLAT_RES - 1, Math.floor(((z - c.z0) / S) * SPLAT_RES)) * SPLAT_RES + Math.min(SPLAT_RES - 1, Math.floor(((x - c.x0) / S) * SPLAT_RES))] === 1;
     const fronts = yield* layShops(d.buildings, c.near, d.roads, props, (x, z) => x >= c.x0 && z >= c.z0 && x < c.x0 + S && z < c.z0 + S, wet);
     c.shops = fronts.map((q) => q.d); c.marks.push(...shopMarks(c.key, fronts));
-    for (const s of [...shopSigns(fronts), ...serviceSigns(c.key, d)]) { this.signs.add(c, s); yield 'insegne'; }
+    for (const s of [...shopSigns(fronts), ...serviceSigns(c.key, d), ...countrySigns(d)]) { this.signs.add(c, s); yield 'insegne'; }
 
     // acqua
     const surf = new GeoBuilder(), banks = new GeoBuilder();
