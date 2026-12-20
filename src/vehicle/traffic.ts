@@ -12,7 +12,7 @@ import type { LineData } from '../world/terrain';
 import { buildRoadGraph, nodeKey, type RoadNode } from '../world/roadgraph';
 
 type Node = RoadNode;
-interface Ai { from: Node; to: Node; w: number; turn: number; stuck: number }
+interface Ai { from: Node; to: Node; w: number; turn: number; stuck: number; /** secondi in cui ignora gli ostacoli piccoli (era incastrata) */ free?: number; wedge?: number }
 
 const MAX_TRAFFIC = 14;
 const SPAWN_MIN = 70, SPAWN_MAX = 170, DESPAWN = 230;
@@ -31,7 +31,16 @@ export class Vehicles {
   /** chiamato quando Santiago prende un'auto del traffico: il guidatore scende */
   onDriverOut?: (car: Car) => void;
 
+  /** la città senza ostacoli piccoli (restano edifici e auto), per chi si è incastrato */
+  private soft: ChunkManager;
   constructor(private world: ChunkManager, private props: PropRenderer) {
+    this.soft = Object.create(world, {
+      obstaclesNear: { value: (x: number, z: number, r: number, out: number[][] = []) => {
+        world.buildingsNear(x, z, r, out);
+        for (const p of world.dynamic) if (Math.abs(p[0] - x) < r + 6 && Math.abs(p[1] - z) < r + 6) out.push(p);
+        return out;
+      } },
+    });
     this.root.name = 'auto';
     this.root.add(this.pool.root, this.beams.mesh);
   }
@@ -210,7 +219,11 @@ export class Vehicles {
       handbrake: want < 0.3 && v < 1,
     };
     // lontano dalla vista non serve la fisica completa
-    c.update(dt, input, this.world);
+    const hits = c.hits;
+    c.update(dt, input, (ai.free ?? 0) > 0 ? this.soft : this.world);
+    // incastrata contro lo spigolo di un parapetto, un palo, una panchina: per un paio di secondi ci passa
+    ai.wedge = c.hits > hits && Math.abs(c.speed) < 2.5 ? (ai.wedge ?? 0) + dt : Math.max(0, (ai.wedge ?? 0) - dt);
+    if (ai.wedge > 0.8) { ai.free = 2.5; ai.wedge = 0; } else if (ai.free) ai.free = Math.max(0, ai.free - dt);
     // bloccata a lungo (incastrata o in coda): sparisce quando nessuno la vede
     ai.stuck = v < 0.5 && want > 1 ? ai.stuck + dt : 0;
     if (ai.stuck > 10 && dist > 40) this.remove(c);

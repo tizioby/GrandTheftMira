@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GeoBuilder, pointInPoly } from './geo';
 import { buildBuildings, shopDoor, shopDoors, type BuildingData, type BuildingGeos } from './buildings';
 import { tagPlaces } from './places';
+import { buildBridges, bridgeSolids, clearBridges, type Fence, type Cabin } from './bridges';
 import { landmarksOf, buildLandmarks, dressLandmarks, type Landmark } from './landmarks';
 import { ribbon, waterPoly, groundSplat, SPLAT_RES, WATER_Y, ROAD_Y, type LineData, type PolyData } from './terrain';
 import { groundMaterial } from './materials';
@@ -11,7 +12,7 @@ import { GroundPool, Pool, type Piece } from './pool';
 import type { Materials } from './materials';
 import { placeProps, type Props } from './props';
 
-interface ChunkData { buildings: BuildingData[]; roads: LineData[]; water: (PolyData | LineData)[]; areas: PolyData[]; rails: LineData[] }
+interface ChunkData { buildings: BuildingData[]; roads: LineData[]; water: (PolyData | LineData)[]; areas: PolyData[]; rails: LineData[]; bridges?: Fence[]; cabins?: Cabin[] }
 interface MapIndex { chunk: number; region: number; bounds: [number, number, number, number]; chunks: string[] }
 
 /** fin dove gli edifici hanno finestre scavate e cornici: meno col raggio visivo corto del telefono */
@@ -57,6 +58,7 @@ class Chunk {
   marks: Landmark[] = [];
   /** edifici dei blocchi accanto che sconfinano in questo */
   near: { p: number[] }[] = [];
+  nearBridges: Fence[] = [];
   /** 1 = acqua, dalla mappa del suolo (null se il blocco non ha acqua) */
   water: Uint8Array | null = null;
   /** suolo, strade e acqua già costruiti */
@@ -192,20 +194,21 @@ export class ChunkManager {
     return reg.data;
   }
 
-  /** edifici dei blocchi accanto che arrivano dentro questo (o a meno di 3 m): lì non vanno alberi né lampioni */
-  private async spill(i: number, j: number, S: number) {
-    const x0 = (i - 0.5) * S - 3, z0 = (j - 0.5) * S - 3, x1 = x0 + S + 6, z1 = z0 + S + 6, out: { p: number[] }[] = [];
+  /** edifici e parapetti dei blocchi accanto che arrivano dentro questo (o a meno di 3 m): lì non vanno alberi né lampioni */
+  private async spill(i: number, j: number, S: number): Promise<[{ p: number[] }[], Fence[]]> {
+    const x0 = (i - 0.5) * S - 3, z0 = (j - 0.5) * S - 3, x1 = x0 + S + 6, z1 = z0 + S + 6, out: { p: number[] }[] = [], fences: Fence[] = [];
     for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
       const key = `${a}_${b}`;
       if ((a === i && b === j) || !this.exists.has(key)) continue;
       const d = await this.region(a, b).then((r) => r[key], () => null); // senza rete si fa con quello che c'è
-      for (const q of d?.buildings ?? []) {
+      const inside = (q: { p: number[] }) => {
         let xa = Infinity, za = Infinity, xb = -Infinity, zb = -Infinity;
         for (let k = 0; k < q.p.length; k += 2) { xa = Math.min(xa, q.p[k]); xb = Math.max(xb, q.p[k]); za = Math.min(za, q.p[k + 1]); zb = Math.max(zb, q.p[k + 1]); }
-        if (xa < x1 && xb > x0 && za < z1 && zb > z0) out.push(q);
-      }
+        return xa < x1 && xb > x0 && za < z1 && zb > z0;
+      };
+      if (d) { out.push(...d.buildings.filter(inside)); fences.push(...(d.bridges ?? []).filter(inside)); }
     }
-    return out;
+    return [out, fences];
   }
 
   private async load(key: string, i: number, j: number, S: number) {
@@ -213,11 +216,11 @@ export class ChunkManager {
     try {
       const data = (await this.region(i, j))[key];
       if (!data) return;
-      const near = await this.spill(i, j, S);
+      const [near, nearBridges] = await this.spill(i, j, S);
       tagPlaces(data.buildings);
       const c = new Chunk(key, i, j, S, data);
       c.marks = landmarksOf(key, data);
-      c.near = near;
+      c.near = near; c.nearBridges = nearBridges;
       this.loaded.set(key, c);
       this.baseQueue.push(c);
     } finally {
@@ -283,6 +286,8 @@ export class ChunkManager {
     yield 'suolo';
     const props = placeProps({ ...d, near: c.near }, c.i, c.j, c.x0, c.z0, S, splat.px, SPLAT_RES);
     dressLandmarks(props, c.x0, c.z0, S);
+    if (d.bridges || c.nearBridges.length) clearBridges(props, [...(d.bridges ?? []), ...c.nearBridges]);
+    if (d.bridges || d.cabins) props.solids.push(...bridgeSolids(d.bridges ?? [], d.cabins ?? []));
     yield 'decorazioni';
     if (splat.water) {
       // fondale scuro sotto i buchi
@@ -332,7 +337,11 @@ export class ChunkManager {
   }
 
   private *buildLod(c: Chunk, lod: 0 | 1): Generator<void, void> {
-    const b = yield* buildBuildings(c.data.buildings, lod, c.marks.length ? (w, r, f) => buildLandmarks(c.marks, w, r, f, lod === 0) : undefined);
+    const { bridges = [], cabins = [] } = c.data, fine = lod === 0;
+    const b = yield* buildBuildings(c.data.buildings, lod, function* (w, r, f) {
+      if (c.marks.length) yield* buildLandmarks(c.marks, w, r, f, fine);
+      if (bridges.length || cabins.length) yield* buildBridges(bridges, cabins, w, r, f, fine);
+    });
     if (lod === 1) { c.lods[1] = this.far(b); this.setLod(c, 1); return; }
     const g = new THREE.Group();
     this.mesh(b.walls, this.mats.wall, g, true, true);

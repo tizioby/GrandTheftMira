@@ -335,3 +335,27 @@ test('luoghi speciali del centro: al loro posto, con ingombri e vialetti', async
   }
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('ponti: parapetti che fermano e strada libera', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.waitForFunction(() => ((window as any).__gtm?.frames ?? 0) > 10 && (window as any).__gtm.three?.world, null, { timeout: 20000 });
+  await page.evaluate(() => (window as any).__gtm.three.santiago.pos.set(-1, 0, -13));
+  await page.waitForFunction(() => [...(window as any).__gtm.three.world.chunks].some((c: any) => c.key === '0_0' && c.based && c.lod >= 0), null, { timeout: 30000 });
+  const r = await page.evaluate(() => {
+    const W = (window as any).__gtm.three.world, c = [...W.chunks].find((q: any) => q.key === '0_0');
+    const inside = (x: number, z: number, p: number[]) => { let k = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) k = !k; return k; };
+    const full = (x: number, z: number) => W.obstaclesNear(x, z, 1, []).filter((q: number[]) => !W.dynamic.includes(q)).some((q: number[]) => inside(x, z, q));
+    const fences = c.data.bridges as { p: number[]; s: string }[];
+    return {
+      tipi: [...new Set(fences.map((f) => f.s))].sort().join(''),
+      // un punto a un quarto di ogni parapetto (a metà può cadere proprio sul giunto fra due tratti)
+      chiusi: fences.every(({ p }) => full(p[0] + (p[2] - p[0]) * 0.23, p[1] + (p[3] - p[1]) * 0.23)),
+      strada: [0, 0.25, 0.5, 0.75, 1].every((t) => !full(-2 * t, -5 - 16 * t)),
+    };
+  });
+  expect(r).toEqual({ tipi: 'Gi', chiusi: true, strada: true });
+  expect(errors, errors.join('\n')).toEqual([]);
+});

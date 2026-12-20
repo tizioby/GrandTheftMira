@@ -3,6 +3,7 @@
 // Coordinate di uscita: metri, x = est, z = sud (convenzione three.js, nord = -z).
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { buildBridges, type Fence, type Cabin, type Way } from './bridges.ts';
 
 const CHUNK = 100;
 const ORIGIN_NAME = 'Piazza Nove Martiri'; // centro di Mira, sul Naviglio
@@ -66,7 +67,7 @@ const BOUNDS: [number, number, number, number] = SIZE > 0 || !bm
   : [(Number(bm[2]) - lon0) * KX, -(Number(bm[3]) - lat0) * KZ, (Number(bm[4]) - lon0) * KX, -(Number(bm[1]) - lat0) * KZ];
 const ckey = (x: number, z: number) => `${Math.floor((x + CHUNK / 2) / CHUNK)}_${Math.floor((z + CHUNK / 2) / CHUNK)}`;
 const inRegion = (x: number, z: number) => x > BOUNDS[0] && x < BOUNDS[2] && z > BOUNDS[1] && z < BOUNDS[3];
-type Chunk = { buildings: any[]; roads: any[]; water: any[]; areas: any[]; rails: any[] };
+type Chunk = { buildings: any[]; roads: any[]; water: any[]; areas: any[]; rails: any[]; bridges?: Fence[]; cabins?: Cabin[] };
 const chunks = new Map<string, Chunk>();
 const getChunk = (k: string) => { let c = chunks.get(k); if (!c) chunks.set(k, (c = { buildings: [], roads: [], water: [], areas: [], rails: [] })); return c; };
 // 10 cm di precisione bastano e dimezzano i file
@@ -291,6 +292,38 @@ for (const a of waterAreas) addPolygon(a.o, a.h, (c, p) => c.water.push(p));
     flush();
   }
   console.log(`linee d'acqua dentro aree già disegnate: ${dropped} punti tolti`);
+}
+
+// ---------- ponti ----------
+{
+  const list: Way[] = [];
+  for (const [id, w] of ways) {
+    const t = w.tags, rail = t.railway === 'rail' && !t.service;
+    if (!rail && !(t.highway && ROAD_W[t.highway] && t.area !== 'yes')) continue;
+    const width = rail ? 4 : Number(t.width) || ROAD_W[t.highway] * (t.lanes ? Math.max(0.8, Number(t.lanes) / 2) : 1);
+    list.push({ id, pts: wayPts(w.nds), half: width / 2 + (SIDEWALK.has(t.highway) ? 1.6 : 0), t: rail ? 'rail' : t.highway, bridge: !!t.bridge });
+  }
+  const pip = (x: number, z: number, p: number[]) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
+  const at = (x: number, z: number) => { const [i, j] = ckey(x, z).split('_').map(Number), out: Chunk[] = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = chunks.get(`${i + a}_${j + b}`); if (c) out.push(c); } return out; };
+  const inBuilding = (x: number, z: number) => at(x, z).some((c) => c.buildings.some((b) => pip(x, z, b.p)));
+  /** edificio o acqua entro `pad` metri */
+  const blocked = (x: number, z: number, pad: number) => {
+    for (let k = 0; k < 9; k++) {
+      const X = x + (k ? Math.sin((k * Math.PI) / 4) * pad : 0), Z = z + (k ? Math.cos((k * Math.PI) / 4) * pad : 0);
+      if (inBuilding(X, Z) || waterAreas.some((a) => pip(X, Z, a.o.flat()) && !a.h.some((h) => pip(X, Z, h.flat())))) return true;
+      if (waterLines.some((l) => l.pts.some((p, i) => { const q = l.pts[i + 1]; if (!q) return false; const ex = q[0] - p[0], ez = q[1] - p[1], t = Math.max(0, Math.min(1, ((X - p[0]) * ex + (Z - p[1]) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(X - p[0] - t * ex, Z - p[1] - t * ez) < l.w / 2; }))) return true;
+    }
+    return false;
+  };
+  const { fences, cabins } = buildBridges(list, blocked, inBuilding);
+  let n = 0;
+  for (const f of fences) {
+    const x = (f.p[0] + f.p[f.p.length - 2]) / 2, z = (f.p[1] + f.p[f.p.length - 1]) / 2;
+    if (!inRegion(x, z)) continue;
+    (getChunk(ckey(x, z)).bridges ??= []).push(f); n++;
+  }
+  for (const c of cabins) if (inRegion(c.x, c.z)) (getChunk(ckey(c.x, c.z)).cabins ??= []).push(c);
+  console.log(`ponti: ${list.filter((w) => w.bridge).length}, ${n} parapetti, ${cabins.length} caselli`);
 }
 
 // ---------- negozi (data/mira-poi.json, da Overpass) ----------

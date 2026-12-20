@@ -92,10 +92,10 @@ export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: 
     return false;
   };
 
-  // sulla carreggiata di una strada (tranne quella di cui fa parte la decorazione, e i ponti): niente decorazioni in mezzo alla strada
+  // sulla carreggiata di una strada (tranne quella di cui fa parte la decorazione): niente decorazioni in mezzo alla strada
   const onRoad = (x: number, z: number, pad: number, skip?: LineData) => {
     for (const r of d.roads) {
-      if (r === skip || r.b) continue;
+      if (r === skip) continue;
       const p = r.p, lim = r.w / 2 + pad;
       for (let k = 0; k + 3 < p.length; k += 2) {
         const ax = p[k], az = p[k + 1], bx = p[k + 2], bz = p[k + 3];
