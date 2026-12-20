@@ -37,10 +37,12 @@ const SQUAD: Look = { ...UNIFORM, topColor: '#17181c', legsColor: '#17181c' };
 const GUARD: Look = { ...UNIFORM, topColor: '#4a4f3c', legsColor: '#26282c' };
 /** chi lavora negli interni grandi */
 const CASHIER: Look = { hair: 'Hair_SimpleParted', hairColor: '#2a1c14', beard: false, top: 'polo', topColor: '#2f8a4c', legs: 'chino', legsColor: '#2b2d33', shoes: 'sneakers', shoesColor: '#e8e8e8' };
-export type LookId = 'agente' | 'commessa' | 'operaio' | 'maggiordomo' | 'ispettore';
+export type LookId = 'agente' | 'commessa' | 'operaio' | 'maggiordomo' | 'ispettore' | 'prete' | 'medico' | 'infermiere';
 const LOOKS: Record<LookId, Look> = {
   agente: UNIFORM, commessa: CASHIER, operaio: { ...UNIFORM, topColor: '#e8641c', legsColor: '#33415c', shoesColor: '#5a4632' },
   maggiordomo: { ...CASHIER, topColor: '#17181c', legsColor: '#17181c', shoesColor: '#101010' }, ispettore: { ...CASHIER, topColor: '#d8d4c8', legsColor: '#3a3128', shoesColor: '#2a1c14' },
+  prete: { ...CASHIER, top: 'shirt', topColor: '#141417', legsColor: '#141417', shoes: 'dress', shoesColor: '#0e0e10' }, medico: { ...CASHIER, top: 'jacket', topColor: '#f2f5f5', legsColor: '#3d4a5c' },
+  infermiere: { ...CASHIER, top: 'tshirt', topColor: '#3f9aa0', legsColor: '#3f9aa0' },
 };
 const GUARD_GUN = { id: 'vespa', dmg: 9, rps: 1.6 }, GUARD_HP = 220;
 /** berretto d'ordinanza: calotta, fascia e visiera (colori nei vertici), uno per colore */
@@ -919,7 +921,7 @@ export class People {
     let look = randomLook(t.female);
     for (let i = 0; i < 30 && !t.wardrobe.ready(look); i++) look = randomLook(t.female);
     if (!t.wardrobe.ready(look)) look = { ...pick(t.starters), hairColor: pick(COLORS.hair), topColor: pick(COLORS.top), legsColor: pick(COLORS.legs), shoesColor: pick(COLORS.shoes) };
-    if (dressed) look = { ...dressed, hair: t.female ? 'Hair_BuzzedFemale' : dressed.hair, hairColor: pick(COLORS.hair) };
+    if (dressed) look = { ...dressed, hair: t.female ? 'Hair_BuzzedFemale' : dressed.hair, hairColor: pick(COLORS.hair.filter((c) => c !== '#8c2f22')) /* il rosso tinto stona su chi lavora */ };
     const p = new Person(t, look, pick(SKIN));
     p.onDeath = (q) => this.onDeath?.(q);
     // la pozza sotto il busto (il corpo cade ruotando attorno ai piedi)

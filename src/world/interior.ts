@@ -166,7 +166,7 @@ export class Interior implements Collider {
   private boxes: THREE.BufferGeometry[] = [];
   private stock = new Map<ItemKind, { m: THREE.Matrix4[]; c: THREE.Color[] }>();
   /** riferimento del pezzo che si sta montando (bancone, cassa, scaffale): spostato e girato dove serve */
-  private at = { x: 0, z: 0, r: 0 };
+  at = { x: 0, z: 0, r: 0 };
   private mirrored = false;
   private boxMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
   /** materiali dei mobili di Kenney col colore originale */
@@ -1057,7 +1057,7 @@ export class Interior implements Collider {
 
   // ---------- pezzi delle stanze grandi (rooms.ts) ----------
   /** muro interno intonacato lungo x o lungo z, con le aperture: [centro, larghezza, altezza] */
-  wall(x0: number, z0: number, x1: number, z1: number, o: { y?: number; h?: number; th?: number; color?: string; low?: string | null; doors?: [number, number, number?][]; solid?: boolean } = {}) {
+  wall(x0: number, z0: number, x1: number, z1: number, o: { y?: number; h?: number; th?: number; color?: string; low?: string | null; doors?: [number, number, number?][]; solid?: boolean; /** colore della cornice delle porte (null: senza) */ frame?: number | null } = {}) {
     const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), y0 = o.y ?? 0, y1 = y0 + (o.h ?? this.h - y0), t = (o.th ?? 0.16) / 2, up = hex(o.color ?? '#e9e4d8'), low = o.low ? hex(o.low) : up, G = this.plaster;
     const a = alongX ? Math.min(x0, x1) : Math.min(z0, z1), b = alongX ? Math.max(x0, x1) : Math.max(z0, z1), c = alongX ? z0 : x0;
     const at = (s: number, y: number, q: number): V3 => (alongX ? [s, y, c + q] : [c + q, y, s]);
@@ -1080,7 +1080,8 @@ export class Interior implements Collider {
       if (d0 > s) { piece(s, d0, y0, y1, true); block(s, d0); }
       if (y0 + h < y1) { piece(d0, d1, y0 + h, y1, false); this.lintels.push([alongX ? rect(d0, c - t, d1, c + t) : rect(c - t, d0, c + t, d1), y0 + h]); }
       // cornice della porta
-      const q = t * 2 + 0.06, jamb = (u: number, yy: number, w2: number, hh: number) => (alongX ? this.box(u, yy, c, w2, hh, q, 0x6b5a48, false) : this.box(c, yy, u, q, hh, w2, 0x6b5a48, false));
+      if (o.frame === null) { s = d1; continue; }
+      const q = t * 2 + 0.06, fc = o.frame ?? 0x6b5a48, jamb = (u: number, yy: number, w2: number, hh: number) => (alongX ? this.box(u, yy, c, w2, hh, q, fc, false) : this.box(c, yy, u, q, hh, w2, fc, false));
       jamb(d0 + 0.03, y0, 0.06, h); jamb(d1 - 0.03, y0, 0.06, h); jamb(m, y0 + h - 0.06, w, 0.06);
       s = d1;
     }
@@ -1168,9 +1169,9 @@ export class Interior implements Collider {
   }
   /** cilindro in piedi */
   post(x: number, y: number, z: number, r: number, h: number, color: number, solid = true, top = r, seg = 12) {
-    const [a, b] = this.P(x, z);
-    this.tint(new THREE.CylinderGeometry(top, r, h, seg).translate(a, y + h / 2, b), color);
-    this.taken.push(new THREE.Box3(new THREE.Vector3(a - r, y, b - r), new THREE.Vector3(a + r, y + h, b + r)));
+    const [a, b] = this.P(x, z), q = y + this.level;
+    this.tint(new THREE.CylinderGeometry(top, r, h, seg).translate(a, q + h / 2, b), color);
+    this.taken.push(new THREE.Box3(new THREE.Vector3(a - r, q, b - r), new THREE.Vector3(a + r, q + h, b + r)));
     if (solid) this.block(x - r * 0.9, z - r * 0.9, x + r * 0.9, z + r * 0.9, h, { y });
   }
   /** quadri, cartelli, affreschi: rettangoli di un foglio disegnato dal codice [x, y, larghezza, altezza in pixel] */
@@ -1217,6 +1218,8 @@ export class Interior implements Collider {
     for (const d of this.decks) if (d.ax === 0 && d.y0 > y + 1.5 && x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1) c = Math.min(c, d.y0 - 0.4);
     return c;
   }
+  /** dove cercare chi si nasconde in una stanza grande (null: stanza piccola) */
+  somewhere(y: number) { return this.nav?.somewhere(y) ?? null; }
   toward(from: { x: number; y: number; z: number }, x: number, z: number, y: number) { return this.nav?.next(from, x, z, y) ?? null; }
   isWater() { return false; }
   nearDoor(x: number, z: number) { return [this.door, this.door2].some((d) => !!d && Math.hypot(x - d.x, z - d.z) < 1.3); }

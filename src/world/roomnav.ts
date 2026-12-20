@@ -54,6 +54,12 @@ export class RoomNav {
     return i < 0 || j < 0 || i >= this.nx || j >= this.nz ? -1 : j * this.nx + i + (y > UPPER ? this.n : 0);
   }
   /** casella aperta più vicina a quel punto (chi sta contro un muro è in una casella chiusa) */
+  /** un punto raggiungibile a caso, di solito al piano di quella quota: dove cercare chi si nasconde */
+  somewhere(y: number) {
+    const up = Math.random() < 0.7 ? y > UPPER : Math.random() < 0.5;
+    for (let k = 0; k < 60; k++) { const i = Math.floor(Math.random() * this.n) + (up && k < 40 ? this.n : 0); if (!Number.isNaN(this.h[i])) return { x: this.cx(i), z: this.cz(i), y: this.h[i] }; }
+    return null;
+  }
   private open(x: number, z: number, y: number) {
     let best = -1, bd = Infinity;
     for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) {

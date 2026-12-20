@@ -37,9 +37,9 @@ const STYLE: Record<string, Style> = {
 const MIX: [number, number, number][] = [[0x3b2a4a, 0x6a4a86, 0xe9e2ee], [0x7a3a1e, 0xc4682e, 0xf2e6d2], [0x1f4b5c, 0x2f7a92, 0xeaf2f2], [0x5c2438, 0x9c3a58, 0xf4e4e8], [0x3d4a24, 0x6d8a38, 0xf0f2e0], [0x2a3550, 0x40588a, 0xe6eaf4]];
 const css = (n: number) => '#' + n.toString(16).padStart(6, '0');
 /** ingressi senza vetrina */
-export const PLAIN = new Set(['casa', 'officina', 'caserma', 'villa', 'capannone', 'galleria']);
+export const PLAIN = new Set(['casa', 'officina', 'caserma', 'villa', 'capannone', 'galleria', 'municipio', 'chiesa', 'salute', 'fabbrica']);
 /** ingressi degli interni grandi: porta e scritta le ha già l'edificio */
-const INSIDE = new Set(['villa', 'capannone', 'galleria']);
+const INSIDE = new Set(['villa', 'capannone', 'galleria', 'municipio', 'chiesa', 'salute', 'fabbrica']);
 const STONE = 0xe4dfd2, IRON = 0x2c2f31, WOOD = 0x8a5a32;
 const H = 3.05; // altezza della facciata del negozio
 

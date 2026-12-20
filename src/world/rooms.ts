@@ -9,14 +9,15 @@ import { shopDoors } from './buildings';
 import { TILE, tileUV } from './facade';
 import { BOXES } from './servicesdata';
 import { MALL } from './places';
+import { municipio, chiesa, salute, fabbrica } from './rooms2';
 import { WEAPONS, gunGeometry } from '../player/weapons';
 
 const PI = Math.PI, SOUTH = 0, EAST = PI / 2, NORTH = PI, WEST = -PI / 2;
 type Px = [number, number, number, number];
-interface Print { px: Px; x: number; y: number; z: number; w: number; h: number; r?: number; down?: boolean }
+export interface Print { px: Px; x: number; y: number; z: number; w: number; h: number; r?: number; down?: boolean }
 
-function sheet(w: number, h: number) { const c = document.createElement('canvas'); c.width = w; c.height = h; return { c, g: c.getContext('2d')! }; }
-function open(I: Interior, shop: ShopDoor, w: number, d: number, h: number, th: Partial<Theme>, light: { hemi: number; sun: number; lamp: number; reach: number }) {
+export function sheet(w: number, h: number) { const c = document.createElement('canvas'); c.width = w; c.height = h; return { c, g: c.getContext('2d')! }; }
+export function open(I: Interior, shop: ShopDoor, w: number, d: number, h: number, th: Partial<Theme>, light: { hemi: number; sun: number; lamp: number; reach: number }) {
   I.reset(w, d, h, h - 0.45);
   I.shell(shop, { wall: '#e9e4d8', low: null, floor: 'gres', tint: '#ffffff', accent: '#ff3d81', light: 0xfff0dc, ...th }, true);
   I.hemi.intensity = light.hemi; I.hemi.groundColor.set(0xcdc5b6); I.recolor(null, '#7a5436', '#34456b'); I.sun.intensity = light.sun;
@@ -24,17 +25,17 @@ function open(I: Interior, shop: ShopDoor, w: number, d: number, h: number, th: 
   I.keepClear(-1.4, d / 2 - 3, 1.4, d / 2);
 }
 /** scritta centrata che si stringe finché ci sta */
-function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, w: number, px: number, color: string, font = 'system-ui, sans-serif', weight = 800) {
+export function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, w: number, px: number, color: string, font = 'system-ui, sans-serif', weight = 800) {
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color;
   do { g.font = `${weight} ${px}px ${font}`; px -= 2; } while (g.measureText(text).width > w && px > 10);
   g.fillText(text, x, y);
 }
 /** file di neon sul soffitto */
-function neon(I: Interior, xs: number[], zs: number[], w: number, l: number, color = 0xfffaf0, y = I.h - 0.06) {
+export function neon(I: Interior, xs: number[], zs: number[], w: number, l: number, color = 0xfffaf0, y = I.h - 0.06) {
   for (const x of xs) for (const z of zs) { I.box(x, y - 0.02, z, w + 0.08, 0.07, l + 0.08, 0xc9ccce, false); I.glow(x, y - 0.03, z, w, l, 0, color, true); }
 }
 /** finestra: cornice, vetro acceso dal giorno, eventuali sbarre o tende */
-function windowAt(I: Interior, x: number, y: number, z: number, r: number, w: number, h: number, o: { bars?: boolean; curtain?: number; frame?: number } = {}) {
+export function windowAt(I: Interior, x: number, y: number, z: number, r: number, w: number, h: number, o: { bars?: boolean; curtain?: number; frame?: number } = {}) {
   const f = o.frame ?? 0xe8e4da;
   I.unit(x, z, r, () => {
     I.box(0, y - 0.07, 0.02, w + 0.16, 0.07, 0.12, f, false); I.box(0, y + h, 0.02, w + 0.16, 0.08, 0.1, f, false);
@@ -49,7 +50,7 @@ function windowAt(I: Interior, x: number, y: number, z: number, r: number, w: nu
   });
 }
 /** scrivania con schermo, sedia e sopra qualche oggetto; chi lavora siede nell'origine e guarda +z */
-function desk(I: Interior, x: number, z: number, r: number, model: string, on: string[], chair = 'chairDesk') {
+export function desk(I: Interior, x: number, z: number, r: number, model: string, on: string[], chair = 'chairDesk') {
   I.unit(x, z, r, () => {
     const s = I.size(model), wide = s.x >= s.z, b = I.f(model, 0, 0.55 + (wide ? s.z : s.x) / 2, wide ? PI : PI / 2), y = b.max.y;
     I.f('computerScreen', 0, 0.75 + s.z * 0.35, PI, { y });
@@ -73,7 +74,7 @@ function gunWall(I: Interior, x: number, z: number, r: number, cols: number, row
 }
 /** cartone (o pila) */
 const CARTON = [0xb98a5a, 0xa97c4e, 0xc49a6a, 0x9c7145];
-function cartons(I: Interior, x: number, z: number, y: number, rnd: Rnd, w = 1, d = 1, h = 1) {
+export function cartons(I: Interior, x: number, z: number, y: number, rnd: Rnd, w = 1, d = 1, h = 1) {
   const kind = rnd(), nx = kind < 0.3 ? 1 : 2, nz = kind < 0.3 ? 1 : 2, ny = kind < 0.3 ? 1 : 1 + Math.floor(rnd() * 3), c = kind < 0.2 ? 0xdfe3e6 : kind < 0.3 ? pickOf([0x2f5f9c, 0x8a2f3c, 0x3d6b57], rnd) : pickOf(CARTON, rnd);
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) for (let k = 0; k < ny; k++) {
     if (k === ny - 1 && k && rnd() < 0.3) continue;
@@ -82,10 +83,10 @@ function cartons(I: Interior, x: number, z: number, y: number, rnd: Rnd, w = 1, 
     if (kind >= 0.3) I.box(px, y + k * (h / ny) + bh * 0.4, pz, bw + 0.01, 0.05, bd + 0.01, 0xd9c08f, false); // nastro
   }
 }
-function pallet(I: Interior, x: number, z: number, y = 0) { for (const s of [-1, 0, 1]) I.box(x, y, z + s * 0.4, 1.1, 0.1, 0.12, 0x8a6a42, false); I.box(x, y + 0.1, z, 1.15, 0.03, 0.95, 0xa8834f, false); }
+export function pallet(I: Interior, x: number, z: number, y = 0) { for (const s of [-1, 0, 1]) I.box(x, y, z + s * 0.4, 1.1, 0.1, 0.12, 0x8a6a42, false); I.box(x, y + 0.1, z, 1.15, 0.03, 0.95, 0xa8834f, false); }
 
 /** panchina di legno e ferro, lunga len, che guarda verso r */
-function bench(I: Interior, x: number, z: number, r: number, len: number) {
+export function bench(I: Interior, x: number, z: number, r: number, len: number) {
   I.unit(x, z, r, () => {
     for (const q of [-0.16, 0, 0.16]) I.box(0, 0.42, q, len, 0.04, 0.13, 0x9a6b42, false);
     for (const s of [-1, 1]) { I.box(s * (len / 2 - 0.15), 0, 0, 0.05, 0.42, 0.44, 0x2c3035, false); I.box(s * (len / 2 - 0.15), 0.42, -0.23, 0.05, 0.42, 0.05, 0x2c3035, false); }
@@ -94,7 +95,7 @@ function bench(I: Interior, x: number, z: number, r: number, len: number) {
   });
 }
 /** scaffale basso da magazzino contro un muro a nord, coi cartoni */
-function rack(I: Interior, x: number, z: number, len: number, rnd: Rnd) {
+export function rack(I: Interior, x: number, z: number, len: number, rnd: Rnd) {
   for (const s of [-1, 1]) for (const q of [-0.4, 0.4]) I.box(x + (s * len) / 2, 0, z + q, 0.07, 2.6, 0.07, 0x2d5f9c, false);
   for (const y of [0.15, 1, 1.85]) {
     I.box(x, y - 0.06, z, len, 0.06, 0.9, 0xb9bec4, false); for (const q of [-0.44, 0.44]) I.box(x, y - 0.1, z + q, len, 0.1, 0.04, 0xd96a22, false);
@@ -388,7 +389,7 @@ function container(I: Interior, x: number, z: number, c: number, openEnd: boolea
   if (openEnd) I.solid(x - W / 2, z - L / 2, x + W / 2, z + 0.6, 1.7); else I.block(x - W / 2, z - L / 2, x + W / 2, z + L / 2, H);
 }
 /** muletto che guarda verso r */
-function forklift(I: Interior, x: number, z: number, r: number) {
+export function forklift(I: Interior, x: number, z: number, r: number) {
   const Y = 0xe0a51c, K = 0x23262a, g: [THREE.BufferGeometry, number][] = [], b = (px: number, y: number, pz: number, w: number, h: number, d: number, c: number) => g.push([new THREE.BoxGeometry(w, h, d).translate(px, y + h / 2, pz), c]);
   b(0, 0.3, -0.35, 1.05, 0.65, 1.5, Y); b(0, 0.35, -1.05, 1.0, 0.85, 0.35, K); b(0, 0.95, -0.4, 0.5, 0.12, 0.5, K); b(0, 1.05, -0.65, 0.5, 0.5, 0.1, K); b(0, 0.95, 0.25, 0.7, 0.25, 0.15, K);
   for (const s of [-1, 1]) { b(s * 0.48, 0.95, 0.3, 0.06, 1.2, 0.06, K); b(s * 0.48, 0.95, -0.95, 0.06, 1.2, 0.06, K); b(s * 0.28, 0.1, 0.62, 0.08, 2.1, 0.1, 0x4d545a); b(s * 0.25, 0.08, 1.2, 0.12, 0.05, 1.1, 0x7d858b); for (const q of [0.3, -0.9]) g.push([new THREE.CylinderGeometry(0.26, 0.26, 0.2, 12).rotateZ(PI / 2).translate(s * 0.52, 0.26, q), K]); }
@@ -462,14 +463,14 @@ function villa(I: Interior, shop: ShopDoor, _n: string, rnd: Rnd) {
 }
 /** tappeto persiano: bordi concentrici */
 const RUGS = [[0x7a1f2b, 0xc9a25a, 0x5a1620, 0x24304a], [0x2f4a3a, 0xc9a25a, 0x23382c, 0x7a2f2b], [0x24304a, 0xd8c39a, 0x1b2438, 0x7a2f2b]];
-function rug(I: Interior, x: number, z: number, w: number, d: number, k: number, y = 0) {
+export function rug(I: Interior, x: number, z: number, w: number, d: number, k: number, y = 0) {
   const l = I.level, c = RUGS[k]; I.level = 0;
   [[0, c[0]], [0.14, c[1]], [0.2, c[2]], [0.5, c[1]], [0.55, c[0]]].forEach(([m, q], i) => I.box(x, y + 0.004 + i * 0.002, z, w - m * 2, 0.004, d - m * 2, q, false));
   // medaglione a rombo
   [c[1], c[3], c[1]].forEach((q, i) => I.tint(new THREE.CircleGeometry(Math.min(w, d) * (0.24 - i * 0.07), 4).rotateX(-PI / 2).scale(w > d ? 1.5 : 1, 1, w > d ? 1 : 1.5).translate(x, y + 0.016 + i * 0.002, z), q));
   I.level = l;
 }
-function globe(I: Interior, x: number, z: number) { I.post(x, 0, z, 0.22, 0.05, 0x5a3a24); I.post(x, 0.05, z, 0.04, 0.7, 0x5a3a24); I.tint(new THREE.SphereGeometry(0.34, 18, 12).translate(x, 1.08, z), 0x7fa0a8); I.tint(new THREE.TorusGeometry(0.4, 0.02, 6, 28).rotateX(PI / 2).translate(x, 1.08, z), 0xb8893f); for (let i = 0; i < 6; i++) I.tint(new THREE.SphereGeometry(0.12, 7, 5).translate(x + Math.sin(i * 2.1) * 0.25, 1.08 + Math.cos(i * 3.3) * 0.16, z + Math.cos(i * 2.1) * 0.25), 0xc8b483); }
+export function globe(I: Interior, x: number, z: number) { I.post(x, 0, z, 0.22, 0.05, 0x5a3a24); I.post(x, 0.05, z, 0.04, 0.7, 0x5a3a24); I.tint(new THREE.SphereGeometry(0.34, 18, 12).translate(x, 1.08, z), 0x7fa0a8); I.tint(new THREE.TorusGeometry(0.4, 0.02, 6, 28).rotateX(PI / 2).translate(x, 1.08, z), 0xb8893f); for (let i = 0; i < 6; i++) I.tint(new THREE.SphereGeometry(0.12, 7, 5).translate(x + Math.sin(i * 2.1) * 0.25, 1.08 + Math.cos(i * 3.3) * 0.16, z + Math.cos(i * 2.1) * 0.25), 0xc8b483); }
 function fireplace(I: Interior, x: number, z: number, r: number) {
   I.unit(x, z, r, () => {
     for (const s of [-1, 1]) I.box(s * 0.85, 0, 0.2, 0.32, 1.1, 0.4, 0xd8cfc2, false); I.box(0, 1.1, 0.22, 2.2, 0.14, 0.5, 0xe6dfd2, false); I.box(0, 0.8, 0.18, 1.4, 0.3, 0.36, 0xd8cfc2, false); I.box(0, 0, 0.04, 1.4, 0.82, 0.06, 0x1c1815, false); I.box(0, 0, 0.5, 2, 0.04, 0.5, 0x8c8478, false);
@@ -479,13 +480,13 @@ function fireplace(I: Interior, x: number, z: number, r: number) {
   });
 }
 /** cornice dorata attorno a un quadro (y: il bordo basso) */
-function border(I: Interior, x: number, y: number, z: number, w: number, h: number, r: number, c: number, t: number) {
+export function border(I: Interior, x: number, y: number, z: number, w: number, h: number, r: number, c: number, t: number) {
   const l = I.level; I.level = 0;
   I.unit(x, z, r, () => { for (const s of [-1, 1]) I.box((s * (w + t)) / 2, y - t, 0, t, h + 2 * t, 0.05, c, false); for (const q of [y - t, y + h]) I.box(0, q, 0, w + t, t, 0.05, c, false); });
   I.level = l;
 }
 /** soffitto dipinto: balaustra in prospettiva, cielo con nuvole e carro del sole */
-function fresco(g: CanvasRenderingContext2D, X: number, Y: number, W: number, H: number, rnd: Rnd) {
+export function fresco(g: CanvasRenderingContext2D, X: number, Y: number, W: number, H: number, rnd: Rnd) {
   g.save(); g.translate(X, Y); g.beginPath(); g.rect(0, 0, W, H); g.clip();
   g.fillStyle = '#c9b68e'; g.fillRect(0, 0, W, H);
   const cx = W / 2, cy = H / 2, oval = (k: number) => { g.beginPath(); g.ellipse(cx, cy, W * k, H * k, 0, 0, 7); };
@@ -514,7 +515,7 @@ function fresco(g: CanvasRenderingContext2D, X: number, Y: number, W: number, H:
   g.strokeStyle = '#8c7242'; g.lineWidth = 18; g.strokeRect(0, 0, W, H); g.restore();
 }
 /** veduta: cielo, alberi, acqua e una villa sul Naviglio */
-function landscape(g: CanvasRenderingContext2D, X: number, Y: number, W: number, H: number, k: number, rnd: Rnd) {
+export function landscape(g: CanvasRenderingContext2D, X: number, Y: number, W: number, H: number, k: number, rnd: Rnd) {
   g.save(); g.translate(X, Y); g.beginPath(); g.rect(0, 0, W, H); g.clip();
   const hz = H * 0.56, dusk = k % 3 === 1, sky = g.createLinearGradient(0, 0, 0, hz); sky.addColorStop(0, dusk ? '#6f7a9c' : '#7fa3c0'); sky.addColorStop(1, dusk ? '#f0b98a' : '#efe3c6'); g.fillStyle = sky; g.fillRect(0, 0, W, hz);
   for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(255,246,228,.35)'; g.beginPath(); g.ellipse(rnd() * W, rnd() * hz * 0.6, 40 + rnd() * 90, 10 + rnd() * 16, 0, 0, 7); g.fill(); }
@@ -616,4 +617,4 @@ function escalator(I: Interior, x0: number, z0: number, x1: number, z1: number, 
   });
 }
 
-export const ROOMS: Record<string, (I: Interior, shop: ShopDoor, name: string, rnd: Rnd) => void> = { caserma, supermercato, capannone, villa, galleria };
+export const ROOMS: Record<string, (I: Interior, shop: ShopDoor, name: string, rnd: Rnd) => void> = { caserma, supermercato, capannone, villa, galleria, municipio, chiesa, salute, fabbrica };

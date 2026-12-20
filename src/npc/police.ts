@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { ChunkManager } from '../world/chunks';
 import { resolveCircle, segmentHitsPoly, type Collider } from '../world/collide';
-import type { Interior } from '../world/interior';
+import { Interior } from '../world/interior';
 import type { RoadNode } from '../world/roadgraph';
 import { Car } from '../vehicle/car';
 import { POLICE_CAR, POLICE_VAN } from '../vehicle/models';
@@ -56,6 +56,8 @@ export class Police {
   seen = false;
   /** ultimo posto in cui l'hanno visto: lì cercano */
   readonly last = new THREE.Vector2();
+  /** piano dell'ultimo avvistamento (interni) */
+  private lastY = 0;
   /** 0..1: quanto manca a far perdere le tracce, e all'arresto */
   get hidden() { return this.stars ? Math.min(1, this.hideT / HIDE[this.stars]) : 0; }
   get arresting() { return this.arrestT / ARREST; }
@@ -169,7 +171,7 @@ export class Police {
   raise(stars: number, x: number, z: number) {
     if (!this.stars) { this.spawnT = EVERY[stars]; this.enterT = 9; this.blockT = 12; }
     this.stars = Math.min(5, Math.max(this.stars, stars));
-    this.last.set(x, z);
+    this.last.set(x, z); this.lastY = this.s.inside ? this.s.pos.y : 0;
     this.hideT = 0;
     this.unseenT = 0;
   }
@@ -213,7 +215,7 @@ export class Police {
     // visto da chi?
     const cops = (s.inside ? this.squad : this.units.flatMap((u) => u.out)).filter((p) => p.alive);
     this.seen = !s.off && (cops.some((p) => p.sees) || (!s.inside && this.units.some((u) => u.sees)));
-    if (this.seen) { this.unseenT = 0; this.hideT = 0; this.last.set(s.pos.x, s.pos.z); }
+    if (this.seen) { this.unseenT = 0; this.hideT = 0; this.last.set(s.pos.x, s.pos.z); this.lastY = s.pos.y; }
     else {
       this.unseenT += dt;
       // per un paio di secondi la radio dice ancora dove sta andando
@@ -302,7 +304,11 @@ export class Police {
     if (p.state === 'armed') p.holster();
     // di corsa verso Santiago, o a cercarlo dove l'hanno visto l'ultima volta
     if (p.sees) { const stop = s.car ? s.car.model.W / 2 + 0.9 : 1.1; p.goal = d > stop || Math.abs(s.pos.y - p.pos.y) > 1.5 && !s.car ? { x: tx, z: tz, y: s.pos.y, v: Math.min(5.3, s.speed + 0.6 + (d - stop) * 2.5) } : { x: tx, z: tz, v: 0 }; }
-    else if (!p.goal || Math.hypot(p.goal.x - p.pos.x, p.goal.z - p.pos.z) < 2 || Math.random() < dt * 0.12) {
+    else if (w instanceof Interior && w.somewhere(0)) { // prima dove l'hanno visto, poi in giro per le stanze, su tutti i piani
+      const g = p.goal, there = !!g && Math.hypot(g.x - p.pos.x, g.z - p.pos.z) < 1.2 && Math.abs((g.y ?? p.pos.y) - p.pos.y) < 0.6;
+      if (!g) p.goal = { x: tx, z: tz, y: this.lastY, v: 3.6 };
+      else if (there || Math.random() < dt * 0.03) { const q = w.somewhere(this.lastY); if (q) p.goal = { ...q, v: 3 }; }
+    } else if (!p.goal || Math.hypot(p.goal.x - p.pos.x, p.goal.z - p.pos.z) < 2 || Math.random() < dt * 0.12) {
       const a = Math.random() * 6.28, r = Math.random() * 18;
       p.goal = { x: this.last.x + Math.cos(a) * r, z: this.last.y + Math.sin(a) * r, v: 3 };
     }

@@ -48,7 +48,7 @@ const GREY = hex('#b9b6ae'), DARK = hex('#8f8a80'), GRASS = hex('#6f7a48');
 const hexNum = (n: number) => hex('#' + n.toString(16).padStart(6, '0'));
 function hex(s: string): [number, number, number] { const c = new THREE.Color(s); return [c.r, c.g, c.b]; }
 
-const PLAIN = new Set(['casa', 'officina', 'caserma', 'villa', 'capannone', 'galleria']); // ingressi senza vetrina
+const PLAIN = new Set(['casa', 'officina', 'caserma', 'villa', 'capannone', 'galleria', 'municipio', 'chiesa', 'salute', 'fabbrica']); // ingressi senza vetrina
 const WALL_UV = 3; // metri per ripetizione dell'intonaco
 const ROOF_UV = 2.5;
 const OVERHANG = 0.45;

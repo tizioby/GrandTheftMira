@@ -492,7 +492,7 @@ test('campagna e industria: trattore rubato che cammina, gru e container solidi,
 
 test('stanze grandi: si aprono tutte, ogni piano si raggiunge a piedi', async ({ page, isMobile }) => {
   test.skip(isMobile, 'solo PC');
-  test.setTimeout(240000);
+  test.setTimeout(420000);
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -501,6 +501,7 @@ test('stanze grandi: si aprono tutte, ogni piano si raggiunge a piedi', async ({
   // [tipo, porta a Mira, punto dentro da raggiungere (x, z, quota)]
   const rooms: [string, number, number, [number, number, number]][] = [
     ['villa', 1767.4, -974.3, [-9, 6, 3.9]], ['alimentari', 1396.2, -859.5, [0, 0, 0]], ['galleria', 6962.6, -2762.8, [7.5, 10.8, 4.6]], ['capannone', 6993.2, -756.5, [12, -17, 3.2]],
+    ['municipio', 16.4, 44.2, [7.4, 4.6, 3.9]], ['chiesa', 701.6, -148.3, [0, -12.4, 0.45]], ['salute', 365.9, -236.2, [4.6, -8.8, 0]], ['fabbrica', 513.4, 134, [-13, -15.3, 3.6]],
   ];
   for (const [t, x, z, to] of rooms) {
     await page.evaluate(([x, z]) => (window as any).__gtm.three.santiago.place(x, z, 0), [x, z]);
@@ -523,6 +524,8 @@ test('stanze grandi: si aprono tutte, ogni piano si raggiunge a piedi', async ({
       return [p.x, p.y, p.z];
     }, to);
     expect(got, t).toBe(true);
+    // chi cerca Santiago va anche al piano di sopra
+    if (to[2] > 2) expect(await page.evaluate((y) => Array.from({ length: 40 }, () => (window as any).__gtm.three.interior.somewhere(y)?.y > 2).some(Boolean), to[2]), t).toBe(true);
     await page.evaluate(() => { const g = (window as any).__gtm.three; g.santiago.place(g.interior.door.x, g.interior.door.z, 0); });
     await page.waitForTimeout(400);
     await page.keyboard.press('KeyE');
