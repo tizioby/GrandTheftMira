@@ -161,5 +161,63 @@ export class GroundPool {
   }
   private refresh() { this.mesh.count = this.slots.length; this.mesh.instanceMatrix.needsUpdate = true; this.attr.needsUpdate = true; }
 }
+/** scritte di tutta la città in un disegno solo: un rettangolo per insegna, con la sua scritta in uno strato di una texture */
+export class SignPool {
+  readonly mesh: THREE.InstancedMesh;
+  private owners: (object | null)[] = [];
+  private data = new Uint8Array(SW * SH * 4 * MAX_SIGNS);
+  private tex: THREE.DataArrayTexture;
+  private layer = new THREE.InstancedBufferAttribute(new Float32Array(MAX_SIGNS), 1);
+  private g: CanvasRenderingContext2D;
+  constructor() {
+    const t = this.tex = new THREE.DataArrayTexture(this.data, SW, SH, MAX_SIGNS);
+    t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+    const geo = new THREE.PlaneGeometry(1, SH / SW); geo.translate(0, SH / SW / 2, 0); geo.setAttribute('layer', this.layer);
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.6 });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uSigns = { value: t };
+      sh.vertexShader = 'attribute float layer;\nvarying vec3 vSign;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSign = vec3(uv, layer);');
+      sh.fragmentShader = 'uniform highp sampler2DArray uSigns;\nvarying vec3 vSign;\n' + sh.fragmentShader
+        .replace('#include <map_fragment>', 'vec3 sg = texture(uSigns, vSign).rgb;\ndiffuseColor.rgb = sg;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sg * gtmSky[0].w * 0.9;'); // di notte sono accese
+    };
+    m.customProgramCacheKey = () => 'insegne';
+    this.mesh = new THREE.InstancedMesh(geo, m, MAX_SIGNS);
+    this.mesh.name = 'insegne'; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.matrixAutoUpdate = false; this.mesh.count = 0;
+    this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+    const c = document.createElement('canvas'); c.width = SW; c.height = SH;
+    this.g = c.getContext('2d', { willReadFrequently: true })!;
+  }
+  add(owner: object, s: { text: string; bg: string; fg: string; font?: string; x: number; y: number; z: number; a: number; w: number }) {
+    let i = this.owners.indexOf(null);
+    if (i < 0) i = this.owners.length;
+    if (i >= MAX_SIGNS) return;
+    this.owners[i] = owner;
+    const g = this.g, font = s.font ?? '600 $px Georgia, serif', set = (n: number) => { g.font = font.replace('$', String(n)); };
+    g.fillStyle = s.bg; g.fillRect(0, 0, SW, SH);
+    g.fillStyle = s.fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    set(50);
+    const wide = g.measureText(s.text).width;
+    if (wide > SW - 20) set(Math.max(14, Math.floor((50 * (SW - 20)) / wide)));
+    g.fillText(s.text, SW / 2, SH / 2 + 2, SW - 12);
+    // la texture va dal basso in alto, il canvas al contrario
+    const px = g.getImageData(0, 0, SW, SH).data, at = i * SW * SH * 4;
+    for (let y = 0; y < SH; y++) this.data.set(px.subarray(y * SW * 4, (y + 1) * SW * 4), at + (SH - 1 - y) * SW * 4);
+    this.tex.addLayerUpdate(i); this.tex.needsUpdate = true;
+    this.layer.setX(i, i); this.mesh.setMatrixAt(i, _m.makeRotationY(s.a).scale(_s.set(s.w, s.w, 1)).setPosition(s.x, s.y, s.z));
+    this.refresh();
+  }
+  remove(owner: object) {
+    let hit = false;
+    this.owners.forEach((o, i) => { if (o === owner) { this.owners[i] = null; this.mesh.setMatrixAt(i, _m.makeScale(0, 0, 0)); hit = true; } });
+    if (!hit) return;
+    while (this.owners.length && !this.owners[this.owners.length - 1]) this.owners.pop();
+    this.refresh();
+  }
+  get used() { return this.owners.length; }
+  private refresh() { this.mesh.count = this.owners.length; this.mesh.instanceMatrix.needsUpdate = true; this.layer.needsUpdate = true; }
+}
+const SW = 384, SH = 72, MAX_SIGNS = 96, _s = new THREE.Vector3();
 const MAX_GROUND = 256;
 const _m = new THREE.Matrix4();

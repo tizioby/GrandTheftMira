@@ -7,6 +7,7 @@ import { buildBridges, type Fence, type Cabin, type Way } from './bridges.ts';
 import { buildVillas } from './villas.ts';
 import { buildCemeteries } from './cemeteries.ts';
 import { buildSports } from './sports.ts';
+import { buildServices } from './services.ts';
 
 const CHUNK = 100;
 const ORIGIN_NAME = 'Piazza Nove Martiri'; // centro di Mira, sul Naviglio
@@ -454,6 +455,9 @@ buildCemeteries([...ways].filter(([id, w]) => w.tags.landuse === 'cemetery' && i
 
 // ---------- sport e parchi giochi ----------
 buildSports(chunks, CHUNK, BOUNDS, (ring) => addPolygon(ring, [], (c, p) => c.water.push(p)));
+
+// ---------- servizi: benzinai, supermercati, parcheggi, scuole ----------
+buildServices(chunks, CHUNK, (ring, t) => addPolygon(ring, [], (c, p) => c.areas.push(p), { t }));
 
 // ---------- scrittura ----------
 rmSync('public/map', { recursive: true, force: true });

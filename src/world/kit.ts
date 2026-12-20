@@ -201,6 +201,10 @@ export class Kit {
     const r = typeof tile === 'number' ? tileUV(tile) : tile, c = Math.cos(ry), s = Math.sin(ry), dx = (w / 2) * c, dz = (-w / 2) * s;
     this.fac.quadUV(this.p(x - dx, y, z - dz), this.p(x + dx, y, z + dz), this.p(x + dx, y + h, z + dz), this.p(x - dx, y + h, z - dz), this.n(s, 0, c), r);
   }
+  /** tessera dell'atlante su un piano orizzontale, vista da sopra (o da sotto); `rise` alza il lato dietro */
+  cap(r: UV4, x: number, y: number, z: number, w: number, d: number, down = false, rise = 0) {
+    this.fac.quadUV(this.p(x - w / 2, y, z + d / 2), this.p(x + w / 2, y, z + d / 2), this.p(x + w / 2, y + rise, z - d / 2), this.p(x - w / 2, y + rise, z - d / 2), [0, down ? -1 : 1, 0], r);
+  }
   /** specchio d'acqua tondo, ritagliato dalla tessera WATER */
   water(y: number, r: number) {
     const n = this.fine ? 22 : 10, [u0, v0, u1, v1] = tileUV(TILE.WATER), k = 0.46, o = this.p(0, y, 0);

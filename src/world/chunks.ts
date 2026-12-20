@@ -2,7 +2,7 @@
 // sceglie il LOD in base alla distanza e scarica quelli lontani.
 import * as THREE from 'three';
 import { GeoBuilder, pointInPoly } from './geo';
-import { buildBuildings, shopDoor, shopDoors, type BuildingData, type BuildingGeos } from './buildings';
+import { buildBuildings, shopDoor, type BuildingData, type BuildingGeos } from './buildings';
 import { tagPlaces } from './places';
 import { buildBridges, bridgeSolids, clearBridges, type Fence, type Cabin } from './bridges';
 import type { Cemetery } from './churches';
@@ -10,43 +10,18 @@ import type { Sport } from './sports';
 import { landmarksOf, buildLandmarks, dressLandmarks, type Landmark } from './landmarks';
 import { ribbon, waterPoly, groundSplat, SPLAT_RES, WATER_Y, ROAD_Y, type LineData, type PolyData } from './terrain';
 import { groundMaterial } from './materials';
-import { GroundPool, Pool, type Piece } from './pool';
+import { GroundPool, Pool, SignPool, type Piece } from './pool';
+import { clearShops, layShops, shopMarks, shopSigns, spanShops } from './shopfront';
+import { dressServices, serviceMarks, serviceSigns, type School } from './services';
 import type { Materials } from './materials';
 import { placeProps, type Props } from './props';
 
-interface ChunkData { buildings: BuildingData[]; roads: LineData[]; water: (PolyData | LineData)[]; areas: PolyData[]; rails: LineData[]; bridges?: Fence[]; cabins?: Cabin[]; cem?: Cemetery; sp?: Sport[]; /** giardini delle ville: niente decorazioni a caso */ clear?: number[][] }
+interface ChunkData { buildings: BuildingData[]; roads: LineData[]; water: (PolyData | LineData)[]; areas: PolyData[]; rails: LineData[]; bridges?: Fence[]; cabins?: Cabin[]; cem?: Cemetery; sp?: Sport[]; /** posti auto e ingressi delle scuole (services.ts) */ pk?: number[]; sch?: School[]; /** giardini delle ville: niente decorazioni a caso */ clear?: number[][] }
 interface MapIndex { chunk: number; region: number; bounds: [number, number, number, number]; chunks: string[] }
 
 /** fin dove gli edifici hanno finestre scavate e cornici: meno col raggio visivo corto del telefono */
 const lod0Dist = (viewDist: number) => (viewDist <= 200 ? 80 : 140);
 export type ShopDoor = NonNullable<ReturnType<typeof shopDoor>>;
-const SHOP_LABEL: Record<string, string> = { casa: 'N. COZZI', officina: 'OFFICINA', bar: 'BAR', ristorante: 'RISTORANTE', alimentari: 'ALIMENTARI', farmacia: 'FARMACIA', tabacchi: 'TABACCHI', negozio: 'NEGOZIO', vestiti: 'ABBIGLIAMENTO', parrucchiere: 'PARRUCCHIERE', armeria: 'ARMERIA', caserma: 'POLIZIA', banca: 'BANCA', gioielleria: 'GIOIELLERIA' };
-const SHOP_COLOR: Record<string, string> = { casa: '#c9b27a', officina: '#1d3f6e', bar: '#5b1f1f', ristorante: '#2f3b22', alimentari: '#1f3b5b', farmacia: '#1d6b3a', tabacchi: '#22262b', negozio: '#3b2a4a', vestiti: '#6b2346', parrucchiere: '#2a5a6b', armeria: '#3a3a22', caserma: '#1b4f9c', banca: '#1f3a33', gioielleria: '#1c1a22' };
-
-/** insegna del negozio disegnata su canvas */
-function signMesh(d: ShopDoor) {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 96;
-  const g = c.getContext('2d')!;
-  g.fillStyle = SHOP_COLOR[d.shop.t] ?? '#333'; g.fillRect(0, 0, 512, 96);
-  g.strokeStyle = '#d9c48a'; g.lineWidth = 4; g.strokeRect(4, 4, 504, 88);
-  g.fillStyle = '#f3ead2'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const text = (d.shop.n || SHOP_LABEL[d.shop.t] || 'NEGOZIO').toUpperCase();
-  let size = 54; g.font = `600 ${size}px Georgia, serif`;
-  while (g.measureText(text).width > 480 && size > 18) { size -= 2; g.font = `600 ${size}px Georgia, serif`; }
-  g.fillText(text, 256, 50);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  // a casa una targhetta accanto alla porta, non un'insegna
-  const w = d.shop.t === 'casa' ? 0.5 : Math.min(d.width - 0.3, d.shop.t === 'officina' ? 4.2 : 3.2);
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 96 / 512), mat);
-  const y = d.shop.t === 'casa' ? 1.6 : d.shop.t === 'officina' ? 3.9 : Math.min(d.floorH, 3.2) - 0.05 - (w * 96 / 512) / 2 + 0.02;
-  const side = d.shop.t === 'casa' ? 0.95 : 0;
-  m.position.set(d.x + d.nx * 0.06 - d.nz * side, y, d.z + d.nz * 0.06 + d.nx * side);
-  m.rotation.y = Math.atan2(d.nx, d.nz);
-  return { m, tex, mat };
-}
 
 class Chunk {
   group = new THREE.Group();
@@ -97,6 +72,7 @@ export class ChunkManager {
   /** disegni comuni a tutti i blocchi */
   readonly pools: Record<'asphalt' | 'paving' | 'rail' | 'bed' | 'water' | 'bank' | 'wall' | 'roof' | 'facade', Pool>;
   private ground!: GroundPool;
+  private signs = new SignPool();
 
   constructor(private mats: Materials, waterMat: THREE.MeshStandardMaterial) {
     this.root.name = 'città';
@@ -108,6 +84,7 @@ export class ChunkManager {
       wall: new Pool(M.wall, true, true, 40960), roof: new Pool(M.roof, false, true, 20480), facade: new Pool(M.facade, false, true, 98304),
     };
     for (const p of Object.values(this.pools)) this.root.add(p.mesh);
+    this.root.add(this.signs.mesh);
   }
 
   async init() {
@@ -219,9 +196,10 @@ export class ChunkManager {
       const data = (await this.region(i, j))[key];
       if (!data) return;
       const [near, nearBridges] = await this.spill(i, j, S);
-      tagPlaces(data.buildings);
+      tagPlaces(data.buildings); spanShops(data.buildings, near);
       const c = new Chunk(key, i, j, S, data);
       c.marks = landmarksOf(key, data);
+      c.marks.push(...serviceMarks(key, data));
       c.near = near; c.nearBridges = nearBridges;
       this.loaded.set(key, c);
       this.baseQueue.push(c);
@@ -260,7 +238,7 @@ export class ChunkManager {
     if (c.lods[1]) c.lods[1].visible = false;
     for (const [pool, p] of c.pieces) pool.remove(p);
     c.pieces = [];
-    this.ground.remove(c);
+    this.ground.remove(c); this.signs.remove(c);
     this.loaded.delete(c.key);
     this.buildQueue = this.buildQueue.filter((q) => q !== c);
     this.baseQueue = this.baseQueue.filter((q) => q !== c);
@@ -290,6 +268,7 @@ export class ChunkManager {
     dressLandmarks(props, c.x0, c.z0, S, d.buildings, d.clear, d.cem, d.sp);
     if (d.bridges || c.nearBridges.length) clearBridges(props, [...(d.bridges ?? []), ...c.nearBridges]);
     if (d.bridges || d.cabins) props.solids.push(...bridgeSolids(d.bridges ?? [], d.cabins ?? []));
+    clearShops(props, d.buildings); dressServices(props, c.key, d);
     yield 'decorazioni';
     if (splat.water) {
       // fondale scuro sotto i buchi
@@ -310,16 +289,11 @@ export class ChunkManager {
     parts.push([M.asphalt, asphalt.build()], [M.paving, paving.build()], [M.rail, rails.build()]);
     yield 'strade';
 
-    // negozi: insegne e ingressi
-    for (const b of d.buildings) {
-      for (const sd of shopDoors(b)) {
-      c.shops.push(sd);
-      const sg = signMesh(sd);
-      c.group.add(sg.m);
-      c.disposables.push(sg.tex, sg.mat);
-      yield 'insegne';
-      }
-    }
+    // negozi: ingressi, vetrine, cose sul marciapiede; insegne di negozi e servizi
+    const wet = (x: number, z: number) => !!splat.water && splat.water[Math.min(SPLAT_RES - 1, Math.floor(((z - c.z0) / S) * SPLAT_RES)) * SPLAT_RES + Math.min(SPLAT_RES - 1, Math.floor(((x - c.x0) / S) * SPLAT_RES))] === 1;
+    const fronts = yield* layShops(d.buildings, c.near, d.roads, props, (x, z) => x >= c.x0 && z >= c.z0 && x < c.x0 + S && z < c.z0 + S, wet);
+    c.shops = fronts.map((q) => q.d); c.marks.push(...shopMarks(c.key, fronts));
+    for (const s of [...shopSigns(fronts), ...serviceSigns(c.key, d)]) { this.signs.add(c, s); yield 'insegne'; }
 
     // acqua
     const surf = new GeoBuilder(), banks = new GeoBuilder();

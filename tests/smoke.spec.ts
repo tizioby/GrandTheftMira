@@ -229,7 +229,7 @@ test('banca: guardie, trapano, allarme e caveau', async ({ page, isMobile }) => 
   await page.waitForFunction(() => (window as any).__gtm?.three?.people.street.length > 0 && (window as any).__gtm.frames > 30);
   // davanti alla Cassa della Riviera
   await page.waitForFunction(() => {
-    const t = (window as any).__gtm.three, d = t.world.nearestShopOf(-20.9, 40, 12, 'banca');
+    const t = (window as any).__gtm.three, d = t.world.nearestShopOf(-7, 42.5, 12, 'banca');
     if (d) t.santiago.place(d.x + d.nx * 1.2, d.z + d.nz * 1.2, Math.atan2(-d.nx, -d.nz));
     return !!d;
   });
@@ -265,7 +265,7 @@ test('rapina: ostaggi in ginocchio, uno telefona, se muore il crimine si sa solo
   await page.goto('./?gioca');
   await page.waitForFunction(() => (window as any).__gtm?.three?.people.street.length > 0 && (window as any).__gtm.frames > 30);
   await page.waitForFunction(() => {
-    const t = (window as any).__gtm.three, d = t.world.nearestShop(0, 0, 150);
+    const t = (window as any).__gtm.three, d = t.world.nearestShopOf(0, 0, 150, 'bar');
     if (d) t.santiago.place(d.x + d.nx * 1.2, d.z + d.nz * 1.2, Math.atan2(-d.nx, -d.nz));
     return !!d;
   });
@@ -428,5 +428,33 @@ test('sport: gol, canestro, altalena e skateboard', async ({ page }) => {
   expect(await play("run(1); const a = p.prompt?.label; p.prompt?.run(); run(60); const y = m.pos.y, r = p.riding; p.prompt?.run(); run(1); return [a, r, y > -0.2 && y < 2, p.riding, m.pos.y];")).toEqual(['Altalena', true, true, false, 0]);
   await go(1937, -116, -6, 4);
   expect(await play("run(1); const a = p.prompt?.label; p.prompt?.run(); p.jump(); let y = 0; for (let i = 0; i < 60; i++) { run(1); y = Math.max(y, m.pos.y); } return [a, p.riding, y > 0.8];")).toEqual(['Skate', true, true]);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('negozi e servizi: insegne, porta della banca, pompe solide e corsia libera, mercato', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.waitForFunction(() => ((window as any).__gtm?.frames ?? 0) > 10 && (window as any).__gtm.three?.world, null, { timeout: 20000 });
+  const at = async (x: number, z: number, key: string) => {
+    await page.evaluate(([x, z]) => (window as any).__gtm.three.santiago.pos.set(x, 0, z), [x, z]);
+    await page.waitForFunction((k) => [...(window as any).__gtm.three.world.chunks].some((c: any) => c.key === k && c.props), key, { timeout: 60000 });
+  };
+  const full = (pts: [number, number][]) => page.evaluate((pts) => {
+    const W = (window as any).__gtm.three.world;
+    const inside = (x: number, z: number, p: number[]) => { let k = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) k = !k; return k; };
+    return pts.map(([x, z]) => W.obstaclesNear(x, z, 1, []).filter((o: number[]) => !W.dynamic.includes(o)).some((o: number[]) => inside(x, z, o)));
+  }, pts);
+  // la Cassa della Riviera dà sulla piazza, non sul cortile chiuso; le insegne sono in un disegno solo
+  await page.waitForFunction(() => (window as any).__gtm.three.world.nearestShopOf(-7, 42.5, 4, 'banca'));
+  expect(await page.evaluate(() => (window as any).__gtm.three.world.signs.used)).toBeGreaterThan(3);
+  // benzinaio Romea Gas: un'isola delle pompe e la corsia in mezzo
+  await at(4700, 506, '47_5');
+  const a = -0.78, p = (u: number): [number, number] => [4706 + u * Math.cos(a), 500.2 - u * Math.sin(a)];
+  expect(await full([p(-3.6), p(0), p(3.6)])).toEqual([true, false, true]);
+  // mercato di Oriago: un banco e il passaggio fra le file
+  await at(3060, -1458.6, '31_-15');
+  expect(await full([[3051.6, -1454.6], [3060, -1458.6]])).toEqual([true, false]);
   expect(errors, errors.join('\n')).toEqual([]);
 });

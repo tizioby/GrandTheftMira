@@ -64,6 +64,8 @@ export function createMaterials(renderer: THREE.WebGLRenderer) {
     facade: groundAO(new THREE.MeshStandardMaterial({ map: atlas.map, roughnessMap: atlas.rough, metalness: 0, roughness: 1 }), 'facciata', `
       // di notte si accendono alcune finestre (litUV): il vetro si riconosce perché è la parte liscia
       float lit = floor(vMapUv.x);
+      // vetrine e insegne (da 4 in su): si vede illuminato quello che c'è disegnato
+      if (lit > 3.5) { totalEmissiveRadiance += texture2D(map, vMapUv).rgb * (1.0 - smoothstep(0.15, 0.4, roughnessFactor)) * gtmSky[0].w * 0.85; lit = 0.0; }
       if (lit > 0.5 && gtmSky[0].w > 0.0) totalEmissiveRadiance += (lit < 1.5 ? vec3(1.0, 0.47, 0.14) : lit < 2.5 ? vec3(0.9, 0.52, 0.22) : vec3(0.55, 0.58, 0.62) * 0.6) * (1.0 - smoothstep(0.1, 0.35, roughnessFactor)) * smoothstep(0.15 * lit, 0.15 * lit + 0.25, gtmSky[0].w) * 0.62;`),
     bank: pbr('plaster', aniso, { color: 0x8a8070 }),
     bed: new THREE.MeshBasicMaterial({ color: 0x1d2a22 }),
