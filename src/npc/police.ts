@@ -4,7 +4,8 @@
 // Chi non è visto da nessun agente per un po' (meglio se fuori dalla zona di ricerca) perde le stelle.
 import * as THREE from 'three';
 import type { ChunkManager } from '../world/chunks';
-import { resolveCircle, segmentHitsPoly, type Collider } from '../world/collide';
+import { hidden, noticing } from './sight';
+import { resolveCircle, type Collider } from '../world/collide';
 import { Interior } from '../world/interior';
 import type { RoadNode } from '../world/roadgraph';
 import { Car } from '../vehicle/car';
@@ -25,6 +26,8 @@ const CALL_TIME = 4;
 const PHONES = 0.4, PHONE_AFTER = [4, 14], PHONE_TIME = 7;
 /** per numero di stelle: pattuglie, secondi tra un arrivo e l'altro, raggio della ricerca, secondi nascosto per far perdere le tracce */
 const UNITS = [0, 1, 2, 3, 3, 3], EVERY = [0, 6, 5, 4, 3.5, 3], SEARCH = [0, 80, 110, 140, 175, 210], HIDE = [0, 18, 26, 36, 48, 60];
+/** pattuglie di ronda fuori dal cerchio quando lo cercano (da due stelle): quante, fin dove riconoscono Santiago, secondi per riconoscerlo, velocità */
+const ROAM = [0, 0, 1, 2, 3, 3], ROAM_SEE = 35, ROAM_TIME = 1, ROAM_V = 8.5;
 /** agenti a piedi tutti insieme (vincolo dell'iPhone), secondi addosso per l'arresto */
 const MAX_OUT = matchMedia('(pointer: coarse)').matches ? 4 : 6, ARREST = 3;
 const PISTOL = { id: 'vespa', dmg: 5, rps: 1.4 }, SMG = { id: 'sciame', dmg: 3, rps: 4 }, RIFLE = { id: 'carabina', dmg: 6, rps: 2.6 };
@@ -33,21 +36,19 @@ const PISTOL = { id: 'vespa', dmg: 5, rps: 1.4 }, SMG = { id: 'sciame', dmg: 3, 
 export interface Suspect {
   pos: THREE.Vector3; speed: number; car: Car | null; inside: Interior | null;
   /** non si può prendere né colpire: morto, in una dissolvenza, già arrestato */
-  off: boolean; armed: boolean; swimming: boolean; outfit: string; camera: THREE.Camera;
+  off: boolean; armed: boolean; swimming: boolean; outfit: string; camera: THREE.Camera; /** accovacciato */ low: boolean;
 }
 interface Unit {
   car: Car; van: boolean; crew: number; out: Person[]; block: boolean; age: number;
   path: { x: number; z: number }[]; pathT: number; goal: { x: number; z: number } | null;
+  /** di ronda fuori dal cerchio: non sa dov'è Santiago; quanto l'ha notato (0..1) */ roam: boolean; spot: number;
   stuck: number; rev: number; fails: number; /** secondi in cui, dopo una manovra, torna prima al centro della strada */ fix: number; wait: number; sees: boolean; seeT: number;
 }
 interface Call { stars: number; t: number; /** secondi di tutta la chiamata */ max: number; /** nessuno: lo segnalano dopo che è uscito dal negozio */ who: Person | null; others: Person[]; x: number; z: number; shop: boolean; /** porta del negozio, se Santiago esce prima della chiamata */ door: { x: number; z: number } | null }
 
 const near: number[][] = [];
-/** linea libera tra due punti (muri degli edifici; banconi e tavoli non coprono) */
-function clearLine(w: Collider, ax: number, az: number, bx: number, bz: number, y = 0) {
-  const d = Math.hypot(bx - ax, bz - az);
-  return !w.buildingsNear((ax + bx) / 2, (az + bz) / 2, d / 2 + 1, near, y).some((p) => (w.topOf?.(p) ?? Infinity) > 1.3 && segmentHitsPoly(ax, az, bx, bz, p) < 1);
-}
+/** linea libera tra due punti (muri degli edifici; banconi e tavoli coprono solo chi sta accovacciato) */
+const clearLine = (w: Collider, ax: number, az: number, bx: number, bz: number, y = 0, low = false, skip?: number[]) => !hidden(w, ax, az, bx, bz, y, low, skip);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Police {
@@ -62,6 +63,9 @@ export class Police {
   get hidden() { return this.stars ? Math.min(1, this.hideT / HIDE[this.stars]) : 0; }
   get arresting() { return this.arrestT / ARREST; }
   get radius() { return SEARCH[this.stars]; }
+  /** 0..1: quanto chi lo cerca lo ha notato */
+  notice = 0;
+  private roamT = 0;
   /** testimone al telefono (si può fermare) */
   call: Call | null = null;
   onBusted?: () => void;
@@ -118,7 +122,9 @@ export class Police {
     if (kind === 'agente ucciso' && ++this.copKills >= 3) stars = 5;
     if (kind === 'spari' || kind === 'agente' || kind === 'agente ucciso') this.hot = 12;
     const inside = this.s?.inside ?? null, w: Collider = inside ?? this.world, list = inside ? this.people.shop : this.people.street;
-    const notices = (px: number, pz: number, r: number) => Math.hypot(px - x, pz - z) < r && (C.loud || clearLine(w, px, pz, x, z));
+    // da accovacciati i testimoni lo notano da più vicino
+    const k = this.s?.low && !C.loud ? 0.6 : 1;
+    const notices = (px: number, pz: number, r: number) => Math.hypot(px - x, pz - z) < r * k && (C.loud || clearLine(w, px, pz, x, z));
     if (kind === 'agente' || kind === 'agente ucciso') return this.raise(stars, x, z);
     if (list.some((p) => p.cop && p.alive && notices(p.pos.x, p.pos.z, Math.max(45, C.r)))) return this.raise(stars, x, z);
     if (!inside && this.vehicles.cars.some((c) => c.model.police && c !== this.s?.car && (this.vehicles.isTraffic(c) || this.units.some((u) => u.car === c && u.crew)) && notices(c.pos.x, c.pos.z, Math.max(50, C.r)))) return this.raise(stars, x, z);
@@ -199,6 +205,7 @@ export class Police {
     this.time += dt; this.hot = Math.max(0, this.hot - dt); this.ramT -= dt;
     flashLights(this.time);
     this.updateCall(dt);
+    this.notice = 0;
     this.vehicles.maxTraffic = this.stars >= 3 ? 7 : 14;
     this.people.maxStreet = this.stars >= 3 ? 4 : 8;
     if (s.inside) this.indoor(dt, s.inside); else {
@@ -214,6 +221,7 @@ export class Police {
     if (!this.stars) return;
     // visto da chi?
     const cops = (s.inside ? this.squad : this.units.flatMap((u) => u.out)).filter((p) => p.alive);
+    for (const p of cops) this.notice = Math.max(this.notice, p.sees ? 0 : p.spot);
     this.seen = !s.off && (cops.some((p) => p.sees) || (!s.inside && this.units.some((u) => u.sees)));
     if (this.seen) { this.unseenT = 0; this.hideT = 0; this.last.set(s.pos.x, s.pos.z); this.lastY = s.pos.y; }
     else {
@@ -291,13 +299,13 @@ export class Police {
   private act(p: Person, dt: number, w: Collider) {
     const s = this.s, d = Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z);
     p.lookT -= dt;
-    if (p.lookT <= 0) { p.lookT = 0.2 + Math.random() * 0.1; p.sees = !s.off && this.stars > 0 && d < 45 && clearLine(w, p.pos.x, p.pos.z, s.pos.x, s.pos.z, p.pos.y); }
+    if (p.lookT <= 0) { p.lookT = 0.2 + Math.random() * 0.1; p.sees = this.look(p, w, d); }
     this.spread(p, w);
     if (!this.stars || s.off) { if (p.state === 'armed') p.holster(); p.goal = null; return; }
     const tx = p.sees ? s.pos.x : this.last.x, tz = p.sees ? s.pos.z : this.last.y;
     if (this.lethal && (p.sees || p.state === 'armed')) {
       if (p.state !== 'armed') p.draw(this.stars >= 5 ? RIFLE : this.stars >= 4 ? SMG : PISTOL, this.people.fx);
-      const shot = p.fight(dt, _t.set(tx, s.car ? 1.05 : s.pos.y + 1.25, tz), s.speed, p.sees && (!s.car || this.stars >= 3), w);
+      const shot = p.fight(dt, _t.set(tx, s.car ? 1.05 : s.pos.y + (s.low ? 0.75 : 1.25), tz), s.speed, p.sees && (!s.car || this.stars >= 3), w, s.low && !s.car);
       if (shot) this.people.onShot?.(shot);
       return;
     }
@@ -312,6 +320,18 @@ export class Police {
       const a = Math.random() * 6.28, r = Math.random() * 18;
       p.goal = { x: this.last.x + Math.cos(a) * r, z: this.last.y + Math.sin(a) * r, v: 3 };
     }
+  }
+
+  /** l'agente lo vede? Chi è già inseguito si vede da ogni parte; accovacciato di nascosto serve averlo davanti, vicino, per un attimo */
+  private look(p: Person, w: Collider, d: number) {
+    const s = this.s;
+    if (s.off || !this.stars) { p.spot = 0; return false; }
+    const track = p.sees || this.unseenT < 0.6;
+    if (!s.low || track) { p.spot = 0; return d < (s.low ? 28 : 45) && clearLine(w, p.pos.x, p.pos.z, s.pos.x, s.pos.z, p.pos.y, s.low); }
+    const k = Math.abs(p.pos.y - s.pos.y) > 1.8 ? 0 : noticing(w, p.pos.x, p.pos.z, p.heading, s.pos.x, s.pos.z, s, 40, 3, p.pos.y);
+    p.spot = k > 0 ? p.spot + 0.25 * k : Math.max(0, p.spot - 0.12);
+    if (p.spot < 1) return false;
+    p.spot = 0; return true;
   }
 
   /** non sta addosso a Santiago né ai colleghi */
@@ -332,11 +352,43 @@ export class Police {
     this.push();
     for (let i = this.units.length - 1; i >= 0; i--) if (!this.drive(this.units[i], dt)) this.units.splice(i, 1);
     if (!this.stars || s.off) return;
-    const active = this.units.filter((u) => !u.block && u.crew + u.out.filter((p) => p.alive).length > 0).length;
+    this.patrols(dt);
+    const active = this.units.filter((u) => !u.block && !u.roam && u.crew + u.out.filter((p) => p.alive).length > 0).length;
     this.spawnT -= dt;
     if (active < UNITS[this.stars] && this.spawnT <= 0) this.spawnT = this.deploy() ? EVERY[this.stars] : 0.6;
     this.blockT -= dt;
     if (this.stars >= 4 && s.car && s.speed > 10 && this.blockT <= 0 && !this.units.some((u) => u.block)) this.blockT = this.roadblock() ? 25 : 1.5;
+  }
+  /** mentre lo cercano, da due stelle, qualche pattuglia gira anche fuori dal cerchio: non sa dov'è, ma se lo incrocia lo riconosce */
+  private patrols(dt: number) {
+    this.roamT -= dt;
+    if (this.seen || this.unseenT < 5 || this.roamT > 0 || this.units.filter((u) => u.roam).length >= ROAM[this.stars]) return;
+    this.roamT = this.deployRoam() ? 7 : 0.7;
+  }
+  private deployRoam() {
+    const s = this.s, L = this.last, E = this.vehicles.edges, view = s.camera.getWorldDirection(new THREE.Vector3());
+    for (let k = 0; k < 14 && E.length; k++) {
+      const [a, b, w] = E[Math.floor(Math.random() * E.length)], x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, dL = Math.hypot(x - L.x, z - L.y), d = Math.hypot(x - s.pos.x, z - s.pos.z);
+      if (w < 5 || dL < this.radius + 10 || dL > this.radius + 160 || d < 90 || d > 230 || this.world.isWater(x, z)) continue;
+      if (((x - s.camera.position.x) * view.x + (z - s.camera.position.z) * view.z) / d > 0.4 && d < 140) continue;
+      if (this.vehicles.cars.some((c) => Math.hypot(c.pos.x - x, c.pos.z - z) < 10)) continue;
+      const goal = this.beat(), path = goal && this.route({ x, z }, goal);
+      if (!path || path.length < 2) continue;
+      const car = this.vehicles.add(new Car(POLICE_CAR, POLICE_CAR.paints[0])), p = path.find((q) => Math.hypot(q.x - x, q.z - z) > 6) ?? path[path.length - 1], h = Math.atan2(p.x - x, p.z - z);
+      car.place(x, z, h); car.vel.set(Math.sin(h) * 6, Math.cos(h) * 6);
+      const u = this.unit(car, false, 2); u.roam = true; u.path = path; u.goal = goal; u.pathT = 8;
+      return true;
+    }
+    return false;
+  }
+  /** una strada a caso fuori dal cerchio, non troppo lontana dal gioco */
+  private beat() {
+    const E = this.vehicles.edges, s = this.s;
+    for (let k = 0; k < 30 && E.length; k++) {
+      const [a, , w] = E[Math.floor(Math.random() * E.length)], dL = Math.hypot(a.x - this.last.x, a.z - this.last.y);
+      if (w >= 5 && dL > this.radius + 5 && dL < this.radius + 170 && Math.hypot(a.x - s.pos.x, a.z - s.pos.z) < 230) return { x: a.x, z: a.z };
+    }
+    return null;
   }
   /** Santiago urta una pattuglia: la botta la sposta (così si sfondano i posti di blocco e non si resta chiusi) */
   private push() {
@@ -355,7 +407,7 @@ export class Police {
   private unit(car: Car, van: boolean, crew: number, block = false): Unit {
     car.controlled = true;
     if (car.kit) car.kit.on = true;
-    const u: Unit = { car, van, crew, out: [], block, age: 0, path: [], pathT: 0, goal: null, stuck: 0, rev: 0, fails: 0, fix: 0, wait: 0, sees: false, seeT: Math.random() * 0.3 };
+    const u: Unit = { car, van, crew, out: [], block, age: 0, path: [], pathT: 0, goal: null, stuck: 0, rev: 0, fails: 0, fix: 0, wait: 0, roam: false, spot: 0, sees: false, seeT: Math.random() * 0.3 };
     this.units.push(u);
     return u;
   }
@@ -432,7 +484,7 @@ export class Police {
     if (!u.crew && !alive.length) { c.controlled = false; if (c.kit) c.kit.on = false; return false; }
     // troppo lontana da dove cercano: la sostituisce un'altra più vicina
     const far = Math.hypot(c.pos.x - this.last.x, c.pos.z - this.last.y);
-    if (d > 260 || (this.stars && far > 240) || (u.block && u.age > 40 && d > 90) || (u.fails > 3 && d > 55 && !u.sees)) {
+    if (d > 260 || (this.stars && far > (u.roam ? this.radius + 200 : 240)) || (u.block && u.age > 40 && d > 90) || (u.fails > 3 && d > 55 && !u.sees)) {
       if (alive.some((p) => Math.hypot(p.pos.x - s.pos.x, p.pos.z - s.pos.z) < 55)) return this.park(u, dt);
       for (const p of u.out) this.people.dropCop(p);
       this.vehicles.remove(c);
@@ -456,7 +508,14 @@ export class Police {
     if (u.block) { c.update(dt, null, this.world); return true; }
     // vista dall'auto
     u.seeT -= dt;
-    if (u.seeT <= 0) { u.seeT = 0.25; u.sees = u.crew > 0 && !s.off && d < 70 && clearLine(this.world, c.pos.x, c.pos.z, s.pos.x, s.pos.z); }
+    if (u.seeT <= 0) { u.seeT = 0.25; this.watch(u, d); }
+    this.notice = Math.max(this.notice, u.sees ? 0 : u.spot);
+    if (u.roam) {
+      if (!u.sees) { this.chase(u, dt, d, false); return true; }
+      // l'ha riconosciuto: via radio il cerchio si sposta lì, e se le pattuglie non bastano insegue anche lei
+      if (this.units.filter((q) => !q.roam && !q.block && q.crew).length <= UNITS[this.stars]) { u.roam = false; u.path = []; u.pathT = 0; }
+      else { this.chase(u, dt, d, false); return true; }
+    }
     const fleeing = !!s.car && Math.abs(s.speed) > 4;
     // agenti fuori: se Santiago riparte in auto, o si allontana, risalgono
     if (alive.length) {
@@ -478,6 +537,16 @@ export class Police {
     }
     this.chase(u, dt, d, fleeing);
     return true;
+  }
+  /** cosa vedono dall'auto: chi è già inseguito da ogni parte, chi si nasconde solo davanti e dopo un attimo */
+  private watch(u: Unit, d: number) {
+    const s = this.s, c = u.car, low = s.low && !s.car;
+    if (!u.crew || s.off) { u.sees = false; u.spot = 0; return; }
+    if (!u.roam && (!low || u.sees || this.unseenT < 0.6)) { u.spot = 0; u.sees = d < (low ? 35 : 70) && clearLine(this.world, c.pos.x, c.pos.z, s.pos.x, s.pos.z, 0, low, c.rect); return; }
+    const k = noticing(this.world, c.pos.x, c.pos.z, c.heading, s.pos.x, s.pos.z, { low, speed: 0 }, u.roam ? ROAM_SEE : 50, 0, 0, c.rect);
+    u.spot = k > 0 ? u.spot + (0.25 * k) / ROAM_TIME : Math.max(0, u.spot - 0.1);
+    u.sees = u.spot >= 1;
+    if (u.sees) u.spot = 0;
   }
   private park(u: Unit, dt: number) { u.car.update(dt, { throttle: 0, steer: 0, handbrake: true }, this.world); return true; }
   /** gli agenti corrono all'auto e salgono */
@@ -503,9 +572,10 @@ export class Police {
       u.path = []; u.pathT = 0;
     } else {
       u.pathT -= dt;
-      const fresh = this.unseenT < 4;
+      const fresh = this.unseenT < 4 && !u.roam;
       if (u.pathT <= 0 || !u.path.length) {
         if (fresh) u.goal = { x: this.last.x, z: this.last.y };
+        else if (u.roam) { if (!u.goal || Math.hypot(u.goal.x - c.pos.x, u.goal.z - c.pos.z) < 20 || !u.path.length) u.goal = this.beat() ?? { x: c.pos.x, z: c.pos.z }; }
         else if (!u.goal || Math.hypot(u.goal.x - c.pos.x, u.goal.z - c.pos.z) < 18 || !u.path.length) {
           // perso di vista: gira per la zona
           const a = Math.random() * 6.28, r = Math.random() * this.radius * 0.8;
@@ -519,7 +589,7 @@ export class Police {
       if (!P.length) { c.update(dt, { throttle: 0, steer: 0, handbrake: true }, this.world); u.goal = null; u.pathT = Math.min(u.pathT, 0.5); return; }
       // punto da seguire un po' avanti, e velocità giusta per le curve in arrivo
       const look = 6 + Math.abs(v) * 0.35;
-      want = fresh ? 27 : 14;
+      want = u.roam ? ROAM_V : fresh ? 27 : 14;
       tx = P[0].x; tz = P[0].z;
       let px = c.pos.x, pz = c.pos.z, run = 0, ang = c.heading, found = false;
       for (const q of P) {

@@ -43,7 +43,7 @@ export class Arrest {
   /** fermato: list = chi c'è attorno (strada o negozio) */
   start(list: Person[], world: Collider) {
     this.on = true; this.skip = false; this.go('fermo');
-    this.el.classList.add('on'); this.caption('Arrestato');
+    this.el.classList.add('on'); this.caption('and nothing');
     const p = this.me.pos;
     this.cop = null;
     let bd = 12;

@@ -1,6 +1,7 @@
 // Campagna e zona industriale: cascine, fienili, serre, serbatoi, capannoni, porto, cantieri, tralicci, cartelli, fermate, edicole, pontili.
 // Posti e misure li calcola tools/country.ts (`cy` negli edifici, `ct` nei blocchi: tipo, x, z, verso e misure); qui il disegno e gli ostacoli.
 // Le vigne (`vy`) sono piante disegnate in instancing da props.ts.
+import { low } from './collide';
 import * as THREE from 'three';
 import { Kit, BRICKS, frame, go, lit, round, solid, sub, type Frame } from './kit';
 import { TILE } from './facade';
@@ -415,7 +416,7 @@ export function dressCountry(P: Props, d: CountryData) {
         P.cars.push(n[1], n[2], n[3], n[4], PARKED.indexOf(TRACTOR)); P.solids.push(q); P.carSolids.push(q); break; }
       case 'carro': box(0, 0, 2.2, 5); break;
       case 'balle': for (const u of [-1.8, 1.8]) box(u, 0, 3.6, n[4] ? 3 : 3.6); break;
-      case 'balla': box(0, 0, 1.3, 1.45); break;
+      case 'balla': box(0, 0, 1.3, 1.45); low(P.solids[P.solids.length - 1], 1.25); break;
       case 'silos': for (const u of [-2.35, 2.35]) disc(u, 0, n[4] === 1 ? 1.6 : 2.1); break;
     }
   }

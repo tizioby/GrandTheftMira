@@ -20,7 +20,7 @@ import { ROOMS } from './rooms';
 import { RoomNav, type Deck } from './roomnav';
 
 const WALL = 0.3;
-export type PointId = 'frigo' | 'armadio' | 'letto' | 'sigarette' | 'armi' | 'vestiti' | 'capelli' | 'trapano' | 'caveau' | 'gioielli' | 'negozio';
+export type PointId = 'frigo' | 'armadio' | 'letto' | 'sigarette' | 'armi' | 'vestiti' | 'capelli' | 'trapano' | 'caveau' | 'gioielli' | 'centralina' | 'negozio';
 export type Rnd = () => number;
 type FloorKind = 'terrazzo' | 'parquet' | 'scacchi' | 'piastrelle' | 'cemento' | 'gres';
 /** colori di un negozio: pareti (low: fascia bassa di un altro colore), pavimento, insegna, luce */
@@ -143,6 +143,11 @@ export class Interior implements Collider {
   posts: { x: number; z: number; heading: number }[] = [];
   /** caveau: porta blindata, ostacolo finché è chiusa, trapano, mucchi di soldi */
   private vault: { door: THREE.Group; drill: THREE.Mesh; solid: number[]; open: boolean; point: { x: number; z: number }; stacks: THREE.Mesh[] } | null = null;
+  /** centralina dell'allarme al muro (banche e gioiellerie): posto, e verso in cui guarda */
+  panel: { x: number; z: number; led: THREE.Mesh } | null = null;
+  /** banconi e vetrine col vetro sopra: non si scavalcano */
+  private glazed = new Set<number[]>();
+  climbable(p: number[]) { return !this.glazed.has(p); }
   /** vetrine della gioielleria: ingombro (x0, z0, x1, z1), punto da cui si prende, resistenza del vetro (0 = rotta) */
   private cases: { r: number[]; px: number; pz: number; hp: number; m: THREE.Matrix4 }[] = [];
   private caseMesh: Record<'glass' | 'jewels' | 'shards', THREE.InstancedMesh> | null = null;
@@ -281,7 +286,7 @@ export class Interior implements Collider {
     this.staff = []; this.crowd = 0; this.keeperLook = null; this.door2 = null; this.inside = []; this.exits = []; this.level = 0; this.density = 1; this.decks = []; this.levels.clear(); this.lintels = []; this.see.clear(); this.nav = null; this.ticks = []; this.cell = null;
     this.plaster = new GeoBuilder(); this.tiling = []; this.glows = []; this.panes = []; this.boards = []; this.hemi.intensity = 1; this.hemi.groundColor.set(0x7d6650); this.sun.intensity = 0;
     for (const l of this.lights) { l.intensity = 24; l.distance = 20; }
-    this.posts = []; this.vault = null; this.cases = []; this.caseMesh = null;
+    this.posts = []; this.vault = null; this.panel = null; this.glazed.clear(); this.cases = []; this.caseMesh = null;
     this.at = { x: 0, z: 0, r: 0 };
   }
   /** la stanza vista allo specchio (la scena si ribalta da sola, gli ostacoli e i punti vanno ribaltati qui) */
@@ -293,6 +298,7 @@ export class Interior implements Collider {
       for (let i = p.length - 2; i >= 0; i -= 2) q.push(-p[i], p[i + 1]);
       const t = this.tops.get(p);
       if (t !== undefined) tops.set(q, t);
+      if (this.glazed.has(p)) this.glazed.add(q);
       return q;
     });
     this.tops = tops;
@@ -300,6 +306,7 @@ export class Interior implements Collider {
     this.clear = this.clear.map((b) => new THREE.Box3(new THREE.Vector3(-b.max.x, b.min.y, b.min.z), new THREE.Vector3(-b.min.x, b.max.y, b.max.z)));
     this.keeper = { x: -this.keeper.x, z: this.keeper.z, heading: -this.keeper.heading };
     for (const p of this.points) p.x = -p.x;
+    if (this.panel) this.panel.x = -this.panel.x;
     for (const p of this.posts) { p.x = -p.x; p.heading = -p.heading; }
     for (const c of this.cases) { c.r = [-c.r[2], c.r[1], -c.r[0], c.r[3]]; c.px = -c.px; }
     if (this.vault) { this.vault.point.x = -this.vault.point.x; this.vault.solid = this.solids[vaultAt]; }
@@ -879,7 +886,7 @@ export class Interior implements Collider {
     this.points.push({ id: 'trapano', x: vx, z: zp + 0.95, label: 'Trapano' });
     // sportelli: bancone col vetro, si passa dietro dal lato del caveau
     const x0 = xr + 1.3, len = hw - x0, cx = (x0 + hw) / 2, cz = zp + 2.1;
-    this.box(cx, 0, cz, len, 1.05, 0.65, dark); this.box(cx, 1.05, cz, len, 0.04, 0.75, 0xe8e4da, false);
+    this.box(cx, 0, cz, len, 1.05, 0.65, dark); this.glazed.add(this.solids[this.solids.length - 1]); this.box(cx, 1.05, cz, len, 0.04, 0.75, 0xe8e4da, false);
     const glass = new THREE.Mesh(new THREE.BoxGeometry(len, 0.95, 0.03), new THREE.MeshStandardMaterial({ color: 0xcfe8f0, transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false }));
     glass.position.set(cx, 1.62, cz); glass.userData.own = true; this.content.add(glass);
     const n = Math.max(2, Math.floor(len / 2));
@@ -897,6 +904,7 @@ export class Interior implements Collider {
       this.f('laptop', hw - 1.45, z, Math.PI / 2, { y: b.max.y }); this.f('chairDesk', hw - 0.65, z, -Math.PI / 2); this.f('chairCushion', hw - 2.5, z, Math.PI / 2);
     }
     this.f('rugRectangle', 0, hd - 3.4, 0, { solid: false });
+    this.alarmPanel(-hw, zp + 1.9, Math.PI / 2);
     this.posts = [{ x: 2.3, z: hd - 1.2, heading: Math.PI }, { x: xr + 0.2, z: zp + 0.7, heading: 0 }, { x: -hw + 0.8, z: cz + 4.2, heading: Math.PI / 2 }];
     for (const p of this.posts) this.keepClear(p.x - 0.5, p.z - 0.5, p.x + 0.5, p.z + 0.5);
   }
@@ -909,7 +917,7 @@ export class Interior implements Collider {
     this.keepClear(-2.4, -hd, 2.4, cz + 1.5);
     const put = (x: number, z: number, r: number) => this.unit(x, z, r, () => {
       this.box(0, 0, 0, 1.0, 0.82, 0.55, wood, false); this.box(0, 0.82, 0, 0.94, 0.03, 0.49, velvet, false);
-      this.solid(-0.5, -0.275, 0.5, 0.275, 1.16);
+      this.solid(-0.5, -0.275, 0.5, 0.275, 1.16); this.glazed.add(this.solids[this.solids.length - 1]);
       this.keepClear(-0.5, 0.2, 0.5, 1.1);
       const [px, pz] = this.P(0, 0.75);
       this.cases.push({ r: [...this.area(-0.5, -0.275, 0.5, 0.275)], px, pz, hp: 60, m: new THREE.Matrix4().makeRotationY(r).setPosition(x, 0.85, z) });
@@ -924,10 +932,26 @@ export class Interior implements Collider {
     };
     this.cases.forEach((c, i) => { this.caseMesh!.jewels.setMatrixAt(i, c.m); this.caseMesh!.glass.setMatrixAt(i, c.m); this.caseMesh!.shards.setMatrixAt(i, NONE); });
     this.f('rugRectangle', 0, hd - 3.2, 0, { solid: false });
+    this.alarmPanel(-hw + 0.9, -hd, 0);
     this.posts = [{ x: 2.2, z: hd - 1.0, heading: Math.PI }, { x: -2.2, z: cz + 0.1, heading: 0 }];
     for (const p of this.posts) this.keepClear(p.x - 0.5, p.z - 0.5, p.x + 0.5, p.z + 0.5);
   }
 
+  /** centralina dell'allarme appesa al muro in (x, z), rivolta verso r: sportello, tastierino, spia */
+  private alarmPanel(x: number, z: number, r: number) {
+    const fx = Math.sin(r), fz = Math.cos(r), w = (u: number, v: number): [number, number] => [x + fz * u + fx * v, z - fx * u + fz * v], side = Math.abs(fx) > 0.5;
+    const b = (u: number, y: number, v: number, a: number, h: number, d: number, c: number) => { const [X, Z] = w(u, v); this.box(X, y, Z, side ? d : a, h, side ? a : d, c, false); };
+    b(0, 1.15, 0.05, 0.42, 0.56, 0.1, 0xd9dcdf); b(0, 1.18, 0.105, 0.36, 0.5, 0.012, 0xb4b9be);
+    b(0, 1.52, 0.115, 0.22, 0.1, 0.012, 0x24303a);
+    for (let i = 0; i < 9; i++) b(((i % 3) - 1) * 0.065, 1.26 + Math.floor(i / 3) * 0.065, 0.115, 0.045, 0.045, 0.014, 0x3a3f46);
+    b(0, 1.71, 0.03, 0.05, this.h - 1.71, 0.05, 0xb4b9be);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2d3c })), [lx, lz] = w(0.15, 0.12);
+    led.position.set(lx, 1.64, lz); led.userData.own = true; this.content.add(led);
+    const [px, pz] = w(0, 0.6), [ax, az] = w(0, 0.1);
+    this.panel = { x: ax, z: az, led };
+    this.points.push({ id: 'centralina', x: px, z: pz, label: 'Disattiva' });
+    this.keepClear(px - 0.7, pz - 0.7, px + 0.7, pz + 0.7);
+  }
   // ---------- rapina (npc/heist.ts) ----------
   /** luci rosse a lampi con l'allarme, normali senza */
   alarmLight(on: boolean, t: number) { const red = on && t % 1 < 0.5; for (const l of this.lights) l.color.set(red ? 0xff2020 : this.baseLight); }

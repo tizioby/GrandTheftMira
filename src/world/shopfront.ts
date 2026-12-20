@@ -1,5 +1,6 @@
 // Facciate dei negozi: una per tipo (vetrina, insegna, tenda, insegna a bandiera) coi pezzi di kit.ts, negli stessi disegni
 // degli edifici. Le cose sul marciapiede (tavolini, cassette, vasi) si mettono solo dove c'è posto davvero.
+import { low } from './collide';
 import { Kit, sub, lit, round, type Frame } from './kit';
 import { TILE, tileUV } from './facade';
 import { shopDoors, type BuildingData } from './buildings';
@@ -81,6 +82,8 @@ export function clearShops(P: Props, buildings: BuildingData[]) {
 
 const segD = (x: number, z: number, p: number[], i: number) => { const ex = p[i + 2] - p[i], ez = p[i + 3] - p[i + 1], t = Math.max(0, Math.min(1, ((x - p[i]) * ex + (z - p[i + 1]) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(x - p[i] - t * ex, z - p[i + 1] - t * ez); };
 
+/** altezza delle cose sul marciapiede (si scavalcano) */
+const EXTRA_H: Record<string, number> = { ombrellone: Infinity, vaso: 1.1, lavagna: 1, giornali: 1.2, gomme: 0.9 };
 /** ingressi di un blocco con quello che ci sta davanti; gli ostacoli vanno in P.solids */
 export function* layShops(buildings: BuildingData[], near: { p: number[] }[], roads: LineData[], P: Props, inside: (x: number, z: number) => boolean, water: (x: number, z: number) => boolean): Generator<string, Front[]> {
   const out: Front[] = [], polys = [...buildings, ...near], doors = buildings.flatMap((b) => shopDoors(b));
@@ -101,7 +104,7 @@ export function* layShops(buildings: BuildingData[], near: { p: number[] }[], ro
       }
       if (P.solids.some((q) => Math.abs(q[0] - x) < 8 && Math.abs(q[1] - z) < 8 && (pointInPoly(x, z, q) || q.some((_, i) => i % 2 === 0 && Math.hypot(q[i] - x, q[i + 1] - z) < rad + 0.5)))) return false;
       if (doors.some((o) => { const q = (x - o.x) * o.nx + (z - o.z) * o.nz, s = Math.abs((x - o.x) * o.nz - (z - o.z) * o.nx); return q > -0.5 && q < 3.2 && s < 0.85 + rad; })) return false;
-      extras.push({ t: kind, u, v, a: ang }); P.solids.push(round(x, z, rad));
+      extras.push({ t: kind, u, v, a: ang }); P.solids.push(low(round(x, z, rad), EXTRA_H[kind] ?? 0.8, true));
       return true;
     };
     yield 'vetrine';

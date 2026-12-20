@@ -42,6 +42,8 @@ Com'è venuta, rispetto al progetto qui sotto: 3 banche con **tre** guardie e 5 
 
 **Regole comuni:** dopo un colpo il posto resta chiuso 30 minuti (i negozi normali 15). L'allarme porta sempre la polizia.
 
+**Allarme e disturbatore (aggiunto il 20/12/2026, già nel gioco):** l'allarme suona solo quando si tocca una vetrina o si attacca il trapano al caveau. Se vedono un'arma, le guardie sparano ma l'allarme resta muto: la polizia arriva solo se un ostaggio telefona. In ogni banca e gioielleria c'è una **centralina** al muro: col **disturbatore**, tenendo premuto il tasto azione per 6 secondi senza farsi notare dalle guardie (meglio accovacciati), l'allarme si spegne. Il disturbatore lo dà Nicolò prima della missione 5; finché non ci sono le missioni si prende dal menu Cheat.
+
 *File:* `tools/build-map.ts` (tipi `banca` e `gioielleria`, con posto riservato al centro commerciale), `world/interior.ts` (due arredi nuovi), `npc/people.ts` (guardia), `main.ts`.
 *Fatto quando:* si entra in tutte, la rapina riesce e fallisce nei modi giusti, si arriva a piedi a caveau e vetrine in ogni variante.
 
@@ -131,7 +133,7 @@ Furio ti lascia un telefono: "Quando suona, rispondi." La prima chiamata ti mand
 Ritrovi Ciodo ed Elia, rubate la merce, nasce la base sotto il ponte.
 
 **5. Vetrine** *(nuova, rapina: gioielleria piccola)*
-Primo colpo dei Ragazzi del Ponte. Elia guida, tu rompi le vetrine: 45 secondi prima delle pattuglie. Elia sbaglia strada, quasi vi prendono. Primo sospetto su di lui.
+Prima di partire **Nicolò**, in officina, dà a Santiago il **disturbatore**, costruito da lui: spegne gli allarmi dalla centralina, e da qui in poi resta suo. Primo colpo dei Ragazzi del Ponte. Elia guida, tu rompi le vetrine: 45 secondi prima delle pattuglie. Elia sbaglia strada, quasi vi prendono. Primo sospetto su di lui.
 
 **6. Il mercato** *(già approvata)*
 Pedini lo spacciatore tra le bancarelle, vendi la merce, ti difendi.

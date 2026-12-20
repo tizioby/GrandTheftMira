@@ -23,6 +23,9 @@ export class FollowCamera {
   aimSens = 0.55;
   private aimT = 0;
   private wasAim = false;
+  /** Santiago accovacciato: si abbassa anche la telecamera */
+  low = false;
+  private lowT = 0;
   constructor(public camera: THREE.PerspectiveCamera) {}
 
   /** al prossimo aggiornamento salta subito sul soggetto (dopo un cambio di scena) */
@@ -63,7 +66,8 @@ export class FollowCamera {
     const dx = Math.sin(this.yaw) * cp, dz = Math.cos(this.yaw) * cp;
     // spalla: spostamento a destra della visuale
     const sh = 0.6 * this.aimT, rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
-    const tx = this.target.x - rx * sh, ty = this.target.y + this.height + 0.1 * this.aimT, tz = this.target.z - rz * sh;
+    this.lowT += ((this.low ? 1 : 0) - this.lowT) * Math.min(1, dt * 8);
+    const tx = this.target.x - rx * sh, ty = this.target.y + this.height + 0.1 * this.aimT - 0.45 * this.lowT, tz = this.target.z - rz * sh;
     const dist = this.dist + (1.9 - this.dist) * this.aimT;
 
     // accorcia se un edificio sta tra il soggetto e la telecamera

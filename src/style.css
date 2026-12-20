@@ -104,6 +104,7 @@ body.paused #hud > :not(.fps), body.map-open #hud { opacity: 0; pointer-events: 
 .tbtn.on, .tbtn:active { transform: scale(.92); background: rgba(255,45,149,.55); }
 .tbtn .ic { font-size: 24px; line-height: 18px; color: var(--cyan); }
 .b-jump { width: 62px; height: 62px; right: calc(206px + var(--sr)); bottom: calc(34px + var(--sb)); }
+.b-crouch { width: 62px; height: 62px; right: calc(206px + var(--sr)); bottom: calc(106px + var(--sb)); }
 .b-run { width: 84px; height: 84px; right: calc(28px + var(--sr)); bottom: calc(28px + var(--sb)); }
 .b-act { width: 70px; height: 70px; right: calc(124px + var(--sr)); bottom: calc(62px + var(--sb)); opacity: .35; }
 .b-act.ready { opacity: 1; background: linear-gradient(135deg, var(--pink), #c8166f); border-color: transparent; animation: act-pop .9s ease-in-out infinite alternate; }
@@ -478,6 +479,14 @@ body.menu-open #hud, body.menu-open #osm-credit { display: none; }
 .wanted.arrest .wt-note b { background: #ff3b4e; }
 .death.busted { background: radial-gradient(circle, rgba(0,20,70,.2), rgba(0,10,50,.7)); }
 .death.busted b { color: #6ea0ff; }
+
+/* l'occhio: quanto l'hanno notato */
+.eye { position: fixed; left: 50%; top: calc(120px + var(--st)); width: 58px; transform: translateX(-50%); opacity: 0; transition: opacity .2s; pointer-events: none; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
+.eye.on { opacity: 1; }
+.eye svg { display: block; width: 100%; overflow: visible; }
+.ey-bg { fill: rgba(18,19,23,.7); } .ey-fill { fill: var(--pink); } .ey-iris { fill: rgba(18,19,23,.85); stroke: #fff; stroke-width: 2; }
+.ey-line { fill: none; stroke: #fff; stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.eye.hot .ey-fill { fill: #ff3b4e; } .eye.hot .ey-line { stroke: #ff3b4e; }
 
 /* rapina in banca o gioielleria: allarme e trapano */
 .heist { position: fixed; left: 50%; top: calc(84px + var(--st)); transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 4px; pointer-events: none;

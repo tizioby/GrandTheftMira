@@ -1,5 +1,6 @@
 // Ponti: parapetti, travate e archi sui bordi (linee preparate da tools/bridges.ts). La strada resta piana.
 // Si disegnano coi pezzi di kit.ts, negli stessi disegni degli edifici del blocco.
+import { low } from './collide';
 import { Kit, lit } from './kit';
 import { TILE, tileUV } from './facade';
 import type { GeoBuilder } from './geo';
@@ -199,7 +200,8 @@ export function bridgeSolids(fences: Fence[], cabins: Cabin[]): number[][] {
     const nx = -ez / L, nz = ex / L, a = s === 'm' || s === 'p' ? -0.2 : -0.1, b = 0.5;
     for (let k = 0; k < n; k++) {
       const x0 = p[i] + (ex * k) / n, z0 = p[i + 1] + (ez * k) / n, x1 = p[i] + (ex * (k + 1)) / n, z1 = p[i + 1] + (ez * (k + 1)) / n;
-      out.push([x0 + nx * a, z0 + nz * a, x1 + nx * a, z1 + nz * a, x1 + nx * b, z1 + nz * b, x0 + nx * b, z0 + nz * b]);
+      const q = [x0 + nx * a, z0 + nz * a, x1 + nx * a, z1 + nz * a, x1 + nx * b, z1 + nz * b, x0 + nx * b, z0 + nz * b];
+      out.push('GT'.includes(s) ? q : low(q, 1.15, s !== 'm'));
     }
   }
   for (const { x, z, a } of cabins) out.push([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([u, v]) => { const c = Math.cos(a) * 1.15, s = Math.sin(a) * 1.15; return [x + u * c + v * s, z - u * s + v * c]; }));

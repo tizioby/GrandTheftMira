@@ -550,3 +550,50 @@ test('arresto: scena, risveglio in cella, l\'agente apre', async ({ page, isMobi
   expect(await page.evaluate(() => { const t = (window as any).__gtm.three; return [t.interior.shop.shop.t, t.santiago.money, t.police.stars, t.santiago.dead]; })).toEqual(['caserma', 900, 0, false]);
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('di nascosto: accovacciarsi, scavalcare, disturbatore e ronde fuori dal cerchio', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'solo PC');
+  test.setTimeout(240000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.evaluate(() => localStorage.setItem('gtm-disturbatore', '1'));
+  await page.waitForFunction(() => (window as any).__gtm?.three?.people.street.length > 0 && (window as any).__gtm.frames > 30);
+  await page.keyboard.press('KeyC');
+  await page.waitForFunction(() => (window as any).__gtm.three.santiago.crouching);
+  // da due stelle una ronda nasce fuori dal cerchio e lo riconosce solo da davanti e senza muri
+  const roam = await page.evaluate(() => {
+    const t = (window as any).__gtm.three, P = t.police, s = t.santiago.pos;
+    P.raise(2, s.x, s.z); P.last.set(s.x + P.radius * 1.2, s.z); P.unseenT = 9;
+    let ok = false;
+    for (let i = 0; i < 60 && !ok; i++) ok = P.deployRoam();
+    const u = P.units.find((q: any) => q.roam), far = u ? Math.hypot(u.car.pos.x - P.last.x, u.car.pos.z - P.last.y) > P.radius : false;
+    P.reset();
+    return { ok, far };
+  });
+  expect(roam).toEqual({ ok: true, far: true });
+  // gioielleria: centralina, poi la vetrina si rompe senza allarme
+  await page.waitForFunction(() => {
+    const t = (window as any).__gtm.three, d = t.world.nearestShopOf(-14.8, -95.7, 12, 'gioielleria');
+    t.santiago.place(d ? d.x + d.nx * 1.2 : -14.8, d ? d.z + d.nz * 1.2 : -90, 0);
+    return !!d;
+  }, null, { timeout: 60000 });
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => (window as any).__gtm.inside && (window as any).__gtm.three.people.shop.length > 0, null, { timeout: 15000 });
+  const r = await page.evaluate(() => {
+    const t = (window as any).__gtm.three, I = t.interior, h = t.heist, s = t.santiago, p = I.points.find((q: any) => q.id === 'centralina');
+    // il banco si scavalca, la vetrina no
+    const k = I.keeper; s.crowd = t.people.shop;
+    s.place(k.x + Math.sin(k.heading) * 2, k.z + Math.cos(k.heading) * 2, k.heading + Math.PI);
+    const counter = !!s.vaultSpot(I), c = I.cases[0];
+    s.place(c.px, c.pz, Math.atan2((c.r[0] + c.r[2]) / 2 - c.px, (c.r[1] + c.r[3]) / 2 - c.pz));
+    const glass = !!s.vaultSpot(I);
+    s.place(p.x, p.z, 0); s.crouching = true; t.people.foe.low = true; t.people.foe.pos.copy(s.pos);
+    for (let i = 0; i < 125; i++) h.update(0.05, p.x, p.z, false, true);
+    const off = h.off;
+    h.hit(0, 100);
+    return { counter, glass, off, alarm: h.alarm, stars: t.police.stars, armed: t.people.shop.filter((q: any) => q.guard && q.state === 'armed').length };
+  });
+  expect(r).toEqual({ counter: true, glass: false, off: true, alarm: false, stars: 0, armed: 2 });
+  expect(errors, errors.join('\n')).toEqual([]);
+});

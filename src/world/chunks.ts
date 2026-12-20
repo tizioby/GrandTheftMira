@@ -1,5 +1,6 @@
 // Carica i blocchi da 100 m attorno al giocatore, costruisce le mesh (un blocco per frame),
 // sceglie il LOD in base alla distanza e scarica quelli lontani.
+import { heightOf } from './collide';
 import * as THREE from 'three';
 import { GeoBuilder, pointInPoly } from './geo';
 import { buildBuildings, shopDoor, type BuildingData, type BuildingGeos } from './buildings';
@@ -212,6 +213,9 @@ export class ChunkManager {
   /** cambia ogni volta che un blocco viene costruito o scaricato */
   version = 0;
   get chunks() { return this.loaded.values(); }
+
+  /** altezza degli ostacoli bassi (muretti, panchine, parapetti) */
+  topOf(p: number[]) { return heightOf(p); }
 
   /** ingombri che si muovono (auto vere), aggiornati ogni frame */
   dynamic: number[][] = [];

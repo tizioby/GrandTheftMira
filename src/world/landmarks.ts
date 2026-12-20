@@ -1,10 +1,11 @@
 // Luoghi speciali di Mira, modellati uno per uno dal codice con i pezzi di kit.ts. Posizione e pianta sono quelle vere
 // della mappa: gli edifici generici corrispondenti (riconosciuti dal primo vertice) si spengono ma restano come ingombro.
+import { low } from './collide';
 import { Kit, BRICKS, sub, lit, frame, go, solid, round, type Frame } from './kit';
 import { TILE, tileUV } from './facade';
 import { villaMarks, dressVillas } from './villas';
 import { tagChurches, churchMarks, dressChurches, CHURCH_CLEAR, type Cemetery } from './churches';
-import { giochi, GIOCHI_SOLIDS, tagSports, sportMarks, dressSports, type Sport } from './sports';
+import { giochi, GIOCHI_SOLIDS, FENCE, tagSports, sportMarks, dressSports, type Sport } from './sports';
 import { pointInPoly, type GeoBuilder } from './geo';
 import type { BuildingData } from './buildings';
 import type { Props } from './props';
@@ -565,11 +566,11 @@ const SOLIDS: number[][] = [
   ...[0, 1, 2].map((i) => solid(MUN, -9 - i * 2.4, 3, 0.2, 0.2)),
   ...[-6.4, -3.4, 3.4, 6.4].map((x) => solid(CHURCH, x, 1.3, 1.5, 1.2)),
   ...[-1, 1].map((s) => solid(LEONI, s * 3.6, 5.5, 1.5, 2.4)),
-  round(FOUNT.x, FOUNT.z, 4.95), round(POND.x, POND.z, POND.r + 0.2), ...BEDS.map(([x, z, a, w]) => solid({ ...PLAY, p: (u, v) => [x + u * Math.cos(a) + v * Math.sin(a), z - u * Math.sin(a) + v * Math.cos(a)] }, 0, 0, w, 1.3)),
-  ...TABLES.map(([x, z]) => round(x, z, 1)), ...[-1, 1].flatMap((s) => [508.6 + s * 2.7 - 0.4, 508.6 + s * 5.6 - 2.5].map((x, i) => [x, -101.4, x + (i ? 5 : 0.8), -101.4, x + (i ? 5 : 0.8), -100.6, x, -100.6])),
+  round(FOUNT.x, FOUNT.z, 4.95), round(POND.x, POND.z, POND.r + 0.2), ...BEDS.map(([x, z, a, w]) => solid({ ...PLAY, p: (u, v) => [x + u * Math.cos(a) + v * Math.sin(a), z - u * Math.sin(a) + v * Math.cos(a)] }, 0, 0, w, 1.3)).map((q) => low(q, 0.5)),
+  ...TABLES.map(([x, z]) => low(round(x, z, 1), 0.78, true)), ...[-1, 1].flatMap((s) => [508.6 + s * 2.7 - 0.4, 508.6 + s * 5.6 - 2.5].map((x, i) => [x, -101.4, x + (i ? 5 : 0.8), -101.4, x + (i ? 5 : 0.8), -100.6, x, -100.6])),
   // parapetto del gazebo (sette lati) e recinto dei giochi (a tratti corti)
-  ...Array.from({ length: 7 }, (_, i) => { const o = Math.atan2(525.2 - GAZEBO.x, -114 - GAZEBO.z), q = (j: number, r: number) => [GAZEBO.x + Math.sin(o + ((j + 0.5) * Math.PI) / 4) * r, GAZEBO.z + Math.cos(o + ((j + 0.5) * Math.PI) / 4) * r]; return [...q(i, 3.1), ...q(i + 1, 3.1), ...q(i + 1, 3.35), ...q(i, 3.35)]; }),
-  ...GIOCHI_SOLIDS.map((b) => solid(PLAY, ...b)),
+  ...Array.from({ length: 7 }, (_, i) => { const o = Math.atan2(525.2 - GAZEBO.x, -114 - GAZEBO.z), q = (j: number, r: number) => [GAZEBO.x + Math.sin(o + ((j + 0.5) * Math.PI) / 4) * r, GAZEBO.z + Math.cos(o + ((j + 0.5) * Math.PI) / 4) * r]; return [...q(i, 3.1), ...q(i + 1, 3.1), ...q(i + 1, 3.35), ...q(i, 3.35)]; }).map((q) => low(q, 1.05, true)),
+  ...GIOCHI_SOLIDS.map((b, i) => (i < FENCE ? low(solid(PLAY, ...b), 0.95, true) : solid(PLAY, ...b))),
   ...SHELTERS.flatMap(([f, u, v, w]) => posts(w).map((x) => solid(f, u + x, v, 0.25, 0.25))),
   ...BARRIERS.map((b) => round(b.x, b.z, 0.5)),
   ...[-1, 1].map((s) => [GATE.x - 0.55, GATE.z + s * 2.6 - 0.55, GATE.x + 0.55, GATE.z + s * 2.6 - 0.55, GATE.x + 0.55, GATE.z + s * 2.6 + 0.55, GATE.x - 0.55, GATE.z + s * 2.6 + 0.55]),
@@ -619,7 +620,7 @@ export function dressLandmarks(P: Props, x0: number, z0: number, S: number, buil
   }
   for (const q of SOLIDS) if (inside(q[0], q[1])) P.solids.push(q);
   for (const [x, z, v] of TREES) if (inside(x, z)) { P.trees.push(x, z, Math.abs(x * 7 + z) % 6, 0.85, v); P.solids.push(sq(x, z, 0.28)); }
-  for (const [x, z, r] of BENCHES) if (inside(x, z)) { P.benches.push(x, z, r); P.solids.push(sq(x, z, 0.6)); }
+  for (const [x, z, r] of BENCHES) if (inside(x, z)) { P.benches.push(x, z, r); P.solids.push(low(sq(x, z, 0.6), 0.8, true)); }
   for (const [x, z, s] of BUSHES) if (inside(x, z)) P.bushes.push(x, z, Math.abs(x * 3 + z) % 6, s);
   for (const [x, z, r] of LAMPS) if (inside(x, z)) { P.lamps.push(x, z, r); P.solids.push(sq(x, z, 0.12)); }
   dressVillas(P, buildings); dressChurches(P, inside, cem); dressSports(P, sp);

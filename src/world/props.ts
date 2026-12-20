@@ -2,6 +2,7 @@
 // Il file OSM non ha questi oggetti: vengono piazzati con regole fisse (sempre negli stessi punti) a partire
 // dalla mappa del suolo, dalle strade, dall'acqua e dagli edifici di ogni blocco.
 // Si disegnano con InstancedMesh: pochi draw call per tutta la città, solo entro una certa distanza.
+import { low } from './collide';
 import * as THREE from 'three';
 import { addLod, shareGeometry, useLod } from './lod';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -194,7 +195,7 @@ export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: 
         const [x, z] = at(u, (road.w / 2 + 0.75) * sd);
         if (!inside(x, z) || water(x, z) || water(x + nx * sd * 1.2, z + nz * sd * 1.2) || nearBuilding(x, z, 1) || onRoad(x, z, 0.8, road)) continue;
         P.benches.push(x, z, Math.atan2(-nx * sd, -nz * sd));
-        P.solids.push(rect(x, z, Math.atan2(-nx * sd, -nz * sd), 0.95, 0.35));
+        P.solids.push(low(rect(x, z, Math.atan2(-nx * sd, -nz * sd), 0.95, 0.35), 0.8, true));
         const [bx2, bz2] = at(u + 1.5, (road.w / 2 + 0.5) * sd);
         if (!water(bx2, bz2) && !onRoad(bx2, bz2, 0.4, road)) P.bins.push(bx2, bz2, rot);
       }

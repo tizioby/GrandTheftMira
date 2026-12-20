@@ -1,6 +1,12 @@
 // Collisioni 2D (pianta): cerchio contro poligoni degli edifici. Mira è piatta, basta il piano.
 import { pointInPoly } from './geo';
 
+const TOPS = new WeakMap<number[], number>(), SEE = new WeakSet<number[]>();
+/** ostacolo basso all'aperto: altezza in metri (si scavalca, e accovacciati ci si ripara dietro); see: ringhiere e reti, non riparano */
+export function low(p: number[], h: number, see = false) { TOPS.set(p, h); if (see) SEE.add(p); return p; }
+export const heightOf = (p: number[]) => TOPS.get(p) ?? Infinity;
+export const isSeeThrough = (p: number[]) => SEE.has(p);
+
 /** spinge il cerchio (x, z, r) fuori dai poligoni; restituisce la posizione corretta e la normale d'urto */
 export function resolveCircle(x: number, z: number, r: number, polys: number[][]) {
   let hit = false, nx = 0, nz = 0;
@@ -52,6 +58,8 @@ export interface Collider {
   obstaclesNear(x: number, z: number, r: number, out?: number[][], y?: number): number[][];
   /** altezza di un ostacolo basso (tavoli, banconi): telecamera e proiettili ci passano sopra; senza, è alto fino al cielo */
   topOf?(p: number[]): number;
+  /** falso per i banconi che sopra hanno un vetro o una vetrina: non si scavalcano */
+  climbable?(p: number[]): boolean;
   /** quota del piano su cui sta l'ostacolo (topOf si conta da lì) */
   levelOf?(p: number[]): number;
   /** quota del pavimento sotto chi sta a quota y: scale, ballatoi */

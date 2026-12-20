@@ -20,6 +20,7 @@ export class Input {
       if (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Enter') this.actionPressed = true;
       if (e.code === 'KeyM') this.mapPressed = true;
       if (e.code === 'Space') this.jumpPressed = true;
+      if (e.code === 'KeyC') this.crouchPressed = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
@@ -60,6 +61,16 @@ export class Input {
   jumpPressed = false;
   consumeJump() { const j = this.jumpPressed; this.jumpPressed = false; return j; }
 
+  /** C o pulsante Giù: si accovaccia e si rialza */
+  crouchPressed = false;
+  consumeCrouch() { const c = this.crouchPressed; this.crouchPressed = false; return c; }
+  /** tasto azione tenuto premuto */
+  get actionHeld() { return this.actTouch || this.keys.has('KeyE') || this.keys.has('KeyF') || this.keys.has('Enter'); }
+  private actTouch = false;
+  private crouchButton?: HTMLElement;
+  /** il pulsante resta acceso finché si sta giù */
+  set crouched(on: boolean) { this.crouchButton?.classList.toggle('on', on); }
+
   // ---------- comandi touch ----------
   private runTouch = false;
   private brakeTouch = false;
@@ -85,7 +96,11 @@ export class Input {
     const jump = el('tbtn b-jump', `<span class="ic">${icon('jump')}</span><span>Salta</span>`, 'button') as HTMLButtonElement;
     jump.style.pointerEvents = 'auto';
     jump.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.jumpPressed = true; });
-    this.footUi = [base, run, jump];
+    const crouch = el('tbtn b-crouch', `<span class="ic">${icon('crouch')}</span><span>Giù</span>`, 'button');
+    crouch.style.pointerEvents = 'auto';
+    crouch.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.crouchPressed = true; });
+    this.crouchButton = crouch;
+    this.footUi = [base, run, jump, crouch];
     // in auto: volante a sinistra, freno e acceleratore a destra
     const wheel = el('wheel', `<svg viewBox="0 0 200 200">
         <defs>
@@ -129,7 +144,8 @@ export class Input {
     hold(gas, (v) => (this.gas = v));
     hold(brake, (v) => (this.pedalBrake = v));
     hold(hand, (v) => (this.handTouch = v));
-    this.actionButton.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.actionPressed = true; });
+    this.actionButton.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.actionPressed = this.actTouch = true; try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch { /* puntatore non catturabile */ } });
+    for (const n of ['pointerup', 'pointercancel'] as const) this.actionButton.addEventListener(n, () => (this.actTouch = false));
 
     // pollice sinistro: joystick a piedi, volante in auto; pollice destro: visuale
     let leftId = -1, cx = 0, cy = 0, lookId = -1, lx = 0, ly = 0, wheelLast = 0;

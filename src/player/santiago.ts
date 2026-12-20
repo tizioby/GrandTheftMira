@@ -5,12 +5,15 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Input } from '../input';
 import type { Collider } from '../world/collide';
-import { resolveCircle } from '../world/collide';
+import { resolveCircle, segmentHitsPoly } from '../world/collide';
+import { pointInPoly } from '../world/geo';
 import { Wardrobe } from './outfit';
 import { photoFace } from './face';
 import { pointBone, racketSwing } from './bones';
 
-const WALK = 1.7, JOG = 3.6, SPRINT = 6.0, SWIM = 1.6, SWIM_FAST = 2.6;
+const WALK = 1.7, JOG = 3.6, SPRINT = 6.0, SWIM = 1.6, SWIM_FAST = 2.6, CROUCH = 1.55, CROUCH_FAST = 2.1;
+/** ostacoli che si scavalcano: altezza da, a, e spessore massimo */
+const VAULT = [0.3, 1.3], VAULT_DEEP = 2.3;
 const GRAVITY = 16, JUMP_V = 5.2;
 /** pugni (Universal Animation Library): jab sinistro e diretto destro, accelerati; il colpo arriva quando il braccio è teso */
 const PUNCHES = {
@@ -20,7 +23,7 @@ const PUNCHES = {
 const RADIUS = 0.35;
 const SWIM_DEPTH = 0.95; // quanto il corpo sta sotto il pelo dell'acqua
 
-type Anim = 'Sitting_Idle_Loop' | 'Idle_Loop' | 'Walk_Loop' | 'Jog_Fwd_Loop' | 'Sprint_Loop' | 'Swim_Fwd_Loop' | 'Swim_Idle_Loop' | 'Driving_Loop' | 'Jump_Loop';
+type Anim = 'Sitting_Idle_Loop' | 'Idle_Loop' | 'Walk_Loop' | 'Jog_Fwd_Loop' | 'Sprint_Loop' | 'Swim_Fwd_Loop' | 'Swim_Idle_Loop' | 'Driving_Loop' | 'Jump_Loop' | 'Crouch_Idle_Loop' | 'Crouch_Fwd_Loop';
 type Shot = 'Sitting_Exit' | 'Punch_Jab' | 'Punch_Cross' | 'Jump_Start' | 'Jump_Land' | 'Roll';
 
 export class Santiago {
@@ -91,7 +94,7 @@ export class Santiago {
   play(name: Anim, fade = 0.2, timeScale = 1, force = false) {
     const a = this.actions.get(name);
     if (!a || (this.lock > 0 && !force)) return;
-    if (force) { this.lock = 0; this.punchT = -1; }
+    if (force) { this.lock = 0; this.punchT = -1; this.crouching = false; this.over = null; }
     a.timeScale = timeScale;
     if (a === this.current) return;
     a.reset().fadeIn(fade).play();
@@ -114,7 +117,7 @@ export class Santiago {
   /** quota del pavimento sotto i piedi (0 all'aperto) */
   floor = 0;
   place(x: number, z: number, heading = 0, y = 0) {
-    this.pos.set(x, y, z); this.floor = y;
+    this.pos.set(x, y, z); this.floor = y; this.over = null;
     this.heading = heading;
     this.sync();
   }
@@ -124,6 +127,7 @@ export class Santiago {
   update(dt: number, input: Input, camYaw: number, world: Collider, aimYaw: number | null = null) {
     this.lock = Math.max(0, this.lock - dt);
     if (this.tumbleT >= 0) { this.tumble(dt, world); return; }
+    if (this.over) { this.vaulting(dt); return; }
     const mx = input.move.x, my = input.move.y;
     const mag = Math.min(1, Math.hypot(mx, my));
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
@@ -134,6 +138,7 @@ export class Santiago {
 
     // scatto e nuoto veloce consumano stamina; si ricarica dopo un attimo di riposo
     const sprinting = input.run && mag > 0.08 && !this.tired;
+    if (sprinting || this.swimming) this.crouching = false; // scattando ci si rialza
     if (sprinting) { if (this.boost <= 0) this.stamina = Math.max(0, this.stamina - dt * (this.swimming ? 14 : 11)); this.restTime = 0; }
     else { this.restTime += dt; if (this.restTime > 0.8) this.stamina = Math.min(100, this.stamina + dt * (mag > 0.08 ? 9 : 16)); }
     if (this.stamina <= 0) this.tired = true;
@@ -144,7 +149,8 @@ export class Santiago {
       if (this.swimming) target = sprinting ? SWIM_FAST : SWIM;
       else if (sprinting) target = SPRINT;
       else target = input.touch ? (mag > 0.75 ? JOG : WALK) : WALK;
-      if (aimYaw !== null && !this.swimming) target = WALK * Math.min(1, mag * 1.3);
+      if (this.crouching) target = input.touch && mag > 0.75 ? CROUCH_FAST : CROUCH;
+      if (aimYaw !== null && !this.swimming) target = (this.crouching ? CROUCH : WALK) * Math.min(1, mag * 1.3);
     }
     if (this.punchT >= 0) target *= 0.25; // tirando un pugno quasi si ferma
     this.speed += (target - this.speed) * Math.min(1, dt * 8);
@@ -196,6 +202,7 @@ export class Santiago {
     // animazioni
     if (this.airborne) this.play('Jump_Loop', 0.15);
     else if (this.swimming) this.play(this.speed > 0.3 ? 'Swim_Fwd_Loop' : 'Swim_Idle_Loop', 0.3, this.speed > 0.3 ? this.speed / SWIM : 1);
+    else if (this.crouching) this.play(this.speed > 0.25 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop', 0.25, this.speed > 0.25 ? this.speed / CROUCH : 1);
     else if (this.speed < 0.25) this.play('Idle_Loop');
     else if (this.speed < 2.6) this.play('Walk_Loop', 0.2, this.speed / WALK * 0.9);
     else if (this.speed < 4.8) this.play('Jog_Fwd_Loop', 0.2, this.speed / JOG);
@@ -207,9 +214,87 @@ export class Santiago {
   }
   private strafe = new THREE.Vector2();
 
-  /** salta (non in acqua e non già in aria); spende un po' di stamina */
-  jump() {
-    if (this.airborne || this.swimming || this.dead || this.tumbleT >= 0) return false;
+  /** si gira piano verso un punto (centralina) */
+  face(x: number, z: number, dt: number) { const d = Math.atan2(x - this.pos.x, z - this.pos.z) - this.heading; this.heading += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 8); }
+  /** accovacciato: meno visibile e silenzioso (npc/sight.ts) */
+  crouching = false;
+  toggleCrouch() { if (!this.airborne && !this.swimming && !this.dead && this.tumbleT < 0 && !this.over) this.crouching = !this.crouching; }
+
+  // ---------- scavalcare ----------
+  /** ostacolo che sta scavalcando: da dove, verso, quanta strada, altezza dell'ostacolo, dove comincia e finisce */
+  private over: { x: number; z: number; dx: number; dz: number; /** spostamento fino all'arrivo */ ex: number; ez: number; len: number; h: number; a: number; b: number; t: number; dur: number } | null = null;
+  get isVaulting() { return !!this.over; }
+  /** chi c'è attorno: non gli si atterra addosso */
+  crowd: { pos: THREE.Vector3; alive: boolean }[] = [];
+  /** c'è davanti un ostacolo basso con posto libero dall'altra parte? */
+  private vaultSpot(world: Collider) {
+    const dx = Math.sin(this.heading), dz = Math.cos(this.heading), { x, z } = this.pos, F = this.floor;
+    const list = [...world.obstaclesNear(x + dx * 1.6, z + dz * 1.6, 2.8, [], F)], top = (p: number[]) => (world.climbable?.(p) === false ? Infinity : (world.topOf?.(p) ?? Infinity) - (F - (world.levelOf?.(p) ?? 0)));
+    let a = Infinity;
+    for (const p of list) a = Math.min(a, segmentHitsPoly(x, z, x + dx * 1.15, z + dz * 1.15, p) * 1.15);
+    if (a > 1.15) return null;
+    let h = 0, b = a;
+    const tall = list.filter((p) => { const t = top(p); return t < VAULT[0] || t > VAULT[1]; });
+    for (let s = a + 0.02; s < a + VAULT_DEEP + 0.5; s += 0.08) {
+      const px = x + dx * s, pz = z + dz * s;
+      if (resolveCircle(px, pz, 0.15, tall).hit) return null; // un muro, una ringhiera alta, un'auto
+      const under = list.filter((p) => pointInPoly(px, pz, p));
+      if (under.length) { h = Math.max(h, ...under.map(top)); b = s; if (b - a > VAULT_DEEP) return null; continue; }
+      if (resolveCircle(px, pz, RADIUS + 0.04, list).hit) continue;
+      const B = world.bounds;
+      if (!h || world.isWater(px, pz) || px < B[0] + 1 || px > B[2] - 1 || pz < B[1] + 1 || pz > B[3] - 1) return null;
+      if (Math.abs((world.groundAt?.(px, pz, F) ?? 0) - F) > 0.3) return null; // dall'altra parte c'è il vuoto
+      // se lì c'è qualcuno si atterra di fianco
+      for (const q of [0, 0.75, -0.75, 1.05, -1.05]) {
+        const ex = px + dz * q, ez = pz - dx * q;
+        if (this.crowd.some((p) => p.alive && Math.hypot(p.pos.x - ex, p.pos.z - ez) < 0.65 && Math.abs(p.pos.y - F) < 1)) continue;
+        if (q && (world.isWater(ex, ez) || resolveCircle(ex, ez, RADIUS + 0.02, list).hit)) continue;
+        return { x, z, dx, dz, ex: ex - x, ez: ez - z, len: s, h, a, b, t: 0, dur: 0.62 + s * 0.12 };
+      }
+      return null;
+    }
+    return null;
+  }
+  private vaulting(dt: number) {
+    const o = this.over!, u = Math.min(1, (o.t += dt) / o.dur), k = u < 0.12 ? u * 0.5 : 0.06 + (u - 0.12) * (0.94 / 0.88);
+    this.pos.x = o.x + o.ex * k; this.pos.z = o.z + o.ez * k;
+    const w = Math.sin(Math.PI * u) ** 0.6;
+    this.mixer.update(dt); this.sync();
+    // busto piegato in avanti, mano sinistra piantata sull'ostacolo, gambe raccolte che passano di lato
+    // (il corpo gira attorno al bacino, che passa una spanna sopra l'ostacolo)
+    const HIP = 0.95, f = new THREE.Vector3(o.dx, 0, o.dz), r = new THREE.Vector3(-o.dz, 0, o.dx), [ur, lr, hr, ul, ll, hl] = this.arms;
+    this.root.rotation.set(0.5 * w, this.heading, -0.6 * w, 'YXZ');
+    this.root.position.y = this.floor + HIP + (Math.max(0.9, o.h + 0.34) - HIP) * w;
+    this.root.position.sub(new THREE.Vector3(0, HIP, 0).applyQuaternion(this.root.quaternion));
+    this.root.updateMatrixWorld(true);
+    const [tl, cl, fl, tr, cr, fr] = this.legs;
+    const side = Math.sin(Math.PI * Math.min(1, Math.max(0, u * 1.15 - 0.05)));
+    for (const [t, c, g, q] of [[tl, cl, fl, 0.75], [tr, cr, fr, 1.05]] as const) {
+      pointBone(t, c, new THREE.Vector3(0, -1 + 0.95 * side, 0).addScaledVector(f, 0.15 + 0.65 * side).addScaledVector(r, q * side), w);
+      pointBone(c, g, new THREE.Vector3(0, -1 + 0.8 * side, 0).addScaledVector(f, -0.35 * side).addScaledVector(r, 0.9 * q * side), w);
+    }
+    const mid = (o.a + o.b) / 2, hand = new THREE.Vector3(o.x + o.dx * mid, this.floor + o.h + 0.06, o.z + o.dz * mid).addScaledVector(r, -0.36);
+    const grip = Math.min(1, Math.max(0, u * 6)) * Math.min(1, Math.max(0, (0.78 - u) * 7));
+    if (grip > 0) { const to = hand.clone().sub(ul.getWorldPosition(new THREE.Vector3())).normalize(); pointBone(ul, ll, to, grip); pointBone(ll, hl, hand.clone().sub(ll.getWorldPosition(new THREE.Vector3())).normalize(), grip); }
+    pointBone(ur, lr, new THREE.Vector3(0, 0.15, 0).addScaledVector(r, 0.9).addScaledVector(f, 0.15), w * 0.8); pointBone(lr, hr, new THREE.Vector3(0, 0.2, 0).addScaledVector(r, 0.6).addScaledVector(f, 0.7), w * 0.8);
+    if (u >= 1) {
+      this.over = null; this.root.rotation.set(0, this.heading, 0);
+      this.lock = 0; this.sync();
+      if (this.speed < 1) this.shot('Jump_Land', 0.1, 1.9, 0.08, 0.2);
+    }
+  }
+
+  /** salta, o scavalca se davanti c'è un muretto (non in acqua e non già in aria); spende un po' di stamina */
+  jump(world?: Collider) {
+    if (this.airborne || this.swimming || this.dead || this.tumbleT >= 0 || this.over) return false;
+    const over = world && this.punchT < 0 ? this.vaultSpot(world) : null;
+    if (over) {
+      this.over = over; this.lock = 0;
+      this.play('Jump_Loop', 0.12); this.lock = over.dur;
+      this.stamina = Math.max(0, this.stamina - 5); this.restTime = 0;
+      return true;
+    }
+    if (this.crouching) { this.crouching = false; return true; } // da accovacciati prima ci si rialza
     this.airborne = true; this.vy = JUMP_V;
     this.shot('Jump_Start', 0.09, 1.25, 0.06);
     this.stamina = Math.max(0, this.stamina - 6);
@@ -218,7 +303,7 @@ export class Santiago {
   /** tira un pugno (alterna jab sinistro e diretto destro; right: sempre il destro, per il coltello); vero se è partito */
   punch(right = false) {
     if (this.punchT >= 0 && this.punchT < this.punchLen * 0.7) return false;
-    if (this.airborne || this.swimming || this.tumbleT >= 0) return false;
+    if (this.airborne || this.swimming || this.tumbleT >= 0 || this.over) return false;
     this.punchLeft = !right && !this.punchLeft;
     const p = this.punchLeft ? PUNCHES.left : PUNCHES.right;
     this.shot(p.clip, p.from, p.speed, 0.06);
@@ -274,7 +359,7 @@ export class Santiago {
     this.pos.set(x, 0, z);
     this.tumbleV.set(vx, vz);
     this.heading = Math.atan2(vx, vz);
-    this.speed = 0; this.airborne = false; this.punchT = -1;
+    this.speed = 0; this.airborne = this.crouching = false; this.over = null; this.punchT = -1;
     this.lock = 0;
     this.shot('Roll', 0.1, 1.05, 0.05);
     this.tumbleLen = this.lock;

@@ -1,6 +1,7 @@
 // Stadio, campi da calcio, calcetto, basket e tennis, piscina, skatepark e parchi giochi, coi pezzi di kit.ts.
 // I posti li sceglie tools/sports.ts (`sp` nei blocchi); qui ci sono il disegno, gli ostacoli e le decorazioni attorno.
 // Sistema locale di ogni impianto: origine al centro, x lungo il lato lungo.
+import { low } from './collide';
 import { Kit, frame, go, lit, round, solid, type Frame } from './kit';
 import { TILE, tileUV } from './facade';
 import type { BuildingData } from './buildings';
@@ -344,6 +345,8 @@ export function springer(k: Kit, c: number) {
   for (let i = 0; i < 4; i++) k.box(0, 0.08 + i * 0.1, 0, i % 2 ? 0.24 : 0.18, 0.06, i % 2 ? 0.18 : 0.24, IRON, { bottom: true });
   k.beam(0, 0.6, -0.42, 0, 0.6, 0.42, 0.24, 0.3, c); k.beam(0, 0.68, 0.32, 0, 1.12, 0.56, 0.18, 0.24, c); k.beam(0, 1.1, 0.48, 0, 1.02, 0.84, 0.16, 0.18, c); k.box(0, 0.74, -0.05, 0.28, 0.06, 0.36, YEL); k.beam(-0.24, 0.98, 0.42, 0.24, 0.98, 0.42, 0.04, 0.04, IRON); k.beam(0, 0.66, -0.42, 0, 0.42, -0.6, 0.08, 0.08, WHITE);
 }
+/** i primi ostacoli del parco giochi sono il recinto */
+export const FENCE = 14;
 export const GIOCHI_SOLIDS: Box[] = [
   ...[-7.5, -2.5, 2.5, 7.5].map((x): Box => [x, 7, 5, 0.12]), ...[-7.9, -3.75, 3.75, 7.9].map((x): Box => [x, -7, 4.2, 0.12]), ...[-10, 10].flatMap((x) => [-4.67, 0, 4.67].map((z): Box => [x, z, 0.12, 4.67])),
   [-8.2, -3, 0.2, 1.9], [-3.8, -3, 0.2, 1.9], [2, -3, 1.8, 1.8], [2, -0.9, 0.8, 3], [0.6, -3, 1, 0.8], [4, -3, 2.4, 1.2], [6.4, -3, 2.8, 1.8],
@@ -416,11 +419,15 @@ const SOLIDS: Record<string, (s: Sport) => Box[]> = {
   skate: () => [...[-1, 1].flatMap((q) => [-4.4, 0, 4.4].map((z): Box => [q * 12.9, z, 4.3, 4.3])), [-2.2, 0, 4.4, 4.4], [2.2, 0, 4.4, 4.4], [-6, -6.5, 5, 0.9], [6, -5.4, 4.2, 4.2], [6, 6, 5.2, 0.2]],
   giochi: () => GIOCHI_SOLIDS,
 };
+/** altezza di quelli che si scavalcano: recinto dei giochi, rete da tennis, cartelloni dello stadio */
+const LOW: Record<string, (b: Box, i: number) => number> = {
+  giochi: (_, i) => (i < FENCE ? 0.95 : 0), tennis: (b) => (b[0] === 0 && b[2] === 0.2 ? 1 : 0), stadio: (b) => (Math.min(b[2], b[3]) === 0.14 ? 0.85 : 0),
+};
 export function dressSports(P: Props, sp: Sport[] = []) {
-  const bench = (q: P2, a: number) => { P.benches.push(q[0], q[1], a); P.solids.push(round(q[0], q[1], 0.6)); }, lamp = (q: P2, a: number) => { P.lamps.push(q[0], q[1], a); P.solids.push(round(q[0], q[1], 0.14)); };
+  const bench = (q: P2, a: number) => { P.benches.push(q[0], q[1], a); P.solids.push(low(round(q[0], q[1], 0.6), 0.8, true)); }, lamp = (q: P2, a: number) => { P.lamps.push(q[0], q[1], a); P.solids.push(round(q[0], q[1], 0.14)); };
   for (const s of sp) {
     const f = at(s);
-    for (const b of SOLIDS[s.t](s)) P.solids.push(solid(f, ...b));
+    SOLIDS[s.t](s).forEach((b, i) => { const q = solid(f, ...b), h = LOW[s.t]?.(b, i); P.solids.push(h ? low(q, h, s.t !== 'stadio') : q); });
     if (s.t === 'piscina') P.solids.push(round(...f.p(15.5, 5), 4));
     // panchine e lampioni sul bordo: `a` è la direzione verso cui si guarda
     if (s.t === 'giochi') { bench(f.p(-6, -6.2), f.a); bench(f.p(6, -6.2), f.a); lamp(f.p(9.4, 6.4), f.a); lamp(f.p(-9.4, -6.4), f.a); }

@@ -10,6 +10,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { Wardrobe, COLORS, type Look } from '../player/outfit';
 import { gunGeometry } from '../player/weapons';
+import { hidden, noticing } from './sight';
 import { resolveCircle, segmentHitsPoly, type Collider } from '../world/collide';
 import { buildRoadGraph, nodeKey, type RoadNode } from '../world/roadgraph';
 import type { ChunkManager } from '../world/chunks';
@@ -172,6 +173,11 @@ export class Person {
   cop = false;
   /** guardia giurata: sta al suo posto finché non scatta l'allarme, poi spara e non si arrende */
   guard = false;
+  /** di ronda al suo posto: gira la testa piano a destra e a sinistra (secondi); se sospetta qualcosa guarda lì */
+  watch = -1;
+  suspect: { x: number; z: number; t: number } | null = null;
+  /** quanto ha già notato Santiago (agenti che lo cercano) */
+  spot = 0;
   /** agente: dove va (v = velocità, 0 = fermo e girato da quella parte), se vede Santiago, prossima occhiata */
   goal: { x: number; z: number; /** quota di chi insegue (interni a più piani) */ y?: number; v: number; /** dove guardare una volta arrivato */ h?: number } | null = null;
   /** secondi che restano del colpo di racchetta */
@@ -278,14 +284,13 @@ export class Person {
     this.meshes.push(m);
   }
   /** ogni frame mentre combatte: sta di fronte al bersaglio e spara se lo vede. Ritorna il colpo sparato. */
-  fight(dt: number, target: THREE.Vector3, moving: number, canHit: boolean, world: Collider): NpcShot | null {
+  fight(dt: number, target: THREE.Vector3, moving: number, canHit: boolean, world: Collider, low = false): NpcShot | null {
     const g = this.gun!;
     this.armT += dt; this.shotT -= dt;
     this.threat.set(target.x, target.z);
     const dx = target.x - this.pos.x, dz = target.z - this.pos.z, d = Math.hypot(dx, dz) || 0.001;
-    // banconi e tavoli non coprono: si spara ad altezza petto
-    const sees = canHit && d < 40 && !world.buildingsNear((this.pos.x + target.x) / 2, (this.pos.z + target.z) / 2, d / 2 + 1, this.near)
-      .some((p) => (world.topOf?.(p) ?? Infinity) > 1.3 && segmentHitsPoly(this.pos.x, this.pos.z, target.x, target.z, p) < 1);
+    // banconi e tavoli non coprono chi sta in piedi: si spara ad altezza petto
+    const sees = canHit && d < 40 && !hidden(world, this.pos.x, this.pos.z, target.x, target.z, this.pos.y, low);
     this.blindT = sees ? 0 : this.blindT + dt;
     this.chase = !this.home && this.armT > DRAW && (!sees || d > 14) && d > 3;
     if (this.blindT > GIVE_UP_FIGHT && !this.cop && !this.guard) { this.calm(); return null; }
@@ -438,7 +443,8 @@ export class Person {
         break;
       }
       case 'stand':
-        if (this.home) { turnTo = this.home.heading; }
+        if (this.suspect) { turnTo = Math.atan2(this.suspect.x - this.pos.x, this.suspect.z - this.pos.z); if ((this.suspect.t -= dt) <= 0) this.suspect = null; }
+        else if (this.home) { turnTo = this.home.heading; if (this.watch >= 0) turnTo += Math.sin((this.watch += dt) * 0.45) * 0.75; }
         else if (this.timer <= 0) this.state = 'wander';
         break;
       case 'flee': {
@@ -847,7 +853,7 @@ export class People {
   /** il negoziante punta la pistola ma la cassa è vuota */
   onEmptyTill?: () => void;
   /** dove sta Santiago, quanto corre e se lo si può colpire (non in auto, non morto): lo dice main */
-  readonly foe = { pos: new THREE.Vector3(), speed: 0, ok: false };
+  readonly foe = { pos: new THREE.Vector3(), speed: 0, ok: false, /** accovacciato */ low: false };
   /** quanti passanti al massimo (meno durante un inseguimento) */
   maxStreet = MAX_STREET;
   /** qualcuno è morto, o è stato ferito ma è vivo (per la polizia) */
@@ -1034,7 +1040,7 @@ export class People {
     k.braveP = braveP; k.captive = true;
     for (const g of interior.posts) {
       const p = add(this.create(GUARD));
-      p.guard = true; p.brave = true; p.hp = GUARD_HP; p.home = g; p.state = 'stand';
+      p.guard = true; p.brave = true; p.hp = GUARD_HP; p.home = g; p.state = 'stand'; p.watch = Math.random() * 14;
       p.wearCap(); p.place(g.x, g.z, g.heading);
     }
     // con le guardie ci sono meno clienti: il telefono non regge troppa gente da vicino
@@ -1078,9 +1084,10 @@ export class People {
     for (const p of list) {
       if (!p.alive || p.cop || p.state === 'flee' || p.state === 'hands' || p.state === 'armed' || p.home) continue;
       const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
-      if (d > SEE_GUN) continue;
+      if (d > (this.foe.low ? SEE_GUN * 0.5 : SEE_GUN)) continue; // accovacciati ci si avvicina di più
       const facing = (dx * Math.sin(p.heading) + dz * Math.cos(p.heading)) / (d || 1);
-      if (d < 1.2 || facing > 0.5) p.flee(x, z);
+      // chi corre si sente anche alle spalle; accovacciati alle spalle non se ne accorge nessuno
+      if (facing > 0.5 || (!this.foe.low && (d < 1.2 || this.foe.speed > 4.5))) p.flee(x, z);
     }
   }
   /** si arrende solo se ha Santiago davanti, a un paio di passi (chi è già con le mani alzate resta fermo finché è sotto tiro) */
@@ -1096,14 +1103,16 @@ export class People {
     for (const p of this.shop) if (p.guard && p.alive) p.fightBack(this.foe.pos.x, this.foe.pos.z, this.fx);
     this.robbery(this.foe.pos.x, this.foe.pos.z);
   }
-  /** una guardia vede chi sta in (x, z)? (davanti a sé, o a un passo) */
-  guardSees(x: number, z: number, room: Interior) {
-    return this.shop.some((p) => {
-      if (!p.guard || !p.alive) return false;
-      const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz) || 1;
-      if (d > 2 && (dx * Math.sin(p.heading) + dz * Math.cos(p.heading)) / d < 0.2) return false;
-      return !room.buildingsNear(x, z, d).some((q) => room.topOf(q) > 1.3 && segmentHitsPoly(p.pos.x, p.pos.z, x, z, q) < 1);
-    });
+  /** quanto le guardie notano Santiago che fa qualcosa di sospetto (0 = niente); chi lo nota si gira verso di lui */
+  guardsNotice(room: Interior) {
+    let best = 0;
+    const { x, z } = this.foe.pos;
+    for (const p of this.shop) {
+      if (!p.guard || !p.alive) continue;
+      const k = noticing(room, p.pos.x, p.pos.z, p.heading, x, z, this.foe, this.foe.low ? 14 : 24, 2, p.pos.y);
+      if (k > 0) { p.suspect = { x, z, t: 1.5 }; best = Math.max(best, k); }
+    }
+    return best;
   }
   /** spari in un negozio: il negoziante che reagisce tira fuori l'arma */
   alarm(x: number, z: number) { for (const p of this.shop) if (p.home && p.alive) p.fightBack(x, z, this.fx); }
@@ -1277,7 +1286,7 @@ export class People {
 
   private fighting(p: Person, dt: number, world: Collider) {
     if (p.state !== 'armed' || p.cop) return; // gli agenti li muove police.ts
-    const s = p.fight(dt, this.foe.pos, this.foe.speed, this.foe.ok, world);
+    const s = p.fight(dt, this.foe.pos, this.foe.speed, this.foe.ok, world, this.foe.low);
     if (s) this.onShot?.(s);
   }
 

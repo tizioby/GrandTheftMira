@@ -16,7 +16,8 @@ import { Vehicles } from './vehicle/traffic';
 import { MODELS, modelById } from './vehicle/models';
 import { Police } from './npc/police';
 import { Play } from './world/play';
-import { CLOSED_MIN, Heist, buyDrill, isSecure } from './npc/heist';
+import { Eye } from './ui/eye';
+import { CLOSED_MIN, Heist, buyDrill, giveJammer, isSecure } from './npc/heist';
 import { WantedHud } from './ui/wanted';
 import { pickModel } from './world/props';
 import { People, type Person } from './npc/people';
@@ -124,8 +125,9 @@ scene.add(people.root);
 // polizia: reati, testimoni, stelle, pattuglie
 const police = new Police(world, vehicles, people);
 const wanted = new WantedHud(hud);
-people.onDeath = (p) => { heist.trigger(); police.crime(p.cop || p.officer ? 'agente ucciso' : 'omicidio', p.pos.x, p.pos.z); };
-people.onHurt = (p) => { heist.trigger(); police.crime(p.cop || p.officer ? 'agente' : 'aggressione', p.pos.x, p.pos.z, p); };
+const eye = new Eye(hud);
+people.onDeath = (p) => { heist.provoke(); police.crime(p.cop || p.officer ? 'agente ucciso' : 'omicidio', p.pos.x, p.pos.z); };
+people.onHurt = (p) => { heist.provoke(); police.crime(p.cop || p.officer ? 'agente' : 'aggressione', p.pos.x, p.pos.z, p); };
 police.onClear = () => showToast('Li hai seminati');
 police.onBusted = () => busted();
 const weapons = new Weapons(hud, canvas, input.touch);
@@ -133,7 +135,7 @@ scene.add(weapons.fx, people.fx);
 weapons.setMoney(santiago.money);
 people.onMoney = (n, p) => {
   santiago.addMoney(n); weapons.setMoney(santiago.money, n);
-  if (p.register) heist.trigger();
+  if (p.register) heist.provoke();
   if (p.alive) police.crime(p.register ? 'rapina' : 'aggressione', p.pos.x, p.pos.z, p);
   // il negoziante ha svuotato la cassa
   if (p.register && interior.shop) { robbed[shopKey(interior.shop)] = Date.now(); localStorage.setItem('gtm-rapine', JSON.stringify(robbed)); showToast(`Rapina: € ${n.toLocaleString('it-IT')}`); }
@@ -165,11 +167,18 @@ syncItem();
 const play = new Play(hud, world, santiago, people, mats.wall, input.touch, (t) => showToast(t));
 scene.add(play.root);
 const aimTmp = new THREE.Vector3();
+// il disturbatore: scatolina con antenna e spia, in mano solo mentre si spegne l'allarme
+const jammer = new THREE.Group(), jammerLed = new THREE.MeshBasicMaterial({ color: 0xff2d95 });
+{
+  const black = new THREE.MeshStandardMaterial({ color: 0x1b1c21, roughness: 0.5 }), put = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); jammer.add(b); };
+  put(0.08, 0.14, 0.035, 0, 0, 0, black); put(0.008, 0.16, 0.008, 0.028, 0.14, 0, black); put(0.05, 0.035, 0.004, 0, 0.03, -0.019, jammerLed);
+  jammer.visible = false; people.fx.add(jammer);
+}
 /** coltello usato nel gesto in corso (null: pugno) */
 let stab: Weapon | null = null;
 /** a piedi: arma in mano, mira, spari; i passanti reagiscono */
 function combat(dt: number, collider: Collider, list: Person[], rects: number[][]) {
-  const onFoot = !car && !santiago.swimming && !busy && !santiago.dead && !play.riding && !play.hands;
+  const onFoot = !car && !santiago.swimming && !busy && !santiago.dead && !play.riding && !play.hands && !santiago.isVaulting && !heist.jamming;
   if (!inside && (play.hands || (play.canFire && !weapons.armed)) && weapons.takeFire()) play.fire();
   weapons.blocked = wheel.open;
   wheel.enabled = onFoot;
@@ -218,7 +227,7 @@ function combat(dt: number, collider: Collider, list: Person[], rects: number[][
     // armi pesanti: la testa esplode (coi pallini ne servono almeno tre a segno, cioè da vicino)
     for (const [p, n] of heads) if (n >= Math.min(3, weapons.weapon.pellets)) people.blowHead(p, weapons.shots[0].dir);
     for (const [p, at, sh] of hits) people.shoot(p, at, sh.dir, sh.dmg);
-    if (inside) { people.alarm(sx, sz); heist.trigger(); for (const sh of weapons.shots) heist.shot(sh.from, sh.to, sh.dmg); }
+    if (inside) { people.alarm(sx, sz); heist.provoke(); for (const sh of weapons.shots) heist.shot(sh.from, sh.to, sh.dmg); }
     people.scare(sx, sz, 14, list);
     police.crime('spari', sx, sz);
     follow.pitch -= weapons.kick;
@@ -283,7 +292,7 @@ let inside = false;
 const heist = new Heist(hud, interior, people, police);
 heist.onToast = (t) => showToast(t);
 heist.onMoney = (n) => { santiago.addMoney(n); weapons.setMoney(santiago.money, n); };
-heist.onAlarm = () => { if (interior.shop!.shop.t === 'caserma') return; robbed[shopKey(interior.shop!)] = Date.now(); localStorage.setItem('gtm-rapine', JSON.stringify(robbed)); };
+heist.onHit = () => { robbed[shopKey(interior.shop!)] = Date.now(); localStorage.setItem('gtm-rapine', JSON.stringify(robbed)); };
 let insideCar = false;
 const fade = document.createElement('div'); fade.className = 'fade'; document.body.appendChild(fade);
 const toast = document.createElement('div'); toast.className = 'toast'; hud.appendChild(toast);
@@ -439,6 +448,7 @@ pause.setCheats([
   { label: 'Vai in piazza', sub: 'Piazza Nove Martiri', run: () => teleport(0, 0, 0) },
   { label: 'Togli le stelle', sub: 'la polizia smette di cercarti', run: () => { police.clear(); showToast('Non sei più ricercato'); } },
   { label: 'Trapano', sub: 'per i caveau delle banche', run: () => { buyDrill(); showToast('Hai il trapano'); } },
+  { label: 'Disturbatore', sub: 'spegne gli allarmi dalla centralina', run: () => { giveJammer(); showToast('Hai il disturbatore'); } },
   { label: 'Azzera le rapine', sub: 'le casse tornano piene', run: () => { for (const k of Object.keys(robbed)) delete robbed[k]; localStorage.removeItem('gtm-rapine'); showToast('Casse riempite'); } },
 ]);
 /** cose con cui si interagisce negli interni */
@@ -557,7 +567,7 @@ function wakeAtHome() {
     showToast('Casa di Nicolò');
   });
 }
-const deathEl = document.createElement('div'); deathEl.className = 'death'; deathEl.innerHTML = '<b>Morto</b>'; hud.appendChild(deathEl);
+const deathEl = document.createElement('div'); deathEl.className = 'death'; deathEl.innerHTML = '<b>and nothing</b>'; hud.appendChild(deathEl);
 let deadT = 0, hurtCool = 0;
 /** danni: investito dal traffico, annegamento */
 function hazards(dt: number) {
@@ -578,7 +588,7 @@ function hazards(dt: number) {
   }
   if (santiago.health <= 0 && !santiago.dead) {
     santiago.dead = true; deadT = 0;
-    deathEl.innerHTML = '<b>Morto</b>'; deathEl.classList.add('on');
+    deathEl.innerHTML = '<b>and nothing</b>'; deathEl.classList.add('on');
     if (wheel.open) wheel.hide(false);
   }
 }
@@ -718,7 +728,7 @@ function frame() {
   if (menu.open) { input.consumeAction(); input.consumeLook(); input.consumeJump(); input.mapPressed = false; menuFrame(); return; }
   if (pause.open && pause.dressing && !driving) { dressingView(); return; }
   if (store.open) { input.consumeAction(); input.consumeLook(); if (store.dressing) dressingView(); else { timer.getDelta(); renderer.render(interior.scene, camera); } return; }
-  if (portrait.matches || pause.open || fullMap.open) { input.consumeAction(); input.mapPressed = false; return; }
+  if (portrait.matches || pause.open || fullMap.open) { input.consumeAction(); input.consumeJump(); input.consumeCrouch(); input.mapPressed = false; return; }
   // con la ruota delle armi aperta il gioco va al rallentatore
   const dt = frozen ? 1e-5 : Math.min(timer.getDelta(), 0.1) * (wheel.open ? 0.25 : 1);
   if (inGarage) {
@@ -736,15 +746,19 @@ function frame() {
   if (pressed && arrest.on) arrest.hurry();
   const action = pressed && !busy && !santiago.dead && !arrest.on;
   const look = () => { const l = input.consumeLook(); if (wheel.open) l.x = l.y = 0; return l; };
-  if (input.consumeJump() && !car && !busy && !wheel.open) { if (play.riding) play.jump(); else santiago.jump(); }
+  if (input.consumeJump() && !car && !busy && !wheel.open) { if (play.riding) play.jump(); else if (!arrest.on) { santiago.crowd = inside ? people.shop : people.street; santiago.jump(inside ? interior : world); } }
+  if (input.consumeCrouch() && !car && !busy && !wheel.open && !play.riding && !arrest.on) santiago.toggleCrouch();
+  const low = santiago.crouching && !car;
+  input.crouched = low; follow.low = low;
   if (!santiago.dead) hazards(dt); else dying(dt);
 
-  people.foe.pos.copy(santiago.pos).y += 1.25; people.foe.speed = santiago.speed;
+  people.foe.pos.copy(santiago.pos).y += low ? 0.75 : 1.25; people.foe.speed = santiago.speed; people.foe.low = low;
   people.foe.ok = !car && !santiago.dead && !busy && !santiago.swimming;
   // la polizia prima di passanti e auto: decide dove vanno agenti e pattuglie in questo fotogramma
   const look_ = santiago.wardrobe.look, here_ = car ? car.pos : santiago.pos;
-  police.update(dt, { pos: here_, speed: car ? Math.abs(car.speed) : santiago.speed, car, inside: inside ? interior : null, off: santiago.dead || busy, armed: weapons.armed, swimming: santiago.swimming, outfit: look_.top + look_.topColor + look_.legs + look_.legsColor + look_.hair, camera });
+  police.update(dt, { pos: here_, speed: car ? Math.abs(car.speed) : santiago.speed, car, inside: inside ? interior : null, off: santiago.dead || busy, armed: weapons.armed, swimming: santiago.swimming, outfit: look_.top + look_.topColor + look_.legs + look_.legsColor + look_.hair, camera, low });
   wanted.update(police);
+  eye.update(dt, low, Math.max(police.notice, inside ? heist.notice : 0), low && police.stars > 0 && police.seen);
   minimap.police = { blips: inside ? [] : police.blips(), area: police.stars && !inside ? { x: police.last.x, z: police.last.y, r: police.radius, hot: !police.seen } : null };
   if (inside) {
     if (santiago.dead) santiago.animate(dt); else santiago.update(dt, input, follow.yaw, interior, aimSetup());
@@ -760,7 +774,13 @@ function frame() {
     else if (action && spot) { if (!heist.use(spot)) usePoint(spot.id, spot.i); }
     else if (action && atDoor) exitShop();
     else if (action && items.current && items.start()) syncItem();
-    heist.update(dt, santiago.pos.x, santiago.pos.z, weapons.armed);
+    heist.update(dt, santiago.pos.x, santiago.pos.z, weapons.armed, input.actionHeld && !busy && !santiago.dead && !arrest.on);
+    // mani sulla centralina, col disturbatore nella destra
+    const box = heist.jamming ? interior.panel : null;
+    santiago.reach = box ? { p: aimTmp.set(box.x - Math.cos(santiago.heading) * 0.2, santiago.crouching ? 1.25 : 1.4, box.z + Math.sin(santiago.heading) * 0.2).clone(), both: !santiago.crouching, up: false } : null;
+    if (box) santiago.face(box.x, box.z, dt);
+    jammer.visible = !!box;
+    if (box) { santiago.hand.getWorldPosition(jammer.position).y += 0.06; jammer.rotation.y = santiago.heading; jammerLed.color.setHex(performance.now() % 300 < 150 ? 0xff2d95 : 0x400a22); }
     interior.setDrawer(people.tillOpen ? 1 : 0, dt);
     for (const f of interior.ticks) f(dt, santiago);
     // fuori si prepara la zona dell'uscita più vicina (dopo un arresto, o dall'altro portale della galleria)
