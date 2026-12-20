@@ -4,9 +4,10 @@
 import * as THREE from 'three';
 import { GeoBuilder, type V3, type P2, toPts, ccw, signedArea } from './geo';
 import { TILE, tileUV, litUV } from './facade';
+import { villaColor, frontWidth, type Villa } from './villas';
 
 export interface ShopData { t: string; n: string; x: number; z: number }
-export interface BuildingData { /** stile di un luogo speciale (landmarks.ts); 'no' = lo disegna il luogo stesso, qui resta solo l'ingombro */ st?: 'no' | 'fabbrica' | 'loculi'; p: number[]; h: number; l: number; k: string; r: string; c: number; n?: string; s?: ShopData; /** altri negozi (centri commerciali) */ ss?: ShopData[] }
+export interface BuildingData { /** stile di un luogo speciale (landmarks.ts); 'no' = lo disegna il luogo stesso, qui resta solo l'ingombro */ st?: 'no' | 'fabbrica' | 'loculi' | 'villa' | 'forte'; /** villa o luogo storico (villas.ts) */ v?: Villa; p: number[]; h: number; l: number; k: string; r: string; c: number; n?: string; s?: ShopData; /** altri negozi (centri commerciali) */ ss?: ShopData[] }
 
 /** ingresso del negozio: lato e campata del piano terra più vicini al punto OSM (stessa logica per mesh e interazione) */
 export function shopDoor(b: BuildingData, s = b.s) {
@@ -37,7 +38,8 @@ export function shopDoors(b: BuildingData) {
 
 const PALETTE = ['#e8d2a6', '#e3b98f', '#d9a07a', '#efe6d2', '#c98e6b', '#e6d8b8', '#d8c3a5', '#f0dcc0', '#cfb28d', '#e2c9a0', '#d6967a', '#ece0c8'].map(hex);
 const BRICK = hex('#a5604a'), CREAM = hex('#d8c39a');
-const GREY = hex('#b9b6ae'), DARK = hex('#8f8a80');
+const GREY = hex('#b9b6ae'), DARK = hex('#8f8a80'), GRASS = hex('#6f7a48');
+const hexNum = (n: number) => hex('#' + n.toString(16).padStart(6, '0'));
 function hex(s: string): [number, number, number] { const c = new THREE.Color(s); return [c.r, c.g, c.b]; }
 
 const WALL_UV = 3; // metri per ripetizione dell'intonaco
@@ -58,7 +60,7 @@ export function* buildBuildings(list: BuildingData[], lod: 0 | 1, special?: (wal
     const ring = simplify(ccw(toPts(b.p)));
     if (ring.length < 3) continue;
     const rand = rng(b.c + ring.length * 7);
-    walls.color = b.st === 'fabbrica' ? (b.c % 3 ? BRICK : CREAM) : b.k === 'ind' ? GREY : b.k === 'small' ? (rand() < 0.5 ? GREY : PALETTE[b.c % PALETTE.length]) : PALETTE[b.c % PALETTE.length];
+    walls.color = b.st === 'villa' ? hexNum(villaColor(b)) : b.st === 'forte' ? BRICK : b.st === 'fabbrica' ? (b.c % 3 ? BRICK : CREAM) : b.k === 'ind' ? GREY : b.k === 'small' ? (rand() < 0.5 ? GREY : PALETTE[b.c % PALETTE.length]) : PALETTE[b.c % PALETTE.length];
     const wallTop = b.h;
     yield* addWalls(b, ring, wallTop, lod, rand, walls, facade);
     if (lod === 0 && b.k !== 'small' && (b.k !== 'ind' || b.st)) addCornice(ring, wallTop, facade);
@@ -84,6 +86,8 @@ function* addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: (
   for (let i = 0; i < ring.length; i++) { const L = dist(ring[i], ring[(i + 1) % ring.length]); if (L > best) { best = L; doorEdge = i; } }
   const shops = b.k === 'res' && floors >= 3 && rand() < 0.45;
   let perim = 0;
+  // forte e fornace sono abbandonati: di notte restano bui
+  const glow = (t: number, p: V3) => (b.st === 'forte' ? tileUV(t) : litUV(tileUV(t), p));
   for (let i = 0; i < ring.length; i++) {
     const A = ring[i], B = ring[(i + 1) % ring.length];
     const L = dist(A, B);
@@ -97,7 +101,10 @@ function* addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: (
     const bays = plain || L < 2.2 ? 0 : Math.max(1, Math.round(L / (industrial ? 5 : 3.1)));
     if (!bays) { wallQuad(0, L, 0, top); perim += L; continue; }
     const bw = L / bays;
-    let doorBay = i === doorEdge ? Math.floor(bays / 2) : -1;
+    let doorBay = i === doorEdge && !b.v ? Math.floor(bays / 2) : -1;
+    // villa: sotto il corpo centrale e dietro gli archi niente finestre
+    const v = b.st === 'villa' ? b.v! : null, across = v ? (x: number, z: number) => (x - v.x) * Math.cos(v.a) - (z - v.z) * Math.sin(v.a) : null;
+    const isFront = !!v && Math.abs((A[0] - v.x) * Math.sin(v.a) + (A[1] - v.z) * Math.cos(v.a)) + Math.abs((B[0] - v.x) * Math.sin(v.a) + (B[1] - v.z) * Math.cos(v.a)) < 1;
     const bayShop = new Map<number, ShopData>();
     for (const d of doors) if (d.edge === i) bayShop.set(d.bay, d.shop);
     if (bayShop.has(doorBay)) doorBay = bays > 1 ? (doorBay + 1) % bays : -1;
@@ -112,7 +119,10 @@ function* addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: (
         let ow = Math.min(1.05, bw - 0.9), oh = Math.min(1.6, fh - 1.1), oy = y0 + Math.min(0.95, fh - oh - 0.35);
         // officina: serranda grande al piano terra; casa: portone
         const shopHere = f === 0 ? bayShop.get(k) : undefined;
-        if (b.st === 'loculi') { mod = TILE.NICHES; ow = bw - 0.35; oh = fh - 1; oy = 0.35; }
+        if (b.st === 'forte') { if (b.v!.t === 'R') { mod = TILE.ARCH; ow = bw - 0.9; oh = 3.4; oy = 0; } else if (k % 3 === 1) { ow = 1; oh = 1; oy = 1.6; mod = TILE.ARCH; } else mod = -1; }
+        else if (isFront && !shopHere && (v!.t === 'B' && f < 2 || Math.abs(across!(A[0] + d[0] * (t0 + bw / 2), A[1] + d[1] * (t0 + bw / 2))) < frontWidth(v!) / 2 + 0.6)) mod = -1;
+        else if (b.st === 'villa' && !shopHere) { mod = TILE.TALL; ow = Math.min(1.1, bw - 0.9); oh = f === 2 ? 0.95 : Math.min(f ? 2.2 : 1.9, fh - 0.9); oy = y0 + (f === 2 ? 1 : 0.95); }
+        else if (b.st === 'loculi') { mod = TILE.NICHES; ow = bw - 0.35; oh = fh - 1; oy = 0.35; }
         else if (shopHere && (industrial || shopHere.t === 'officina')) { mod = TILE.SHUTTER; ow = bw - 0.6; oh = Math.min(3.4, fh - 0.5); oy = y0; }
         else if (shopHere?.t === 'casa') { mod = TILE.DOOR; ow = Math.min(1.3, bw - 0.8); oh = Math.min(2.5, fh - 0.4); oy = y0; }
         else if (industrial) { mod = TILE.IND; ow = bw - 1.2; oh = Math.min(2.2, fh * 0.4); oy = y0 + fh - oh - 1; }
@@ -127,7 +137,7 @@ function* addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: (
           if (mod < 0) continue;
           const far = mod === TILE.WIN && bw > ow * 2 + 0.2;
           const w2 = far ? ow : 0;
-          fac.quadUV(P(ox0 - w2 / 2, oy, 0.03), P(ox1 + w2 / 2, oy, 0.03), P(ox1 + w2 / 2, oy1, 0.03), P(ox0 - w2 / 2, oy1, 0.03), n, litUV(tileUV(far ? TILE.WIN_FAR : mod), P(t0, y0, 0)));
+          fac.quadUV(P(ox0 - w2 / 2, oy, 0.03), P(ox1 + w2 / 2, oy, 0.03), P(ox1 + w2 / 2, oy1, 0.03), P(ox0 - w2 / 2, oy1, 0.03), n, glow(far ? TILE.WIN_FAR : mod, P(t0, y0, 0)));
           continue;
         }
         if (mod < 0) { wallQuad(t0, t0 + bw, y0, y0 + fh); continue; }
@@ -143,7 +153,7 @@ function* addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: (
         rv([P(ox0, oy1, 0), P(ox1, oy1, 0), P(ox1, oy1, -D), P(ox0, oy1, -D)], [0, -1, 0]);
         if (oy > y0 + 0.01) rv([P(ox0, oy, -D), P(ox1, oy, -D), P(ox1, oy, 0), P(ox0, oy, 0)], [0, 1, 0]);
         // fondo dell'apertura con la tessera dell'atlante
-        fac.quadUV(P(ox0, oy, -D), P(ox1, oy, -D), P(ox1, oy1, -D), P(ox0, oy1, -D), n, litUV(tileUV(mod), P(t0, y0, 0)));
+        fac.quadUV(P(ox0, oy, -D), P(ox1, oy, -D), P(ox1, oy1, -D), P(ox0, oy1, -D), n, glow(mod, P(t0, y0, 0)));
         if (mod === TILE.WIN || mod === TILE.WIN_CLOSED) {
           // davanzale in pietra
           const s0 = ox0 - 0.08, s1 = ox1 + 0.08, sy0 = oy - 0.07, sp = 0.09, st = tileUV(TILE.STONE);
@@ -182,13 +192,13 @@ function addRoof(b: BuildingData, ring: P2[], top: number, roofs: GeoBuilder, wa
   if (!flatRoof && ring.length === 4 && isRectish(ring)) return hipRoof(offsetRing(ring, OVERHANG), top, roofs);
   if (!flatRoof) {
     const A = Math.abs(signedArea(ring)), P = perimeter(ring);
-    for (const d of [Math.min(4, (A / P) * 0.95), Math.min(2, (A / P) * 0.5)]) {
+    for (const d of [Math.min(4, (A / P) * 0.95), Math.min(2, (A / P) * 0.5), ...(b.st === 'villa' ? [1.3, 0.8, 0.5] : [])]) {
       const inner = offsetRing(ring, -d);
       if (validInset(ring, inner)) return insetRoof(offsetRing(ring, OVERHANG), inner, d + OVERHANG, top, roofs, walls);
     }
   }
-  // tetto piano: guaina grigia
-  const saved = walls.color; walls.color = DARK;
+  // tetto piano: guaina grigia; sul forte, terra ed erba
+  const saved = walls.color; walls.color = b.st === 'forte' ? GRASS : DARK;
   flatPoly(ring, top, walls, WALL_UV);
   walls.color = saved;
 }

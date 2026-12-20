@@ -12,7 +12,7 @@ import { GroundPool, Pool, type Piece } from './pool';
 import type { Materials } from './materials';
 import { placeProps, type Props } from './props';
 
-interface ChunkData { buildings: BuildingData[]; roads: LineData[]; water: (PolyData | LineData)[]; areas: PolyData[]; rails: LineData[]; bridges?: Fence[]; cabins?: Cabin[] }
+interface ChunkData { buildings: BuildingData[]; roads: LineData[]; water: (PolyData | LineData)[]; areas: PolyData[]; rails: LineData[]; bridges?: Fence[]; cabins?: Cabin[]; /** giardini delle ville: niente decorazioni a caso */ clear?: number[][] }
 interface MapIndex { chunk: number; region: number; bounds: [number, number, number, number]; chunks: string[] }
 
 /** fin dove gli edifici hanno finestre scavate e cornici: meno col raggio visivo corto del telefono */
@@ -285,7 +285,7 @@ export class ChunkManager {
     const splat = groundSplat(d, c.x0, c.z0, S);
     yield 'suolo';
     const props = placeProps({ ...d, near: c.near }, c.i, c.j, c.x0, c.z0, S, splat.px, SPLAT_RES);
-    dressLandmarks(props, c.x0, c.z0, S);
+    dressLandmarks(props, c.x0, c.z0, S, d.buildings, d.clear);
     if (d.bridges || c.nearBridges.length) clearBridges(props, [...(d.bridges ?? []), ...c.nearBridges]);
     if (d.bridges || d.cabins) props.solids.push(...bridgeSolids(d.bridges ?? [], d.cabins ?? []));
     yield 'decorazioni';

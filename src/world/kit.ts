@@ -203,7 +203,15 @@ export class Kit {
   /** figura in pietra alta `h` */
   statue(x: number, y: number, z: number, h: number, color = 0xd9d4c6) {
     const k = h / 1.8;
+    if (this.fine) {
+      // veste a pieghe, busto, un braccio piegato sul petto e uno lungo il fianco che regge il panneggio
+      this.lathe(x, y, z, [[0.3 * k, 0], [0.26 * k, 0.12 * k], [0.21 * k, 0.6 * k], [0.15 * k, 1.02 * k], [0.21 * k, 1.36 * k], [0.06 * k, 1.5 * k]], 9, color);
+      this.ball(x, y + 1.66 * k, z + 0.02 * k, 0.11 * k, color, 0.145 * k, 8);
+      const b = (a: number[], c: number[], t: number) => this.beam(x + a[0] * k, y + a[1] * k, z + a[2] * k, x + c[0] * k, y + c[1] * k, z + c[2] * k, t * k, t * k, color);
+      b([0.2, 1.4, 0], [0.3, 1.08, 0.06], 0.11); b([0.3, 1.1, 0.04], [0.06, 1.2, 0.24], 0.09);
+      b([-0.2, 1.4, 0], [-0.31, 1.02, 0.02], 0.11); b([-0.31, 1.04, 0.02], [-0.27, 0.35, 0.14], 0.13); b([0.22, 1.36, 0.1], [-0.2, 0.75, 0.16], 0.1);
+      return;
+    }
     this.lathe(x, y, z, [[0.3 * k, 0], [0.24 * k, 0.5 * k], [0.19 * k, 0.95 * k], [0.27 * k, 1.35 * k], [0.09 * k, 1.5 * k], [0.13 * k, 1.64 * k], [0, 1.8 * k]], 8, color);
-    if (this.fine) this.box(x + 0.22 * k, y + 0.85 * k, z + 0.1 * k, 0.1 * k, 0.5 * k, 0.12 * k, color);
   }
 }

@@ -359,3 +359,23 @@ test('ponti: parapetti che fermano e strada libera', async ({ page }) => {
   expect(r).toEqual({ tipi: 'Gi', chiusi: true, strada: true });
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('ville: giardino col cancello aperto, muretti che fermano, casa solida', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.waitForFunction(() => ((window as any).__gtm?.frames ?? 0) > 10 && (window as any).__gtm.three?.world, null, { timeout: 20000 });
+  // Villa Bon, vicino alla piazza
+  await page.evaluate(() => (window as any).__gtm.three.santiago.pos.set(205, 0, 38));
+  await page.waitForFunction(() => [...(window as any).__gtm.three.world.chunks].some((c: any) => c.key === '2_0' && c.based && c.lod >= 0), null, { timeout: 30000 });
+  const r = await page.evaluate(() => {
+    const W = (window as any).__gtm.three.world, b = [...W.chunks].flatMap((c: any) => c.data.buildings).find((q: any) => /^Villa Bon/.test(q.n ?? '')), v = b.v;
+    const inside = (x: number, z: number, p: number[]) => { let k = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) k = !k; return k; };
+    const full = (q: number, e: number) => { const x = v.x + q * Math.cos(v.a) + e * Math.sin(v.a), z = v.z - q * Math.sin(v.a) + e * Math.cos(v.a); return W.obstaclesNear(x, z, 1, []).filter((o: number[]) => !W.dynamic.includes(o)).some((o: number[]) => inside(x, z, o)); };
+    const [f, l] = v.g;
+    return { tipo: v.t, casa: full(3, -2), muretto: full(-l / 2 - 1, f - 0.3), siepe: full(-l + 0.4, f / 2), cancello: full(0, f - 0.3), portone: full(0, 1.5) };
+  });
+  expect(r).toEqual({ tipo: 'V', casa: true, muretto: true, siepe: true, cancello: false, portone: false });
+  expect(errors, errors.join('\n')).toEqual([]);
+});

@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { buildBridges, type Fence, type Cabin, type Way } from './bridges.ts';
+import { buildVillas } from './villas.ts';
 
 const CHUNK = 100;
 const ORIGIN_NAME = 'Piazza Nove Martiri'; // centro di Mira, sul Naviglio
@@ -67,7 +68,7 @@ const BOUNDS: [number, number, number, number] = SIZE > 0 || !bm
   : [(Number(bm[2]) - lon0) * KX, -(Number(bm[3]) - lat0) * KZ, (Number(bm[4]) - lon0) * KX, -(Number(bm[1]) - lat0) * KZ];
 const ckey = (x: number, z: number) => `${Math.floor((x + CHUNK / 2) / CHUNK)}_${Math.floor((z + CHUNK / 2) / CHUNK)}`;
 const inRegion = (x: number, z: number) => x > BOUNDS[0] && x < BOUNDS[2] && z > BOUNDS[1] && z < BOUNDS[3];
-type Chunk = { buildings: any[]; roads: any[]; water: any[]; areas: any[]; rails: any[]; bridges?: Fence[]; cabins?: Cabin[] };
+type Chunk = { buildings: any[]; roads: any[]; water: any[]; areas: any[]; rails: any[]; bridges?: Fence[]; cabins?: Cabin[]; clear?: number[][] };
 const chunks = new Map<string, Chunk>();
 const getChunk = (k: string) => { let c = chunks.get(k); if (!c) chunks.set(k, (c = { buildings: [], roads: [], water: [], areas: [], rails: [] })); return c; };
 // 10 cm di precisione bastano e dimezzano i file
@@ -438,6 +439,12 @@ console.log(`negozi agganciati: ${ns}`);
     best.b.s = { t: w.t, n: w.n, x: r2(best.x), z: r2(best.z) }; done.add(best.b.s);
     console.log(`${w.n}: ${best.x.toFixed(1)}, ${best.z.toFixed(1)} (a ${best.d.toFixed(0)} m dal punto voluto)`);
   }
+}
+
+// ---------- ville e luoghi storici ----------
+{
+  const list = buildVillas(chunks, CHUNK);
+  if (args.includes('--ville')) console.log(list.join('\n'));
 }
 
 // ---------- scrittura ----------
