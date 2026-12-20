@@ -489,3 +489,61 @@ test('campagna e industria: trattore rubato che cammina, gru e container solidi,
   expect(await page.evaluate(() => { const v = (window as any).__gtm.three.vehicles; return v.cars.filter((c: any) => c.model.tractor && v.isTraffic(c)).length; })).toBe(0);
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('stanze grandi: si aprono tutte, ogni piano si raggiunge a piedi', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'solo PC');
+  test.setTimeout(240000);
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.waitForFunction(() => ((window as any).__gtm?.frames ?? 0) > 10 && (window as any).__gtm.three?.world, null, { timeout: 20000 });
+  // [tipo, porta a Mira, punto dentro da raggiungere (x, z, quota)]
+  const rooms: [string, number, number, [number, number, number]][] = [
+    ['villa', 1767.4, -974.3, [-9, 6, 3.9]], ['alimentari', 1396.2, -859.5, [0, 0, 0]], ['galleria', 6962.6, -2762.8, [7.5, 10.8, 4.6]], ['capannone', 6993.2, -756.5, [12, -17, 3.2]],
+  ];
+  for (const [t, x, z, to] of rooms) {
+    await page.evaluate(([x, z]) => (window as any).__gtm.three.santiago.place(x, z, 0), [x, z]);
+    await page.waitForFunction(([t, x, z]) => {
+      const g = (window as any).__gtm.three, s = [...g.world.chunks].flatMap((c: any) => c.shops).find((s: any) => s.shop.t === t && Math.hypot(s.x - (x as number), s.z - (z as number)) < 12);
+      if (s) g.santiago.place(s.x + s.nx * 1.2, s.z + s.nz * 1.2, 0);
+      return !!s;
+    }, [t, x, z], { timeout: 60000 });
+    await page.waitForTimeout(400);
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => (window as any).__gtm.inside, null, { timeout: 20000 });
+    const got = await page.evaluate((to) => {
+      const I = (window as any).__gtm.three.interior, p = { x: I.door.x, y: 0, z: I.door.z };
+      for (let i = 0; i < 4000; i++) { // segue la strada interna a passi di 10 cm
+        const d = Math.hypot(to[0] - p.x, to[1] - p.z);
+        if (d < 1 && Math.abs(p.y - to[2]) < 0.6) return true;
+        const g = I.nav.next(p, to[0], to[1], to[2]) ?? { x: to[0], z: to[1] }, l = Math.hypot(g.x - p.x, g.z - p.z) || 1;
+        p.x += ((g.x - p.x) / l) * 0.1; p.z += ((g.z - p.z) / l) * 0.1; p.y = I.groundAt(p.x, p.z, p.y);
+      }
+      return [p.x, p.y, p.z];
+    }, to);
+    expect(got, t).toBe(true);
+    await page.evaluate(() => { const g = (window as any).__gtm.three; g.santiago.place(g.interior.door.x, g.interior.door.z, 0); });
+    await page.waitForTimeout(400);
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => !(window as any).__gtm.inside, null, { timeout: 20000 });
+  }
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('arresto: scena, risveglio in cella, l\'agente apre', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'solo PC');
+  test.setTimeout(150000);
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.waitForFunction(() => { const t = (window as any).__gtm?.three; return t?.people.street.length > 0 && (window as any).__gtm.frames > 30; });
+  await page.evaluate(() => { const t = (window as any).__gtm.three; t.santiago.money = 1000; t.police.raise(1, t.santiago.pos.x, t.santiago.pos.z); t.police.onBusted(); });
+  expect(await page.evaluate(() => (window as any).__gtm.three.arrest.on)).toBe(true);
+  // E salta ogni pezzo della scena
+  for (let i = 0; i < 40 && await page.evaluate(() => (window as any).__gtm.three.arrest.on); i++) { await page.keyboard.press('KeyE'); await page.waitForTimeout(700); }
+  await page.waitForFunction(() => { const t = (window as any).__gtm.three; return !t.arrest.on && t.interior.cell.open; }, null, { timeout: 60000 });
+  expect(await page.evaluate(() => { const t = (window as any).__gtm.three; return [t.interior.shop.shop.t, t.santiago.money, t.police.stars, t.santiago.dead]; })).toEqual(['caserma', 900, 0, false]);
+  expect(errors, errors.join('\n')).toEqual([]);
+});

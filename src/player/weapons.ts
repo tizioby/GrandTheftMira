@@ -420,7 +420,8 @@ export class Weapons {
       if (f >= 1) continue;
       const tt = f * range;
       // sopra il tetto delle auto (circa 1,5 m) e sopra i banconi si passa
-      if (o.y + d.y * tt > (carRects.includes(p) ? 1.5 : world.topOf?.(p) ?? Infinity)) continue;
+      const h = o.y + d.y * tt - (world.levelOf?.(p) ?? 0);
+      if (h > (carRects.includes(p) ? 1.5 : world.topOf?.(p) ?? Infinity) || h < -0.2) continue;
       t = Math.min(t, tt);
     }
     return o.clone().addScaledVector(d, t);

@@ -9,9 +9,11 @@ import * as THREE from 'three';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { io } from './rig.ts';
-import { DECOR } from './decor-list.ts';
+import { DECOR as SMALL, DECOR2 as BIG } from './decor-list.ts';
 
-const SRC = '.downloads/polyhaven', OUT = 'public/assets/models/decor.glb', TEX = 'public/assets/tex/decor.webp', SIZE = 2048, PAD = 3;
+// node tools/build-decor.ts → decor (negozi); node tools/build-decor.ts 2 → decor2 (stanze grandi)
+const second = process.argv[2] === '2', DECOR = second ? BIG : SMALL, FILE = second ? 'decor2' : 'decor';
+const SRC = '.downloads/polyhaven', OUT = `public/assets/models/${FILE}.glb`, TEX = `public/assets/tex/${FILE}.webp`, SIZE = 2048, PAD = 3;
 await MeshoptSimplifier.ready;
 
 interface Tile { key: string; size: number; data: Buffer | [number, number, number]; x: number; y: number }

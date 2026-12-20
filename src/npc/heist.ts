@@ -6,7 +6,7 @@ import type { Police } from './police';
 import type { People } from './people';
 
 /** allarme: stelle, e secondi prima che gli agenti entrino */
-const ALARM: Record<string, { stars: number; delay: number }> = { banca: { stars: 4, delay: 25 }, gioielleria: { stars: 3, delay: 22 } };
+const ALARM: Record<string, { stars: number; delay: number }> = { banca: { stars: 4, delay: 25 }, gioielleria: { stars: 3, delay: 22 }, caserma: { stars: 3, delay: 12 } };
 /** minuti di chiusura dopo il colpo */
 export const CLOSED_MIN = 30;
 /** secondi di lavoro del trapano, e quanto ci mette una guardia ad accorgersi di un'arma in mano */
@@ -17,7 +17,8 @@ const CAN_DRILL = 'gtm-trapano';
 export const DRILL_PRICE = 2500;
 export const hasDrill = () => localStorage.getItem(CAN_DRILL) === '1';
 export const buyDrill = () => localStorage.setItem(CAN_DRILL, '1');
-export const isSecure = (t?: string) => !!t && t in ALARM;
+/** chiude dopo il colpo (la caserma no) */
+export const isSecure = (t?: string) => !!t && t in ALARM && t !== 'caserma';
 
 const amount = ([a, b]: number[]) => Math.round((a + Math.random() * (b - a)) / 10) * 10;
 
@@ -48,7 +49,7 @@ export class Heist {
 
   /** appena entrati in un negozio */
   enter() {
-    this.active = isSecure(this.room.shop?.shop.t);
+    this.active = (this.room.shop?.shop.t ?? '') in ALARM;
     this.alarm = this.jammed = false; this.drill = -1; this.notice = 0; this.t = 0;
     this.jamAt = DRILL * (0.35 + Math.random() * 0.35);
   }

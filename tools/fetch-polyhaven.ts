@@ -2,7 +2,7 @@
 // glTF, vertici e sola texture del colore a 1k, in .downloads/polyhaven/<id>/ (non versionato). Salta quelli già scaricati.
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { DECOR } from './decor-list.ts';
+import { DECOR, DECOR2 } from './decor-list.ts';
 
 const OUT = '.downloads/polyhaven', headers = { 'User-Agent': 'browser-game-asset-fetch/1.0' };
 const get = async (u: string) => { const r = await fetch(u, { headers }); if (!r.ok) throw new Error(`${r.status} ${u}`); return r; };
@@ -20,5 +20,5 @@ async function one(id: string) {
   writeFileSync(join(dir, 'ok'), '');
   console.log(id, files.length - 2, 'texture');
 }
-const todo = Object.keys(DECOR);
+const todo = Object.keys({ ...DECOR, ...DECOR2 });
 await Promise.all(Array.from({ length: 4 }, async () => { for (let id; (id = todo.shift());) await one(id).catch((e) => console.error('ERRORE', id, e.message)); }));

@@ -13,6 +13,8 @@ export class FollowCamera {
   private target = new THREE.Vector3();
   private idle = 0;
   private near: number[][] = [];
+  /** quota massima passando sotto una porta (poi risale piano) */
+  private cap = Infinity;
 
   private snapNext = false;
   /** in mira: telecamera vicina, sopra la spalla destra (0..1 per la transizione) */
@@ -56,7 +58,7 @@ export class FollowCamera {
       this.yaw += d * Math.min(1, dt * Math.min(3, moving * 0.35));
     }
     this.target.lerp(focus, 1 - Math.exp(-dt * 12));
-    if (this.snapNext || this.target.distanceToSquared(focus) > 100) { this.target.copy(focus); this.snapNext = false; }
+    if (this.snapNext || this.target.distanceToSquared(focus) > 100) { this.target.copy(focus); this.snapNext = false; this.cap = Infinity; }
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     const dx = Math.sin(this.yaw) * cp, dz = Math.cos(this.yaw) * cp;
     // spalla: spostamento a destra della visuale
@@ -67,14 +69,22 @@ export class FollowCamera {
     // accorcia se un edificio sta tra il soggetto e la telecamera
     let want = dist;
     const ex = tx + dx * dist, ez = tz + dz * dist;
-    for (const p of world.buildingsNear((tx + ex) / 2, (tz + ez) / 2, dist, this.near)) {
+    for (const p of world.buildingsNear((tx + ex) / 2, (tz + ez) / 2, dist, this.near, focus.y)) {
       if ((world.topOf?.(p) ?? Infinity) < 1.45) continue;
       const t = segmentHitsPoly(tx, tz, ex, ez, p);
       if (t < 1) want = Math.min(want, Math.max(0.8, t * dist - 0.3));
     }
     this.curDist = want < this.curDist ? want : this.curDist + (want - this.curDist) * Math.min(1, dt * 3);
-    const y = Math.min(Math.max(ty + sp * this.curDist, 0.4), world.ceiling ?? Infinity);
-    this.camera.position.set(tx + dx * this.curDist, y, tz + dz * this.curDist);
+    const y = Math.min(Math.max(ty + sp * this.curDist, (world.groundAt ? focus.y : 0) + 0.4), world.ceilingAt ? world.ceilingAt(tx + dx * this.curDist, tz + dz * this.curDist, focus.y) : world.ceiling ?? Infinity);
+    // fra il soggetto e la telecamera c'è una porta: si abbassa per guardarci sotto
+    let cap = Infinity;
+    for (const [p, base] of world.lintels ?? []) {
+      if (base < focus.y + 1.8 || base > focus.y + 3.6) continue;
+      const t = segmentHitsPoly(tx, tz, tx + dx * this.curDist, tz + dz * this.curDist, p);
+      if (t < 1) cap = Math.min(cap, ty + (base - 0.2 - ty) / Math.max(t, 0.05));
+    }
+    this.cap = Math.min(cap, Math.max(this.cap, focus.y + 1.8) + dt * 2.5);
+    this.camera.position.set(tx + dx * this.curDist, Math.min(y, this.cap), tz + dz * this.curDist);
     this.camera.lookAt(tx, ty, tz);
   }
 }

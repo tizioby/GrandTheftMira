@@ -44,9 +44,9 @@ interface Call { stars: number; t: number; /** secondi di tutta la chiamata */ m
 
 const near: number[][] = [];
 /** linea libera tra due punti (muri degli edifici; banconi e tavoli non coprono) */
-function clearLine(w: Collider, ax: number, az: number, bx: number, bz: number) {
+function clearLine(w: Collider, ax: number, az: number, bx: number, bz: number, y = 0) {
   const d = Math.hypot(bx - ax, bz - az);
-  return !w.buildingsNear((ax + bx) / 2, (az + bz) / 2, d / 2 + 1, near).some((p) => (w.topOf?.(p) ?? Infinity) > 1.3 && segmentHitsPoly(ax, az, bx, bz, p) < 1);
+  return !w.buildingsNear((ax + bx) / 2, (az + bz) / 2, d / 2 + 1, near, y).some((p) => (w.topOf?.(p) ?? Infinity) > 1.3 && segmentHitsPoly(ax, az, bx, bz, p) < 1);
 }
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -188,7 +188,7 @@ export class Police {
     if (here && (who.state === 'hands' || who.giveT > 0)) return; // sotto tiro, o mentre dà i soldi, non telefona
     c.t -= dt;
     if (here && c.shop === !!this.s.inside && who.root.visible) { who.headPos(m.position).y += 0.42; m.visible = true; }
-    if (c.t <= 0) { const at = c.shop && !this.s.inside && c.door ? c.door : c; this.endCall(); if (c.shop) this.pending = 0; this.raise(c.stars, at.x, at.z); }
+    if (c.t <= 0) { const at = c.shop && !this.s.inside && c.door ? c.door : !c.shop && this.s.inside ? this.s.pos : c; this.endCall(); if (c.shop) this.pending = 0; this.raise(c.stars, at.x, at.z); }
   }
 
   // ---------- ogni fotogramma ----------
@@ -204,8 +204,7 @@ export class Police {
       if (this.wasInside) {
         this.last.set(s.pos.x, s.pos.z);
         // uscito: adesso lo segnalano
-        if (this.pending && this.door) { const stars = Math.max(this.pending, this.call?.stars ?? 0); this.endCall(); this.call = { stars, t: CALL_TIME, max: CALL_TIME, who: null, others: [], x: this.door.x, z: this.door.z, shop: false, door: null }; }
-        this.pending = 0;
+        this.report();
       }
       this.wasInside = this.alarmed = false;
       this.outdoor(dt);
@@ -231,7 +230,7 @@ export class Police {
     // arresto: un agente addosso e Santiago fermo (con tre stelle o più sparano e basta)
     const still = s.car ? Math.abs(s.speed) < 1.5 : s.speed < 1.2 && !s.swimming;
     const grab = s.car ? s.car.model.W / 2 + 1.7 : 1.9;
-    const held = !s.off && !this.lethal && still && cops.some((p) => Math.hypot(p.pos.x - s.pos.x, p.pos.z - s.pos.z) < grab);
+    const held = !s.off && !this.lethal && still && cops.some((p) => Math.hypot(p.pos.x - s.pos.x, p.pos.z - s.pos.z) < grab && Math.abs(p.pos.y - s.pos.y) < 1.5);
     this.arrestT = held ? this.arrestT + dt : Math.max(0, this.arrestT - dt * 1.5);
     if (this.arrestT >= ARREST) { this.arrestT = 0; this.onBusted?.(); }
   }
@@ -256,8 +255,15 @@ export class Police {
   }
 
   // ---------- nei negozi ----------
+  /** uscito dal negozio: chi è rimasto dentro lo segnala */
+  private report() {
+    if (this.pending && this.door) { const stars = Math.max(this.pending, this.call?.stars ?? 0); this.endCall(); this.call = { stars, t: CALL_TIME, max: CALL_TIME, who: null, others: [], x: this.door.x, z: this.door.z, shop: false, door: null }; }
+    this.pending = 0;
+  }
   private indoor(dt: number, room: Interior) {
-    if (!this.wasInside) {
+    if (!this.wasInside || this.door !== room.shop) {
+      // da un negozio della galleria si torna nella galleria
+      if (this.wasInside) { this.report(); this.alarmed = false; this.last.set(this.s.pos.x, this.s.pos.z); }
       this.wasInside = true; this.squad = []; this.chased = this.stars > 0 && this.unseenT < 3;
       this.enterT = 8;
       this.pending = 0; this.phoneT = Infinity; this.phoned = false; this.door = room.shop;
@@ -283,7 +289,7 @@ export class Police {
   private act(p: Person, dt: number, w: Collider) {
     const s = this.s, d = Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z);
     p.lookT -= dt;
-    if (p.lookT <= 0) { p.lookT = 0.2 + Math.random() * 0.1; p.sees = !s.off && this.stars > 0 && d < 45 && clearLine(w, p.pos.x, p.pos.z, s.pos.x, s.pos.z); }
+    if (p.lookT <= 0) { p.lookT = 0.2 + Math.random() * 0.1; p.sees = !s.off && this.stars > 0 && d < 45 && clearLine(w, p.pos.x, p.pos.z, s.pos.x, s.pos.z, p.pos.y); }
     this.spread(p, w);
     if (!this.stars || s.off) { if (p.state === 'armed') p.holster(); p.goal = null; return; }
     const tx = p.sees ? s.pos.x : this.last.x, tz = p.sees ? s.pos.z : this.last.y;
@@ -295,7 +301,7 @@ export class Police {
     }
     if (p.state === 'armed') p.holster();
     // di corsa verso Santiago, o a cercarlo dove l'hanno visto l'ultima volta
-    if (p.sees) { const stop = s.car ? s.car.model.W / 2 + 0.9 : 1.1; p.goal = d > stop ? { x: tx, z: tz, v: Math.min(5.3, s.speed + 0.6 + (d - stop) * 2.5) } : { x: tx, z: tz, v: 0 }; }
+    if (p.sees) { const stop = s.car ? s.car.model.W / 2 + 0.9 : 1.1; p.goal = d > stop || Math.abs(s.pos.y - p.pos.y) > 1.5 && !s.car ? { x: tx, z: tz, y: s.pos.y, v: Math.min(5.3, s.speed + 0.6 + (d - stop) * 2.5) } : { x: tx, z: tz, v: 0 }; }
     else if (!p.goal || Math.hypot(p.goal.x - p.pos.x, p.goal.z - p.pos.z) < 2 || Math.random() < dt * 0.12) {
       const a = Math.random() * 6.28, r = Math.random() * 18;
       p.goal = { x: this.last.x + Math.cos(a) * r, z: this.last.y + Math.sin(a) * r, v: 3 };
@@ -310,7 +316,7 @@ export class Police {
     for (const q of s.inside ? this.people.shop : this.people.street) if (q !== p && q.cop && q.alive) away(q.pos.x, q.pos.z, 0.75);
     if (!s.car) away(s.pos.x, s.pos.z, 0.8);
     if (x === p.pos.x && z === p.pos.z) return;
-    const r = resolveCircle(x, z, 0.3, w.obstaclesNear(x, z, 1.5, near));
+    const r = resolveCircle(x, z, 0.3, w.obstaclesNear(x, z, 1.5, near, p.pos.y));
     if (!w.isWater(r.x, r.z)) { p.pos.x = r.x; p.pos.z = r.z; }
   }
 

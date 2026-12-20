@@ -15,14 +15,17 @@ import { resolveCircle, type Collider } from './collide';
 import type { Materials } from './materials';
 import type { ShopDoor } from './chunks';
 import { WEAPONS, gunGeometry } from '../player/weapons';
+import type { LookId } from '../npc/people';
+import { ROOMS } from './rooms';
+import { RoomNav, type Deck } from './roomnav';
 
 const WALL = 0.3;
-export type PointId = 'frigo' | 'armadio' | 'letto' | 'sigarette' | 'armi' | 'vestiti' | 'capelli' | 'trapano' | 'caveau' | 'gioielli';
-type Rnd = () => number;
-type FloorKind = 'terrazzo' | 'parquet' | 'scacchi' | 'piastrelle';
+export type PointId = 'frigo' | 'armadio' | 'letto' | 'sigarette' | 'armi' | 'vestiti' | 'capelli' | 'trapano' | 'caveau' | 'gioielli' | 'negozio';
+export type Rnd = () => number;
+type FloorKind = 'terrazzo' | 'parquet' | 'scacchi' | 'piastrelle' | 'cemento' | 'gres';
 /** colori di un negozio: pareti (low: fascia bassa di un altro colore), pavimento, insegna, luce */
-interface Theme { wall: string; low: string | null; floor: FloorKind; tint: string; accent: string; light: number }
-type ItemKind = 'bottle' | 'box' | 'can' | 'book' | 'shirt';
+export interface Theme { wall: string; low: string | null; floor: FloorKind; tint: string; accent: string; light: number }
+export type ItemKind = 'bottle' | 'box' | 'can' | 'book' | 'shirt' | 'fruit';
 
 const WALLS: [string, string | null][] = [
   ['#efe2c8', null], ['#f1e8da', '#7a3b2e'], ['#e8d6bd', '#3f5a4a'], ['#dfe5dc', '#4d6a78'], ['#f3efe6', '#b8893f'], ['#d9c2a3', '#5a3a28'],
@@ -30,6 +33,7 @@ const WALLS: [string, string | null][] = [
 ];
 const ACCENTS = ['#ff3d81', '#ffb02e', '#3ddc97', '#4cc9f0', '#ff6b3d', '#c77dff', '#f9f871', '#ff5d5d'];
 const TINTS: Record<FloorKind, string[]> = {
+  cemento: ['#ffffff'], gres: ['#ffffff'],
   terrazzo: ['#ffffff', '#e8d8c8', '#cfd6d8', '#f0c8b0'], parquet: ['#ffffff', '#c9a88a', '#e6d2b8', '#9a7f6c'],
   scacchi: ['#ffffff', '#f2d8c4', '#d4e2e6', '#f0e6b8'], piastrelle: ['#ffffff', '#d8a888', '#c4ccd0', '#e6dcc8'],
 };
@@ -97,12 +101,44 @@ export class Interior implements Collider {
   keeper = { x: 0, z: 0, heading: 0 };
   spots: [number, number][] = [];
   /** cose con cui si interagisce (frigo, letto, banco dell'armeria, specchio...) */
-  points: { id: PointId; x: number; z: number; label: string; /** quale vetrina o mucchio */ i?: number }[] = [];
+  points: { id: PointId; x: number; z: number; /** piano */ y?: number; label: string; /** quale vetrina o mucchio */ i?: number }[] = [];
   /** appartamento: dove ci si sveglia (accanto al letto) */
   bedSpot = { x: 0, z: 0, heading: 0 };
   kind: 'shop' | 'home' = 'shop';
   /** cassa: posizione (sul bancone) e cassetto che si apre */
   register: { x: number; z: number; drawer: THREE.Mesh; out: THREE.Vector3; open: number } | null = null;
+  /** chi lavora qui oltre al cassiere (stanze grandi): posto, aspetto, posa */
+  staff: { x: number; z: number; y?: number; heading: number; look?: LookId; pose?: 'Sitting_Idle_Loop' | 'Idle_Talking_Loop' }[] = [];
+  /** clienti che girano (0 = quanti capita) e vestito del cassiere */
+  crowd = 0;
+  keeperLook: LookId | null = null;
+  /** altra uscita (centro commerciale) */
+  door2: THREE.Vector3 | null = null;
+  /** centro commerciale: negozi in cui si entra da dentro, e dove porta ogni uscita */
+  inside: ShopDoor[] = [];
+  exits: { at: THREE.Vector3; out: ShopDoor }[] = [];
+  /** stanze grandi: quota a cui si stanno montando i pezzi, e quanta merce sugli scaffali (1 = fitta) */
+  level = 0;
+  density = 1;
+  /** pavimenti sopra il piano terra e rampe delle scale */
+  decks: Deck[] = [];
+  private levels = new Map<number[], number>();
+  /** muro sopra le porte: sagoma e quota da cui comincia (la telecamera ci passa sotto) */
+  lintels: [number[], number][] = [];
+  /** ostacoli che si vedono e si sparano attraverso (sbarre, ringhiere) */
+  private see = new Set<number[]>();
+  private nav: RoomNav | null = null;
+  /** cose che si muovono (scale mobili, porta della cella) */
+  ticks: ((dt: number, s: { pos: THREE.Vector3; floor: number }) => void)[] = [];
+  /** cella della caserma: aperta o chiusa, letto, davanti */
+  cell: { open: boolean; solid: number[]; bed: THREE.Vector3; front: { x: number; z: number } } | null = null;
+  /** muri interni con l'intonaco, pavimenti rialzati, luci e vetri accesi, quadri e scritte: uniti in bake */
+  private plaster = new GeoBuilder();
+  private tiling: THREE.BufferGeometry[] = [];
+  private boards: THREE.BufferGeometry[] = [];
+  private glows: THREE.BufferGeometry[] = [];
+  private panes: THREE.BufferGeometry[] = [];
+  private floorMat: THREE.MeshStandardMaterial | null = null;
   /** dove stanno le guardie (banche e gioiellerie) */
   posts: { x: number; z: number; heading: number }[] = [];
   /** caveau: porta blindata, ostacolo finché è chiusa, trapano, mucchi di soldi */
@@ -114,9 +150,12 @@ export class Interior implements Collider {
   private solids: number[][] = [];
   /** altezza degli ostacoli bassi (banconi, tavoli): telecamera e proiettili ci passano sopra */
   private tops = new Map<number[], number>();
-  private content = new THREE.Group();
+  readonly content = new THREE.Group();
   private floorTex = new Map<FloorKind, THREE.CanvasTexture>();
-  private lights: THREE.PointLight[] = [];
+  readonly lights: THREE.PointLight[] = [];
+  readonly hemi = new THREE.HemisphereLight(0xffe9cc, 0x7d6650, 1.0);
+  /** luce dall'alto delle stanze grandi (spenta nelle altre) */
+  readonly sun = new THREE.DirectionalLight(0xfff4e2, 0);
   private furn = new Map<string, THREE.Object3D>();
   private sizes = new Map<string, THREE.Vector3>();
   private placed: THREE.Object3D[] = [];
@@ -134,26 +173,37 @@ export class Interior implements Collider {
   private furnMats = new Map<THREE.MeshStandardMaterial, THREE.Color>();
   private stockMat: Record<ItemKind, THREE.MeshStandardMaterial>;
 
-  constructor(private mats: Materials, env: THREE.Texture | null) {
+  constructor(readonly mats: Materials, env: THREE.Texture | null) {
     this.scene.background = new THREE.Color(0x1a1a1a);
     this.scene.environment = env;
     this.scene.environmentIntensity = 0.45;
-    this.scene.add(new THREE.HemisphereLight(0xffe9cc, 0x7d6650, 1.0));
+    this.scene.add(this.hemi, this.sun);
+    this.sun.position.set(0.5, 1, 0.75);
     for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xffc98c, 24, 20, 1.4); this.lights.push(l); this.scene.add(l); }
     const m = (roughness: number) => new THREE.MeshStandardMaterial({ roughness });
-    this.stockMat = { bottle: m(0.15), box: m(0.7), can: m(0.3), book: m(0.85), shirt: m(0.9) };
+    this.stockMat = { bottle: m(0.15), box: m(0.7), can: m(0.3), book: m(0.85), shirt: m(0.9), fruit: m(0.6) };
     this.scene.add(this.content);
   }
 
   /** carica mobili e decorazioni (una volta) */
   async load() {
     const base = import.meta.env.BASE_URL + 'assets/', gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const [a, b, tex] = await Promise.all([gltf.loadAsync(base + 'models/furniture.glb'), gltf.loadAsync(base + 'models/decor.glb'), new THREE.TextureLoader().loadAsync(base + 'tex/decor.webp')]);
-    tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
-    b.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = mat; });
+    const sheet = async (n: string) => {
+      const [g, tex] = await Promise.all([gltf.loadAsync(`${base}models/${n}.glb`), new THREE.TextureLoader().loadAsync(`${base}tex/${n}.webp`)]);
+      tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
+      g.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = mat; });
+      return g;
+    };
+    const [a, b, b2] = await Promise.all([gltf.loadAsync(base + 'models/furniture.glb'), sheet('decor'), sheet('decor2')]);
     a.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m) this.furnMats.set(m, m.color.clone()); });
-    for (const o of [...a.scene.children, ...b.scene.children]) {
+    // la compressione sposta l'origine al centro del modello: si rimette a terra, in mezzo
+    const footed = [...b.scene.children, ...b2.scene.children].map((o) => {
+      const q = new THREE.Box3().setFromObject(o), g = new THREE.Group();
+      g.name = o.name; o.position.x -= (q.min.x + q.max.x) / 2; o.position.y -= q.min.y; o.position.z -= (q.min.z + q.max.z) / 2;
+      return { o, g };
+    }).map(({ o, g }) => g.add(o));
+    for (const o of [...a.scene.children, ...footed]) {
       this.furn.set(o.name, o);
       this.sizes.set(o.name, new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()));
     }
@@ -163,6 +213,14 @@ export class Interior implements Collider {
   build(shop: ShopDoor, name = '') {
     if (shop.shop.t === 'casa') return this.buildHome(shop);
     const rnd = seeded(Math.floor(shop.x * 131) * 31 + Math.floor(shop.z * 71));
+    const room = ROOMS[shop.shop.t === 'alimentari' && shop.big && shop.big !== 6 /* i negozietti della galleria */ ? 'supermercato' : shop.shop.t];
+    if (room) {
+      room(this, shop, name, rnd);
+      this.bake();
+      this.nav = new RoomNav(this, this.w, this.d, this.door);
+      this.placeSpots(rnd, 40);
+      return;
+    }
     const t = shop.shop.t, [w0, w1, d0, d1] = SIZES[t] ?? SIZES.negozio;
     this.reset(w0 + rnd() * (w1 - w0), d0 + rnd() * (d1 - d0), 3.5, 2.5);
     const [wall, low] = pickOf(isRich(t) ? RICH : t === 'armeria' ? [['#cdbf9f', '#4a3324'], ['#b9b39c', '#39422f'], ['#c7b299', '#2e2a28']] as [string, string][] : WALLS, rnd);
@@ -190,16 +248,20 @@ export class Interior implements Collider {
     this.recolor(rnd);
     this.bake();
     if (this.mirrored) this.flip();
-    // punti liberi per i clienti
-    for (let k = 0; k < 250 && this.spots.length < 14; k++) {
+    this.placeSpots(rnd, 14);
+  }
+  /** punti liberi per i clienti */
+  private placeSpots(rnd: Rnd, n: number) {
+    for (let k = 0; k < 250 + n * 20 && this.spots.length < n; k++) {
       const x = (rnd() - 0.5) * (this.w - 1.2), z = (rnd() - 0.5) * (this.d - 1.2);
       if (this.clear.some((b) => x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z)) continue;
-      if (!resolveCircle(x, z, 0.5, this.solids).hit) this.spots.push([x, z]);
+      if (this.nav && !this.nav.reaches(x, z)) continue;
+      if (!resolveCircle(x, z, 0.5, this.obstaclesNear(x, z, 1, [], 0)).hit) this.spots.push([x, z]);
     }
   }
 
   // ---------- stanza ----------
-  private reset(w: number, d: number, h: number, ceiling: number) {
+  reset(w: number, d: number, h: number, ceiling: number) {
     this.w = Math.round(w * 10) / 10; this.d = Math.round(d * 10) / 10; this.h = h; this.ceiling = ceiling;
     this.door.set(0, 0, this.d / 2 - 0.6);
     this.content.traverse((o) => {
@@ -216,6 +278,9 @@ export class Interior implements Collider {
     this.mirrored = false;
     this.solids = []; this.tops.clear(); this.placed = []; this.taken = []; this.clear = []; this.boxes = []; this.stock.clear();
     this.points = []; this.register = null; this.spots = []; this.kind = 'shop';
+    this.staff = []; this.crowd = 0; this.keeperLook = null; this.door2 = null; this.inside = []; this.exits = []; this.level = 0; this.density = 1; this.decks = []; this.levels.clear(); this.lintels = []; this.see.clear(); this.nav = null; this.ticks = []; this.cell = null;
+    this.plaster = new GeoBuilder(); this.tiling = []; this.glows = []; this.panes = []; this.boards = []; this.hemi.intensity = 1; this.hemi.groundColor.set(0x7d6650); this.sun.intensity = 0;
+    for (const l of this.lights) { l.intensity = 24; l.distance = 20; }
     this.posts = []; this.vault = null; this.cases = []; this.caseMesh = null;
     this.at = { x: 0, z: 0, r: 0 };
   }
@@ -231,6 +296,7 @@ export class Interior implements Collider {
       return q;
     });
     this.tops = tops;
+    this.lintels = this.lintels.map(([p, y]) => [p.map((v, i) => (i % 2 ? v : -v)), y]);
     this.clear = this.clear.map((b) => new THREE.Box3(new THREE.Vector3(-b.max.x, b.min.y, b.min.z), new THREE.Vector3(-b.min.x, b.max.y, b.max.z)));
     this.keeper = { x: -this.keeper.x, z: this.keeper.z, heading: -this.keeper.heading };
     for (const p of this.points) p.x = -p.x;
@@ -239,20 +305,20 @@ export class Interior implements Collider {
     if (this.vault) { this.vault.point.x = -this.vault.point.x; this.vault.solid = this.solids[vaultAt]; }
     if (this.register) this.register.x = -this.register.x;
   }
-  private floor(kind: FloorKind) {
+  floor(kind: FloorKind) {
     let t = this.floorTex.get(kind);
-    if (!t) { t = kind === 'parquet' ? parquet() : kind === 'terrazzo' ? terrazzo() : tiles(kind === 'scacchi'); this.floorTex.set(kind, t); }
+    if (!t) { t = kind === 'cemento' ? concrete() : kind === 'gres' ? tiles(false, 2) : kind === 'parquet' ? parquet() : kind === 'terrazzo' ? terrazzo() : tiles(kind === 'scacchi'); this.floorTex.set(kind, t); }
     const s = kind === 'terrazzo' ? 2 : 3;
     t.repeat.set(this.w / s, this.d / s);
     return t;
   }
   /** stanza vuota: pavimento, pareti, soffitto, porta (a vetri nei negozi, in legno a casa) */
-  private shell(shop: ShopDoor, th: Theme, glassDoor: boolean) {
+  shell(shop: ShopDoor, th: Theme, glassDoor: boolean) {
     this.shop = shop;
     const W = this.w, D = this.d, H = this.h, hw = W / 2, hd = D / 2, LOW = 1.1;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: this.floor(th.floor), color: th.tint, roughness: glassDoor ? 0.35 : 0.55 }));
     floor.rotation.x = -Math.PI / 2; floor.userData.own = true; floor.receiveShadow = true;
-    this.content.add(floor);
+    this.content.add(floor); this.floorMat = floor.material;
     this.lights.forEach((l, i) => { l.position.set((i ? 1 : -1) * W * 0.12, H - 1.4, (i ? 1 : -1) * D * 0.25); l.color.set(th.light); });
     this.baseLight = th.light;
     const walls = new GeoBuilder();
@@ -287,7 +353,7 @@ export class Interior implements Collider {
     this.solids.push(rect(-hw - WALL, -hd - WALL, hw + WALL, -hd), rect(-hw - WALL, -hd, -hw, hd), rect(hw, -hd, hw + WALL, hd), rect(-hw - WALL, hd, hw + WALL, hd + WALL));
   }
   /** insegna al neon col nome del negozio, in alto sulla parete di fondo */
-  private sign(text: string, color: string, z: number) {
+  sign(text: string, color: string, z: number) {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 160;
     const g = c.getContext('2d')!;
     let px = 96;
@@ -306,53 +372,54 @@ export class Interior implements Collider {
 
   // ---------- pezzi ----------
   /** punto del pezzo che si sta montando → stanza */
-  private P(x: number, z: number): [number, number] {
+  P(x: number, z: number): [number, number] {
     const { x: ax, z: az, r } = this.at, c = Math.cos(r), s = Math.sin(r);
     return [ax + x * c + z * s, az - x * s + z * c];
   }
   /** monta un pezzo con l'origine in (x, z), girato di r (multiplo di π/2; π/2 = il davanti guarda +x) */
-  private unit(x: number, z: number, r: number, fn: () => void) {
+  unit(x: number, z: number, r: number, fn: () => void) {
     const prev = this.at;
     this.at = { x, z, r }; fn(); this.at = prev;
   }
   /** rettangolo del pezzo nelle coordinate della stanza */
-  private area(x0: number, z0: number, x1: number, z1: number) {
+  area(x0: number, z0: number, x1: number, z1: number) {
     const [a, b] = this.P(x0, z0), [c, d] = this.P(x1, z1);
     return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)] as const;
   }
-  private keepClear(x0: number, z0: number, x1: number, z1: number) {
+  keepClear(x0: number, z0: number, x1: number, z1: number) {
     const [a, b, c, d] = this.area(x0, z0, x1, z1);
     this.clear.push(new THREE.Box3(new THREE.Vector3(a, 0, b), new THREE.Vector3(c, 1.4, d)));
   }
-  private solid(x0: number, z0: number, x1: number, z1: number, top: number) {
+  solid(x0: number, z0: number, x1: number, z1: number, top: number) {
     const r = rect(...this.area(x0, z0, x1, z1));
     this.solids.push(r); this.tops.set(r, top);
+    if (this.level) this.levels.set(r, this.level);
   }
-  private setKeeper(x: number, z: number) { const [a, b] = this.P(x, z); this.keeper = { x: a, z: b, heading: this.at.r }; }
-  private point(id: PointId, x: number, z: number, label: string) {
+  setKeeper(x: number, z: number) { const [a, b] = this.P(x, z); this.keeper = { x: a, z: b, heading: this.at.r }; }
+  point(id: PointId, x: number, z: number, label: string) {
     this.points.push({ id, x, z, label });
     this.keepClear(x - 0.6, z - 0.6, x + 0.6, z + 0.6);
   }
   /** misura di un mobile (m) */
-  private size(name: string) { return this.sizes.get(name) ?? new THREE.Vector3(0.5, 0.5, 0.5); }
+  size(name: string) { return this.sizes.get(name) ?? new THREE.Vector3(0.5, 0.5, 0.5); }
   /**
    * Mette un mobile: centro in (x, z), rot = verso dove guarda il davanti (0 = +z, π/2 = +x, π = -z, -π/2 = -x).
    * A terra è un ostacolo; ritorna la sua scatola (per appoggiarci sopra le cose).
    */
-  private f(name: string, x: number, z: number, rot = 0, o: { y?: number; solid?: boolean } = {}) {
+  f(name: string, x: number, z: number, rot = 0, o: { y?: number; solid?: boolean; scale?: number } = {}) {
     const [wx, wz] = this.P(x, z), t = this.furn.get(name);
     if (!t) { console.error('mobile che non esiste:', name); return new THREE.Box3(new THREE.Vector3(wx, 0, wz), new THREE.Vector3(wx, 0.9, wz)); }
     const c = t.clone(true);
-    c.position.set(wx, o.y ?? 0, wz); c.rotation.y = rot + this.at.r;
+    c.position.set(wx, (o.y ?? 0) + this.level, wz); c.rotation.y = rot + this.at.r; if (o.scale) c.scale.multiplyScalar(o.scale);
     c.updateMatrixWorld(true);
     this.placed.push(c);
     const b = new THREE.Box3().setFromObject(c);
-    if (b.max.y > 0.06) this.taken.push(b); // sui tappeti si può appoggiare
-    if (o.solid ?? o.y === undefined) { const r = rect(b.min.x, b.min.z, b.max.x, b.max.z); this.solids.push(r); this.tops.set(r, b.max.y); }
-    return b;
+    if (b.max.y > 0.06) this.taken.push(b.clone()); // sui tappeti si può appoggiare
+    if (o.solid ?? o.y === undefined) { const r = rect(b.min.x, b.min.z, b.max.x, b.max.z); this.solids.push(r); this.tops.set(r, b.max.y - this.level); if (this.level) this.levels.set(r, this.level); }
+    return this.level ? b.translate(new THREE.Vector3(0, -this.level, 0)) : b;
   }
   /** fila di mobili uno accanto all'altro lungo x (rot 0 o π) o lungo z (rot ±π/2), dal punto (x, z) */
-  private run(names: string[], x: number, z: number, rot: number) {
+  run(names: string[], x: number, z: number, rot: number) {
     const alongX = Math.abs(Math.sin(rot)) < 0.5, out: THREE.Box3[] = [];
     for (const n of names) {
       const w = this.size(n).x;
@@ -383,6 +450,17 @@ export class Interior implements Collider {
       if (!groups.has(mat)) groups.set(mat, []);
       groups.get(mat)!.push(g);
     });
+    const own = (list: THREE.BufferGeometry[], mat: THREE.Material) => {
+      if (!list.length) { mat.dispose(); return; }
+      const m = new THREE.Mesh(mergeGeometries(list)!, mat);
+      list.forEach((g) => g.dispose()); m.userData.own = true; this.content.add(m);
+    };
+    if (this.tiling.length) { const m = new THREE.Mesh(mergeGeometries(this.tiling)!, this.floorMat!); this.tiling.forEach((g) => g.dispose()); this.content.add(m); }
+    if (this.plaster.count) this.add(this.plaster.build(true), this.mats.wall);
+    own(this.glows, new THREE.MeshBasicMaterial({ vertexColors: true }));
+    own(this.panes, new THREE.MeshStandardMaterial({ color: 0xcfe8f0, transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide }));
+    own(this.boards, this.boards.length ? new THREE.MeshStandardMaterial({ map: this.floor('parquet'), roughness: 0.5 }) : new THREE.MeshStandardMaterial());
+    this.tiling = []; this.boards = []; this.glows = []; this.panes = []; this.plaster = new GeoBuilder();
     if (this.boxes.length) groups.set(this.boxMat, this.boxes);
     for (const [mat, list] of groups) {
       const g = mergeGeometries(list, false);
@@ -401,8 +479,8 @@ export class Interior implements Collider {
   }
 
   /** legni e stoffe dei mobili di Kenney cambiano colore da un negozio all'altro (rnd nullo: quelli originali, per casa) */
-  private recolor(rnd: Rnd | null) {
-    const tone: Record<string, string | null> = rnd ? { wood: pickOf(WOODS, rnd), carpet: pickOf(CLOTHS, rnd) } : {};
+  recolor(rnd: Rnd | null, wood: string | null = null, carpet: string | null = null) {
+    const tone: Record<string, string | null> = rnd ? { wood: pickOf(WOODS, rnd), carpet: pickOf(CLOTHS, rnd) } : { wood, carpet };
     for (const [m, c] of this.furnMats) {
       const k = /^wood/i.test(m.name) ? 'wood' : /^carpet(?!White)/i.test(m.name) ? 'carpet' : '';
       m.color.copy(c);
@@ -412,7 +490,7 @@ export class Interior implements Collider {
 
   // ---------- decorazioni sparse ----------
   /** c'è posto per questa scatola? (dentro la stanza, lontano dalle altre cose e dalle zone da lasciare libere) */
-  private fits(b: THREE.Box3, pad: number) {
+  fits(b: THREE.Box3, pad: number) {
     const q = b.clone().expandByScalar(pad - 0.001), hw = this.w / 2 + 0.02, hd = this.d / 2 + 0.02;
     if (b.min.x < -hw || b.max.x > hw || b.min.z < -hd || b.max.z > hd) return false;
     return !this.taken.some((t) => t.intersectsBox(q)) && !this.clear.some((t) => t.intersectsBox(b));
@@ -425,12 +503,12 @@ export class Interior implements Collider {
     if (side === 2) return { x: t, z: hd - o, r: Math.PI };
     return { x: hw - o, z: t, r: -Math.PI / 2 };
   }
-  private boxAt(x: number, y: number, z: number, r: number, s: THREE.Vector3) {
+  boxAt(x: number, y: number, z: number, r: number, s: THREE.Vector3) {
     const turned = Math.abs(Math.sin(r)) > 0.5, w = turned ? s.z : s.x, d = turned ? s.x : s.z;
     return new THREE.Box3(new THREE.Vector3(x - w / 2, y, z - d / 2), new THREE.Vector3(x + w / 2, y + s.y, z + d / 2));
   }
   /** n cose grandi appoggiate alle pareti (mai più di due uguali) */
-  private stand(pool: string[], n: number, rnd: Rnd) {
+  stand(pool: string[], n: number, rnd: Rnd) {
     const used = new Map<string, number>();
     for (let k = n * 14; k > 0 && n > 0; k--) {
       const name = pickOf(pool, rnd), s = this.size(name), p = this.wallSpot(s.x, s.z, rnd);
@@ -441,7 +519,7 @@ export class Interior implements Collider {
     }
   }
   /** n cose appese */
-  private hang(pool: string[], n: number, rnd: Rnd) {
+  hang(pool: string[], n: number, rnd: Rnd) {
     const used = new Map<string, number>();
     for (let k = n * 14; k > 0 && n > 0; k--) {
       const name = pickOf(pool, rnd), s = this.size(name), p = this.wallSpot(s.x, s.z, rnd), y = 1.75 - s.y / 2 + (name === 'bull_head' ? 0.3 : 0);
@@ -469,7 +547,7 @@ export class Interior implements Collider {
     this.content.add(m);
   }
   /** fino a n oggetti sopra un mobile (b: la sua scatola) */
-  private onTop(b: THREE.Box3, pool: string[], n: number, rnd: Rnd) {
+  onTop(b: THREE.Box3, pool: string[], n: number, rnd: Rnd) {
     const y = b.max.y + 0.002, w = b.max.x - b.min.x, d = b.max.z - b.min.z, put: THREE.Box3[] = [];
     this.unit(0, 0, 0, () => {
       for (let k = 0; k < n * 8 && put.length < n; k++) {
@@ -482,14 +560,14 @@ export class Interior implements Collider {
     });
   }
   /** lampade al soffitto in griglia */
-  private lamps(t: string, rnd: Rnd) {
+  lamps(t: string, rnd: Rnd) {
     const name = pickOf(LAMPS[t] ?? ['lampSquareCeiling', 'modern_ceiling_lamp_01', 'lampSquareCeiling'], rnd), s = this.size(name);
     const flat = s.y < 0.3, nx = flat && this.w > 12 ? 3 : 2, nz = Math.max(2, Math.round(this.d / (flat ? 3.5 : 5)));
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) this.f(name, this.w * ((i + 0.5) / nx - 0.5), this.d * ((j + 0.5) / nz - 0.5), 0, { y: this.h - s.y });
   }
 
   /** cassa sul bancone: il cassetto esce verso il negoziante (dir) */
-  private till(x: number, y: number, z: number, dirX: number, dirZ: number) {
+  till(x: number, y: number, z: number, dirX: number, dirZ: number) {
     const g = new THREE.Group();
     const mat = (c: number, r = 0.5, m = 0.2) => { const mm = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }); return mm; };
     const part = (w: number, h: number, d: number, px: number, py: number, pz: number, m: THREE.Material, rx = 0) => {
@@ -519,7 +597,7 @@ export class Interior implements Collider {
   }
 
   /** bancone della cassa dei negozi: il negoziante nell'origine guarda +z, i clienti stanno dall'altra parte */
-  private checkout(len = 1.8) {
+  checkout(len = 1.8) {
     const w = this.size('kitchenBar').x, n = Math.max(2, Math.round(len / w)), half = (n * w) / 2;
     const top = Math.max(...this.run(Array(n).fill('kitchenBar'), -half, 0.75, 0).map((b) => b.max.y));
     this.setKeeper(0, 0);
@@ -570,7 +648,7 @@ export class Interior implements Collider {
     }
   }
   /** mensole a muro (z = 0 è la parete) piene di merce */
-  private shelves(x: number, z: number, len: number, kind: ItemKind, rnd: Rnd, y0 = 1.2, levels = 3, color = 0x6b4a30) {
+  shelves(x: number, z: number, len: number, kind: ItemKind, rnd: Rnd, y0 = 1.2, levels = 3, color = 0x6b4a30) {
     for (let k = 0; k < levels; k++) this.box(x, y0 + k * 0.45, z + 0.08, len, 0.04, 0.32, color, false);
     if (y0 < 1.1) this.solid(x - len / 2, z - 0.1, x + len / 2, z + 0.26, y0 + levels * 0.45);
     this.goods(x, z + 0.08, len, Array.from({ length: levels }, (_, k) => y0 + 0.04 + k * 0.45), kind, rnd);
@@ -578,7 +656,7 @@ export class Interior implements Collider {
     this.taken.push(new THREE.Box3(new THREE.Vector3(a, y0 < 1.1 ? 0 : y0, b), new THREE.Vector3(c, y0 + levels * 0.45, d)));
   }
   /** scaffale da negozio a due facce, lungo x, centrato nell'origine */
-  private gondola(len: number, kind: ItemKind, rnd: Rnd, color: number, h = 1.7) {
+  gondola(len: number, kind: ItemKind, rnd: Rnd, color: number, h = 1.7) {
     this.box(0, 0, 0, len, h, 0.1, color);
     this.box(0, 0, 0, len, 0.22, 0.75, 0x4a4643);
     this.box(0, h, 0, len + 0.04, 0.03, 0.2, 0x9a958c, false);
@@ -587,8 +665,8 @@ export class Interior implements Collider {
     for (const s of [-1, 1]) this.goods(0, s * 0.22, len - 0.1, ys, kind, rnd);
   }
   /** merce in fila sui ripiani (poi tutta insieme in bake) */
-  private goods(x: number, z: number, len: number, levels: number[], kind: ItemKind, rnd: Rnd) {
-    const step = { bottle: 0.14, box: 0.26, can: 0.13, book: 0.06, shirt: 0.11 }[kind], per = Math.floor(len / step), pal = STOCK_COLORS[kind];
+  goods(x: number, z: number, len: number, levels: number[], kind: ItemKind, rnd: Rnd) {
+    const step = { bottle: 0.14, box: 0.26, can: 0.13, book: 0.06, shirt: 0.11, fruit: 0.1 }[kind] / this.density, per = Math.floor(len / step), pal = STOCK_COLORS[kind];
     if (!this.stock.has(kind)) this.stock.set(kind, { m: [], c: [] });
     const st = this.stock.get(kind)!, v = new THREE.Vector3(), q = new THREE.Quaternion(), k = new THREE.Vector3();
     for (const y of levels) {
@@ -598,7 +676,7 @@ export class Interior implements Collider {
         if (left-- <= 0) { color = new THREE.Color(pickOf(pal, rnd)); left = 1 + Math.floor(rnd() * 5); sc = 0.8 + rnd() * 0.25; }
         if (rnd() < 0.07) continue;
         const [wx, wz] = this.P(x - len / 2 + (i + 0.5) * (len / per), z + (rnd() - 0.5) * 0.04);
-        st.m.push(new THREE.Matrix4().compose(v.set(wx, y, wz), q.setFromAxisAngle(UP, this.at.r + (rnd() - 0.5) * 0.12), k.set(1, sc, 1)));
+        st.m.push(new THREE.Matrix4().compose(v.set(wx, y, wz), q.setFromAxisAngle(UP, this.at.r + (rnd() - 0.5) * 0.12), k.set(this.density ** -0.6, sc, this.density ** -0.4)));
         st.c.push(color);
       }
     }
@@ -659,8 +737,14 @@ export class Interior implements Collider {
     const show = g?.show ?? (t === 'alimentari' ? ['bananas', 'long_life_food', 'russian_food_cans_01', 'CheeseBox_01', 'wine_bottles_01', 'croissant', 'carrot_cake'] : t === 'farmacia' ? ['medical_box', 'all_purpose_cleaner', 'potted_plant_04', 'medical_box'] : ['vintage_suitcase', 'CheeseBox_01', 'horse_statue_01', 'ceramic_vase_03', 'radio', 'books']);
     this.displays(30, [-hw + 1.2, -hd + 1.5, hw - 1.2, hd - 1.5], show, 4, rnd);
   }
+  /** un frutto sul banco dell'ortofrutta */
+  heapItem(x: number, y: number, z: number, color: number) {
+    if (!this.stock.has('fruit')) this.stock.set('fruit', { m: [], c: [] });
+    const st = this.stock.get('fruit')!;
+    st.m.push(new THREE.Matrix4().makeTranslation(x, y, z)); st.c.push(new THREE.Color(color));
+  }
   /** mucchio di frutta in una cassetta (y: il bordo) */
-  private heap(name: string, x: number, y: number, rnd: Rnd) {
+  heap(name: string, x: number, y: number, rnd: Rnd) {
     const big = this.size(name).x > 0.12;
     if (big) for (const s of [-1, 1]) this.f(name, x, s * 0.11, rnd() * 6, { y: y - 0.08 });
     else for (let i = 0; i < 22; i++) this.f(name, x + (rnd() - 0.5) * 0.28, (rnd() - 0.5) * 0.38, rnd() * 6, { y: y - 0.1 + (i / 22) * 0.07 });
@@ -948,22 +1032,22 @@ export class Interior implements Collider {
     this.bake();
   }
   /** la cosa più vicina con cui interagire (entro 1,2 m) */
-  nearPoint(x: number, z: number) {
+  nearPoint(x: number, z: number, y = 0) {
     let best: (typeof this.points)[number] | null = null, bd = 1.2;
-    for (const p of this.points) { const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; best = p; } }
+    for (const p of this.points) { const d = Math.hypot(x - p.x, z - p.z); if (d < bd && Math.abs((p.y ?? 0) - y) < 1.5) { bd = d; best = p; } }
     return best;
   }
 
-  private add(geo: THREE.BufferGeometry | null, mat: THREE.Material) {
+  add(geo: THREE.BufferGeometry | null, mat: THREE.Material) {
     if (geo) this.content.add(new THREE.Mesh(geo, mat));
   }
   /** parallelepipedo colorato (tutti uniti in bake); ritorna l'altezza della faccia di sopra */
-  private box(x: number, y: number, z: number, w: number, h: number, d: number, color: number, solid = true) {
+  box(x: number, y: number, z: number, w: number, h: number, d: number, color: number, solid = true) {
     const g = new THREE.BoxGeometry(w, h, d), c = new THREE.Color(color), n = g.attributes.position.count, col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.deleteAttribute('uv');
     const [wx, wz] = this.P(x, z);
-    g.rotateY(this.at.r).translate(wx, y + h / 2, wz);
+    g.rotateY(this.at.r).translate(wx, y + this.level + h / 2, wz);
     this.boxes.push(g);
     const [a, b, e, f] = this.area(x - w / 2, z - d / 2, x + w / 2, z + d / 2);
     this.taken.push(new THREE.Box3(new THREE.Vector3(a, y, b), new THREE.Vector3(e, y + h, f)));
@@ -971,12 +1055,171 @@ export class Interior implements Collider {
     return y + h;
   }
 
+  // ---------- pezzi delle stanze grandi (rooms.ts) ----------
+  /** muro interno intonacato lungo x o lungo z, con le aperture: [centro, larghezza, altezza] */
+  wall(x0: number, z0: number, x1: number, z1: number, o: { y?: number; h?: number; th?: number; color?: string; low?: string | null; doors?: [number, number, number?][]; solid?: boolean } = {}) {
+    const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), y0 = o.y ?? 0, y1 = y0 + (o.h ?? this.h - y0), t = (o.th ?? 0.16) / 2, up = hex(o.color ?? '#e9e4d8'), low = o.low ? hex(o.low) : up, G = this.plaster;
+    const a = alongX ? Math.min(x0, x1) : Math.min(z0, z1), b = alongX ? Math.max(x0, x1) : Math.max(z0, z1), c = alongX ? z0 : x0;
+    const at = (s: number, y: number, q: number): V3 => (alongX ? [s, y, c + q] : [c + q, y, s]);
+    const face = (s0: number, s1: number, q: number, ya: number, yb: number) => {
+      const n: V3 = alongX ? [0, 0, Math.sign(q)] : [Math.sign(q), 0, 0];
+      const strip = (p: number, r: number, col: [number, number, number]) => { if (r - p < 0.01) return; G.color = col; G.quadUV(at(s0, p, q), at(s1, p, q), at(s1, r, q), at(s0, r, q), n, [s0 / 3, p / 3, s1 / 3, r / 3]); };
+      strip(ya, Math.min(yb, y0 + 1.1), low); strip(Math.max(ya, y0 + 1.1), yb, up);
+    };
+    const piece = (s0: number, s1: number, ya: number, yb: number, ends: boolean) => {
+      for (const q of [-t, t]) face(s0, s1, q, ya, yb);
+      G.color = up;
+      const cap = (y: number, n: number) => G.quadUV(at(s0, y, -t), at(s1, y, -t), at(s1, y, t), at(s0, y, t), [0, n, 0], [0, 0, (s1 - s0) / 3, 0.05]);
+      cap(yb, 1); if (ya > y0) cap(ya, -1);
+      if (ends) for (const [s, n] of [[s0, -1], [s1, 1]] as const) G.quadUV(at(s, ya, -t), at(s, ya, t), at(s, yb, t), at(s, yb, -t), alongX ? [n, 0, 0] : [0, 0, n], [0, 0, 0.05, (yb - ya) / 3]);
+    };
+    const block = (s0: number, s1: number) => { if (o.solid === false) return; const r = alongX ? rect(s0, c - t, s1, c + t) : rect(c - t, s0, c + t, s1); this.solids.push(r); if (y0) this.levels.set(r, y0); if (y1 < this.h - 0.1) this.tops.set(r, y1 - y0); };
+    let s = a;
+    for (const [m, w, h = 2.2] of [...(o.doors ?? [])].sort((p, q) => p[0] - q[0])) {
+      const d0 = m - w / 2, d1 = m + w / 2;
+      if (d0 > s) { piece(s, d0, y0, y1, true); block(s, d0); }
+      if (y0 + h < y1) { piece(d0, d1, y0 + h, y1, false); this.lintels.push([alongX ? rect(d0, c - t, d1, c + t) : rect(c - t, d0, c + t, d1), y0 + h]); }
+      // cornice della porta
+      const q = t * 2 + 0.06, jamb = (u: number, yy: number, w2: number, hh: number) => (alongX ? this.box(u, yy, c, w2, hh, q, 0x6b5a48, false) : this.box(c, yy, u, q, hh, w2, 0x6b5a48, false));
+      jamb(d0 + 0.03, y0, 0.06, h); jamb(d1 - 0.03, y0, 0.06, h); jamb(m, y0 + h - 0.06, w, 0.06);
+      s = d1;
+    }
+    if (b > s) { piece(s, b, y0, y1, true); block(s, b); }
+  }
+  /** ostacolo a una certa quota; see: ci si vede e ci si spara attraverso */
+  block(x0: number, z0: number, x1: number, z1: number, top: number, o: { y?: number; see?: boolean } = {}) {
+    const r = rect(...this.area(x0, z0, x1, z1)), y = (o.y ?? 0) + this.level;
+    this.solids.push(r); this.tops.set(r, top);
+    if (y) this.levels.set(r, y);
+    if (o.see) this.see.add(r);
+    return r;
+  }
+  /** porta scorrevole della cella */
+  setCell(open: boolean) {
+    const c = this.cell;
+    if (!c || c.open === open) return;
+    c.open = open;
+    if (open) this.unblock(c.solid); else this.reblock(c.solid);
+  }
+  unblock(r: number[]) { this.solids = this.solids.filter((s) => s !== r); this.nav?.refresh(r); }
+  reblock(r: number[]) { if (!this.solids.includes(r)) this.solids.push(r); this.nav?.refresh(r); }
+  /** pavimento rialzato (ballatoio, piano di sopra) con la soletta */
+  deck(x0: number, z0: number, x1: number, z1: number, y: number, under = 0xe9e4d8, tiled: boolean | 'parquet' = true) {
+    this.decks.push({ x0, z0, x1, z1, y0: y, y1: y, ax: 0 });
+    this.box((x0 + x1) / 2, y - 0.26, (z0 + z1) / 2, x1 - x0, 0.25, z1 - z0, under, false);
+    if (!tiled) return;
+    const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2), p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / this.w + 0.5, 0.5 - p.getZ(i) / this.d);
+    (tiled === 'parquet' ? this.boards : this.tiling).push(g);
+  }
+  /** scala: sale da y0 a y1 lungo z (ax 2) o lungo x (ax 1), verso dir; ai lati non si passa */
+  stairs(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, ax: 1 | 2, dir: 1 | -1, o: { step?: number; side?: number; rail?: number; steps?: boolean } = {}) {
+    const len = ax === 1 ? x1 - x0 : z1 - z0, n = Math.round((y1 - y0) / 0.175), run = len / n;
+    this.decks.push({ x0, z0, x1, z1, y0: dir > 0 ? y0 : y1, y1: dir > 0 ? y1 : y0, ax });
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, step = o.step ?? 0xd9d2c4, side = o.side ?? 0xe9e4d8;
+    if (o.steps !== false) for (let i = 0; i < n; i++) {
+      const s = (dir > 0 ? i + 0.5 : n - i - 0.5) * run, y = y0 + ((i + 1) / n) * (y1 - y0);
+      if (ax === 2) { this.box(cx, Math.max(y0, y - 0.5), z0 + s, x1 - x0, y - Math.max(y0, y - 0.5) - 0.04, run, side, false); this.box(cx, y - 0.04, z0 + s - dir * 0.015, x1 - x0, 0.04, run + 0.03, step, false); }
+      else { this.box(x0 + s, Math.max(y0, y - 0.5), cz, run, y - Math.max(y0, y - 0.5) - 0.04, z1 - z0, side, false); this.box(x0 + s - dir * 0.015, y - 0.04, cz, run + 0.03, 0.04, z1 - z0, step, false); }
+    }
+    const top = y1 - y0 + 1;
+    for (const q of [0, 1]) {
+      if (ax === 2) this.block(q ? x1 : x0 - 0.06, z0, q ? x1 + 0.06 : x0, z1, top, { y: y0, see: true });
+      else this.block(x0, q ? z1 : z0 - 0.06, x1, q ? z1 + 0.06 : z0, top, { y: y0, see: true });
+      // corrimano inclinato e colonnine
+      const m = 8, rail = o.rail ?? 0x6b4a30, yy = (t: number) => y0 + (dir > 0 ? t : 1 - t) * (y1 - y0);
+      for (let i = 0; i <= m; i++) { const t = i / m, px = ax === 2 ? (q ? x1 : x0) : x0 + t * len, pz = ax === 2 ? z0 + t * len : q ? z1 : z0; this.box(px, yy(t), pz, 0.04, 0.95, 0.04, rail, false); }
+      const g = new THREE.BoxGeometry(ax === 1 ? Math.hypot(len, y1 - y0) : 0.07, 0.06, ax === 2 ? Math.hypot(len, y1 - y0) : 0.07), a = Math.atan2(y1 - y0, len) * dir;
+      if (ax === 1) g.rotateZ(a); else g.rotateX(-a);
+      this.tint(g.translate(ax === 1 ? cx : q ? x1 : x0, (y0 + y1) / 2 + 0.95, ax === 2 ? cz : q ? z1 : z0), rail);
+    }
+    // in cima, da sotto: chiuso
+    const e = dir > 0 ? 1 : 0;
+    if (ax === 2) this.block(x0, e ? z1 - 0.06 : z0, x1, e ? z1 : z0 + 0.06, y1 - y0 - 0.45, { y: y0 });
+    else this.block(e ? x1 - 0.06 : x0, z0, e ? x1 : x0 + 0.06, z1, y1 - y0 - 0.45, { y: y0 });
+  }
+  /** ringhiera a quota y fra due punti (lungo x o z) */
+  rail(x0: number, z0: number, x1: number, z1: number, y: number, o: { color?: number; glass?: boolean; gap?: number } = {}) {
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / (o.glass ? 2 : o.gap ?? 0.28))), c = o.color ?? 0x3a2a20, ax = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+    for (let i = 0; i <= n; i++) this.box(x0 + ((x1 - x0) * i) / n, y, z0 + ((z1 - z0) * i) / n, o.glass ? 0.05 : 0.035, 1, o.glass ? 0.05 : 0.035, c, false);
+    this.box((x0 + x1) / 2, y + 1, (z0 + z1) / 2, ax ? L + 0.06 : 0.09, 0.06, ax ? 0.09 : L + 0.06, c, false);
+    if (o.glass) this.glass((x0 + x1) / 2, y + 0.06, (z0 + z1) / 2, ax ? L : 0.02, 0.9, ax ? 0.02 : L);
+    this.block(Math.min(x0, x1) - 0.05, Math.min(z0, z1) - 0.05, Math.max(x0, x1) + 0.05, Math.max(z0, z1) + 0.05, 1.06, { y, see: true });
+  }
+  /** lastra di vetro */
+  glass(x: number, y: number, z: number, w: number, h: number, d: number) { const [a, b] = this.P(x, z); this.panes.push(new THREE.BoxGeometry(w, h, d).rotateY(this.at.r).translate(a, y + h / 2, b)); }
+  /** rettangolo acceso (neon, finestra, schermo) che guarda verso r; up: -1 verso il basso (soffitto) */
+  glow(x: number, y: number, z: number, w: number, h: number, r: number, color: number, down = false) {
+    const g = new THREE.PlaneGeometry(w, h);
+    if (down) g.rotateX(Math.PI / 2); else g.rotateY(r + this.at.r);
+    const [a, b] = this.P(x, z), c = new THREE.Color(color), n = g.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.deleteAttribute('uv');
+    this.glows.push(g.translate(a, down ? y : y + h / 2, b));
+  }
+  /** colore della luce che entra dalle finestre a quest'ora */
+  get daylight() { return new THREE.Color(0xdcecf8).lerp(new THREE.Color(0x141d33), skyData[3]).getHex(); }
+  /** geometria qualunque di un colore solo, unita alle scatole */
+  tint(g: THREE.BufferGeometry, color: number) {
+    const q = g.index ? g : g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i)), c = new THREE.Color(color), n = q.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+    q.setAttribute('color', new THREE.BufferAttribute(col, 3)); q.deleteAttribute('uv');
+    this.boxes.push(q);
+  }
+  /** cilindro in piedi */
+  post(x: number, y: number, z: number, r: number, h: number, color: number, solid = true, top = r, seg = 12) {
+    const [a, b] = this.P(x, z);
+    this.tint(new THREE.CylinderGeometry(top, r, h, seg).translate(a, y + h / 2, b), color);
+    this.taken.push(new THREE.Box3(new THREE.Vector3(a - r, y, b - r), new THREE.Vector3(a + r, y + h, b + r)));
+    if (solid) this.block(x - r * 0.9, z - r * 0.9, x + r * 0.9, z + r * 0.9, h, { y });
+  }
+  /** quadri, cartelli, affreschi: rettangoli di un foglio disegnato dal codice [x, y, larghezza, altezza in pixel] */
+  prints(c: HTMLCanvasElement, list: { px: [number, number, number, number]; x: number; y: number; z: number; w: number; h: number; r?: number; down?: boolean }[], lit = false) {
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const geo = list.map(({ px: [u, v, pw, ph], x, y, z, w, h, r = 0, down }) => {
+      const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (u + uv.getX(i) * pw) / c.width, 1 - (v + (1 - uv.getY(i)) * ph) / c.height);
+      if (down) g.rotateX(Math.PI / 2); else g.rotateY(r);
+      return g.translate(x, down ? y : y + h / 2, z);
+    });
+    const m = new THREE.Mesh(mergeGeometries(geo)!, lit ? new THREE.MeshBasicMaterial({ map: tex }) : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 }));
+    geo.forEach((g) => g.dispose()); m.userData.own = m.userData.tex = true;
+    this.content.add(m);
+  }
+  /** pezzo a parte, che si muove o ha un materiale suo */
+  own<T extends THREE.Object3D>(m: T) { m.traverse((o) => { o.userData.own = true; }); this.content.add(m); return m; }
+
   // ---------- Collider ----------
-  buildingsNear(_x: number, _z: number, _r: number, out: number[][] = []) { out.length = 0; out.push(...this.solids); return out; }
-  obstaclesNear(x: number, z: number, r: number, out: number[][] = []) { return this.buildingsNear(x, z, r, out); }
-  topOf(p: number[]) { return this.tops.get(p) ?? Infinity; }
+  buildingsNear(x: number, z: number, r: number, out: number[][] = [], y?: number) {
+    out.length = 0;
+    for (const p of this.solids) {
+      // tutti rettangoli: basta il riquadro
+      if (Math.min(p[0], p[4]) > x + r || Math.max(p[0], p[4]) < x - r || Math.min(p[1], p[5]) > z + r || Math.max(p[1], p[5]) < z - r) continue;
+      if (y !== undefined && this.levels.size) { const l = this.levels.get(p) ?? 0; if (l > y + 1.5 || l + (this.tops.get(p) ?? Infinity) < y + 0.35) continue; }
+      out.push(p);
+    }
+    return out;
+  }
+  obstaclesNear(x: number, z: number, r: number, out: number[][] = [], y?: number) { return this.buildingsNear(x, z, r, out, y); }
+  topOf(p: number[]) { return this.see.has(p) ? -1 : this.tops.get(p) ?? Infinity; }
+  levelOf(p: number[]) { return this.levels.get(p) ?? 0; }
+  groundAt(x: number, z: number, y: number) {
+    let best = 0;
+    for (const d of this.decks) {
+      if (x < d.x0 || x > d.x1 || z < d.z0 || z > d.z1) continue;
+      const h = d.ax === 0 ? d.y0 : d.y0 + (d.y1 - d.y0) * (d.ax === 1 ? (x - d.x0) / (d.x1 - d.x0) : (z - d.z0) / (d.z1 - d.z0));
+      if (h <= y + 0.5 && h > best) best = h;
+    }
+    return best;
+  }
+  ceilingAt(x: number, z: number, y: number) {
+    let c = this.ceiling;
+    for (const d of this.decks) if (d.ax === 0 && d.y0 > y + 1.5 && x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1) c = Math.min(c, d.y0 - 0.4);
+    return c;
+  }
+  toward(from: { x: number; y: number; z: number }, x: number, z: number, y: number) { return this.nav?.next(from, x, z, y) ?? null; }
   isWater() { return false; }
-  nearDoor(x: number, z: number) { return Math.hypot(x - this.door.x, z - this.door.z) < 1.3; }
+  nearDoor(x: number, z: number) { return [this.door, this.door2].some((d) => !!d && Math.hypot(x - d.x, z - d.z) < 1.3); }
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -1029,18 +1272,19 @@ function shardGeo() {
   return mergeGeometries(L)!;
 }
 const STOCK_GEO: Record<ItemKind, () => THREE.BufferGeometry> = {
-  bottle: () => new THREE.LatheGeometry([[0, 0], [0.042, 0], [0.042, 0.18], [0.016, 0.24], [0.016, 0.31], [0, 0.31]].map(([x, y]) => new THREE.Vector2(x, y)), 8),
+  bottle: () => new THREE.LatheGeometry([[0, 0], [0.042, 0], [0.042, 0.18], [0.016, 0.24], [0.016, 0.31], [0, 0.31]].map(([x, y]) => new THREE.Vector2(x, y)), 6),
   box: () => new THREE.BoxGeometry(0.22, 0.3, 0.16).translate(0, 0.15, 0),
   can: () => new THREE.CylinderGeometry(0.05, 0.05, 0.16, 10).translate(0, 0.08, 0),
   book: () => new THREE.BoxGeometry(0.045, 0.27, 0.2).translate(0, 0.135, 0),
   shirt: () => new THREE.BoxGeometry(0.035, 0.68, 0.5).translate(0, -0.36, 0),
+  fruit: () => new THREE.SphereGeometry(0.06, 5, 4),
 };
 const STOCK_COLORS: Record<ItemKind, number[]> = {
   bottle: [0x3f6b3a, 0x7a2a1d, 0xc9b27a, 0x2a3d6b, 0xd8d0c0, 0x234a2a], box: [0xd94b3a, 0x3a7ad9, 0xf2c14e, 0x4caf6a, 0xffffff, 0x8e44ad, 0xe67e22],
   can: [0xc0392b, 0xd9d4c8, 0x2f7d4f, 0xe0a030, 0x2c5aa0, 0xb0b4b8], book: [0x7a1f2b, 0x1f3a5f, 0x2f4b2f, 0xc8b28a, 0x3a2a24, 0xe6dcc6, 0xa65a2a],
-  shirt: [0x1e1f23, 0xf2f2f2, 0x1f3a5f, 0x7a1f2b, 0x2f4b2f, 0xd9a441, 0xc8b28a, 0x7d8794, 0xff3d81, 0x5a3a2a],
+  shirt: [0x1e1f23, 0xf2f2f2, 0x1f3a5f, 0x7a1f2b, 0x2f4b2f, 0xd9a441, 0xc8b28a, 0x7d8794, 0xff3d81, 0x5a3a2a], fruit: [0xc9302c],
 };
-const pickOf = <T,>(a: readonly T[], rnd: Rnd) => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))];
+export const pickOf = <T,>(a: readonly T[], rnd: Rnd) => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))];
 const rect = (x0: number, z0: number, x1: number, z1: number) => [x0, z0, x1, z0, x1, z1, x0, z1];
 function hex(s: string): [number, number, number] { const c = new THREE.Color(s); return [c.r, c.g, c.b]; }
 function seeded(seed: number): Rnd {
@@ -1090,10 +1334,23 @@ function parquet() {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
-/** piastrelle quadrate: a scacchi bianco e nero, o tutte chiare con le fughe */
-function tiles(check: boolean) {
+/** cemento lisciato dei capannoni, con le macchie e i giunti */
+function concrete() {
   const c = document.createElement('canvas'); c.width = c.height = 512;
-  const g = c.getContext('2d')!, n = 6, s = 512 / n;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#a9a79f'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 90; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512, r = 20 + Math.random() * 90, q = g.createRadialGradient(x, y, 0, x, y, r), v = Math.random() < 0.5 ? '70,68,62' : '215,212,202';
+    q.addColorStop(0, `rgba(${v},.1)`); q.addColorStop(1, `rgba(${v},0)`); g.fillStyle = q; g.fillRect(0, 0, 512, 512);
+  }
+  g.strokeStyle = 'rgba(50,48,44,.55)'; g.lineWidth = 3; g.strokeRect(0, 0, 512, 512);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+/** piastrelle quadrate (n per lato): a scacchi bianco e nero, o tutte chiare con le fughe */
+function tiles(check: boolean, n = 6) {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d')!, s = 512 / n;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
     const v = check && (i + j) % 2 ? 46 + Math.random() * 12 : 222 + Math.random() * 18;
     g.fillStyle = `rgb(${v},${v * 0.985},${v * 0.96})`; g.fillRect(i * s, j * s, s, s);

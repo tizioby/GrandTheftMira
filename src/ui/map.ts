@@ -3,7 +3,7 @@
 // e una panoramica di tutta Mira per quando la mappa è rimpicciolita.
 
 import { ICONS, drawIcon, icon, type IconName } from './icons';
-import { HOME, GARAGE, STATION } from '../world/places';
+import { HOME, GARAGE, STATION, VILLA, WAREHOUSE, MALL } from '../world/places';
 import { findRoute, routeLength } from '../world/route';
 
 const BASE = import.meta.env.BASE_URL;
@@ -97,6 +97,7 @@ export class MapData {
     this.markers.push({ kind: 'place', x: HOME.x, z: HOME.z, label: 'Casa', sub: 'Appartamento di Nicolò', icon: 'home' });
     this.markers.push({ kind: 'place', x: STATION.x, z: STATION.z, label: 'Polizia', sub: 'Caserma', icon: 'shield' });
     this.markers.push({ kind: 'place', x: GARAGE.x, z: GARAGE.z, label: 'Officina Cozzi', sub: 'Modifiche e registrazione', icon: 'wrench' });
+    this.markers.push({ kind: 'place', x: VILLA.x, z: VILLA.z, label: VILLA.n, sub: 'Villa visitabile', icon: 'home' }, { kind: 'place', x: WAREHOUSE.x, z: WAREHOUSE.z, label: WAREHOUSE.n, sub: 'Capannone di Marghera', icon: 'home' }, { kind: 'place', x: MALL[0].x, z: MALL[0].z, label: MALL[0].n, sub: 'Centro commerciale', icon: 'home' });
     for (const m of mis.missioni) this.markers.push({ kind: 'mission', x: m.inizio.x, z: m.inizio.z, label: `${m.numero}. ${m.titolo}`, sub: m.inizio.luogo, icon: String(m.numero) });
   }
 

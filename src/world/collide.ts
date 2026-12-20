@@ -46,11 +46,22 @@ export function segmentHitsPoly(ax: number, az: number, bx: number, bz: number, 
 
 /** ciò che serve al personaggio e alla telecamera per muoversi: la città o l'interno di un negozio */
 export interface Collider {
-  buildingsNear(x: number, z: number, r: number, out?: number[][]): number[][];
+  /** y: quota dei piedi di chi chiede (interni a più piani: solo gli ostacoli di quel piano) */
+  buildingsNear(x: number, z: number, r: number, out?: number[][], y?: number): number[][];
   /** edifici più ostacoli piccoli (alberi, pali, auto parcheggiate): per chi si muove */
-  obstaclesNear(x: number, z: number, r: number, out?: number[][]): number[][];
+  obstaclesNear(x: number, z: number, r: number, out?: number[][], y?: number): number[][];
   /** altezza di un ostacolo basso (tavoli, banconi): telecamera e proiettili ci passano sopra; senza, è alto fino al cielo */
   topOf?(p: number[]): number;
+  /** quota del piano su cui sta l'ostacolo (topOf si conta da lì) */
+  levelOf?(p: number[]): number;
+  /** quota del pavimento sotto chi sta a quota y: scale, ballatoi */
+  groundAt?(x: number, z: number, y: number): number;
+  /** quota massima della telecamera in quel punto */
+  ceilingAt?(x: number, z: number, y: number): number;
+  /** muro sopra le porte: sagoma e quota da cui comincia */
+  lintels?: [number[], number][];
+  /** stanze grandi: prossimo punto per andare da `from` a (x, z) girando attorno ai muri */
+  toward?(from: { x: number; y: number; z: number }, x: number, z: number, y: number): { x: number; z: number } | null;
   isWater(x: number, z: number): boolean;
   /** bordo della mappa (muro invisibile): [x min, z min, x max, z max] */
   readonly bounds: readonly [number, number, number, number];

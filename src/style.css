@@ -500,3 +500,15 @@ body.menu-open #hud, body.menu-open #osm-credit { display: none; }
 .sport.mira i { display: block; }
 .sport u { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: var(--pink); }
 .sport s { position: absolute; top: -4px; bottom: -4px; width: 4px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.6); }
+
+/* scena dell'arresto: bande nere, scritta, tocco per saltare */
+.cine { position: fixed; inset: 0; z-index: 14; display: none; pointer-events: auto; overflow: hidden; }
+.cine.on { display: block; }
+.cine::before, .cine::after { content: ''; position: absolute; left: 0; right: 0; height: 11%; background: #000; animation: cine .6s ease-out; }
+.cine::before { top: 0; transform-origin: top; } .cine::after { bottom: 0; transform-origin: bottom; }
+@keyframes cine { from { transform: scaleY(0); } }
+.cine b { position: absolute; left: 0; right: 0; bottom: 15%; text-align: center; font: 900 clamp(30px, 7vw, 68px) system-ui, sans-serif; letter-spacing: 5px; text-transform: uppercase; color: #fff; text-shadow: 0 3px 0 #000, 0 0 26px rgba(0,0,0,.8); opacity: 0; transition: opacity .6s; }
+.cine.txt b { opacity: 1; }
+.cine span { position: absolute; right: calc(18px + env(safe-area-inset-right)); bottom: calc(3.5% + env(safe-area-inset-bottom) * .3); z-index: 1; font: 600 13px system-ui, sans-serif; color: rgba(255,255,255,.6); }
+body.cine-on #hud { opacity: 0; pointer-events: none; }
+.fade { z-index: 20; }

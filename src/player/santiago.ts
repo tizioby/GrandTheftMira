@@ -20,8 +20,8 @@ const PUNCHES = {
 const RADIUS = 0.35;
 const SWIM_DEPTH = 0.95; // quanto il corpo sta sotto il pelo dell'acqua
 
-type Anim = 'Idle_Loop' | 'Walk_Loop' | 'Jog_Fwd_Loop' | 'Sprint_Loop' | 'Swim_Fwd_Loop' | 'Swim_Idle_Loop' | 'Driving_Loop' | 'Jump_Loop';
-type Shot = 'Punch_Jab' | 'Punch_Cross' | 'Jump_Start' | 'Jump_Land' | 'Roll';
+type Anim = 'Sitting_Idle_Loop' | 'Idle_Loop' | 'Walk_Loop' | 'Jog_Fwd_Loop' | 'Sprint_Loop' | 'Swim_Fwd_Loop' | 'Swim_Idle_Loop' | 'Driving_Loop' | 'Jump_Loop';
+type Shot = 'Sitting_Exit' | 'Punch_Jab' | 'Punch_Cross' | 'Jump_Start' | 'Jump_Land' | 'Roll';
 
 export class Santiago {
   readonly root = new THREE.Group();
@@ -111,8 +111,10 @@ export class Santiago {
     this.lock = lock ?? (a.getClip().duration - from) / timeScale - 0.06;
   }
 
-  place(x: number, z: number, heading = 0) {
-    this.pos.set(x, 0, z);
+  /** quota del pavimento sotto i piedi (0 all'aperto) */
+  floor = 0;
+  place(x: number, z: number, heading = 0, y = 0) {
+    this.pos.set(x, y, z); this.floor = y;
     this.heading = heading;
     this.sync();
   }
@@ -164,7 +166,7 @@ export class Santiago {
     let nz = this.pos.z + mdz * this.speed * dt;
 
     // edifici
-    const r = resolveCircle(nx, nz, RADIUS, world.obstaclesNear(nx, nz, 2, this.near));
+    const r = resolveCircle(nx, nz, RADIUS, world.obstaclesNear(nx, nz, 2, this.near, this.floor));
     nx = r.x; nz = r.z;
     // bordo della mappa (muro invisibile)
     const B = world.bounds;
@@ -174,7 +176,8 @@ export class Santiago {
     // acqua: nuoto
     const water = world.isWater(nx, nz);
     this.swimming = water;
-    const groundY = water ? world.waterLevel - SWIM_DEPTH : 0;
+    this.floor = world.groundAt?.(nx, nz, this.floor) ?? 0;
+    const groundY = water ? world.waterLevel - SWIM_DEPTH : this.floor;
     if (this.airborne) {
       // salto: parabola, si atterra a terra o in acqua
       this.pos.y += this.vy * dt; this.vy -= GRAVITY * dt;
@@ -334,6 +337,45 @@ export class Santiago {
     const r = this.root; r.rotation.set(pitch, this.heading, 0, 'YXZ'); r.position.set(0, 0, 0); r.updateMatrixWorld(true);
     const hip = this.pelvis.getWorldPosition(new THREE.Vector3()); r.position.copy(at).sub(hip); r.position.y += 0.1; this.pos.copy(r.position);
   }
+
+  // ---------- arresto (world/arrest.ts) ----------
+  /** mani in alto ('su') o ammanettate dietro la schiena ('manette'), sopra l'animazione appena calcolata */
+  gesture(kind: 'su' | 'manette', w = 1) {
+    if (w <= 0) return;
+    this.root.updateMatrixWorld(true);
+    const f = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)), r = new THREE.Vector3(-f.z, 0, f.x), [ur, lr, hr, ul, ll, hl] = this.arms;
+    for (const [u, l, h, s] of [[ur, lr, hr, 1], [ul, ll, hl, -1]] as const) {
+      if (kind === 'su') {
+        pointBone(u, l, new THREE.Vector3(0, 0.7, 0).addScaledVector(r, s * 0.8).addScaledVector(f, 0.15), w);
+        pointBone(l, h, new THREE.Vector3(0, 1, 0).addScaledVector(r, -s * 0.15), w);
+      } else {
+        pointBone(u, l, new THREE.Vector3(0, -1, 0).addScaledVector(f, -0.45).addScaledVector(r, s * 0.18), w);
+        pointBone(l, h, new THREE.Vector3(0, -0.75, 0).addScaledVector(f, -0.35).addScaledVector(r, -s * 0.75), w);
+      }
+    }
+  }
+  /** in una scena: cammina da solo (o sta fermo) nella direzione in cui guarda */
+  stroll(dt: number, speed: number) {
+    this.speed = speed;
+    this.pos.x += Math.sin(this.heading) * speed * dt; this.pos.z += Math.cos(this.heading) * speed * dt;
+    this.play(speed > 0.2 ? 'Walk_Loop' : 'Idle_Loop', 0.25, speed > 0.2 ? (speed / WALK) * 0.9 : 1, true);
+    this.mixer.update(dt); this.sync();
+  }
+  /** steso sulla schiena (la testa dalla parte opposta a dove guarda), con la schiena a quota y */
+  lie(dt: number, x: number, y: number, z: number, heading: number) {
+    this.pos.set(x, 0, z); this.heading = heading; this.speed = 0;
+    this.play('Idle_Loop', 0, 0.5, true); this.mixer.update(dt);
+    this.root.rotation.set(-Math.PI / 2, heading, 0, 'YXZ'); this.root.position.set(x, y + 0.12, z);
+  }
+  /** seduto davvero (gambe giù, mani sulle cosce) col bacino in `at` */
+  sit(dt: number, at: THREE.Vector3, heading: number) {
+    this.heading = heading; this.speed = 0; this.play('Sitting_Idle_Loop', 0, 1, true); this.mixer.update(dt);
+    const r = this.root; r.rotation.set(0, heading, 0, 'YXZ'); r.position.set(0, 0, 0); r.updateMatrixWorld(true);
+    const hip = this.pelvis.getWorldPosition(new THREE.Vector3()); // prima di spostarlo
+    r.position.copy(at).sub(hip);
+  }
+  /** si alza da seduto; restituisce quanti secondi ci mette */
+  stand(x: number, z: number, heading: number) { this.place(x, z, heading); this.root.rotation.set(0, heading, 0); this.lock = 0; this.shot('Sitting_Exit', 0, 1, 0); return this.lock; }
 
   /** danni: incidenti, investimenti, annegamento */
   damage(n: number) { this.health = Math.max(0, this.health - n); }

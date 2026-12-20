@@ -37,7 +37,9 @@ const STYLE: Record<string, Style> = {
 const MIX: [number, number, number][] = [[0x3b2a4a, 0x6a4a86, 0xe9e2ee], [0x7a3a1e, 0xc4682e, 0xf2e6d2], [0x1f4b5c, 0x2f7a92, 0xeaf2f2], [0x5c2438, 0x9c3a58, 0xf4e4e8], [0x3d4a24, 0x6d8a38, 0xf0f2e0], [0x2a3550, 0x40588a, 0xe6eaf4]];
 const css = (n: number) => '#' + n.toString(16).padStart(6, '0');
 /** ingressi senza vetrina */
-export const PLAIN = new Set(['casa', 'officina', 'caserma']);
+export const PLAIN = new Set(['casa', 'officina', 'caserma', 'villa', 'capannone', 'galleria']);
+/** ingressi degli interni grandi: porta e scritta le ha già l'edificio */
+const INSIDE = new Set(['villa', 'capannone', 'galleria']);
 const STONE = 0xe4dfd2, IRON = 0x2c2f31, WOOD = 0x8a5a32;
 const H = 3.05; // altezza della facciata del negozio
 
@@ -103,7 +105,7 @@ export function* layShops(buildings: BuildingData[], near: { p: number[] }[], ro
       return true;
     };
     yield 'vetrine';
-    if (t === 'casa' || t === 'caserma') continue;
+    if (t !== 'officina' && PLAIN.has(t)) continue;
     const e0 = c - W / 2, e1 = c + W / 2, pots = () => { put('vaso', e0 - 0.1, 0.62, 0.3); put('vaso', e1 + 0.1, 0.62, 0.3); };
     if (t === 'officina') { put('gomme', e0 - 0.4, 0.55, 0.42); put('gomme', e1 + 0.5, 0.55, 0.42); }
     else if (t === 'bar' || t === 'ristorante') {
@@ -122,7 +124,7 @@ export function* layShops(buildings: BuildingData[], near: { p: number[] }[], ro
 
 /** scritte degli ingressi di un blocco */
 export function shopSigns(fronts: Front[]): Sign[] {
-  return fronts.map(({ d, f, W, c, box, seed }) => {
+  return fronts.filter((q) => !INSIDE.has(q.d.shop.t)).map(({ d, f, W, c, box, seed }) => {
     const t = d.shop.t, st = styleOf(t, d.shop.n, seed), text = (d.shop.n || st.label).toUpperCase(), big = box >= 0 && t === 'alimentari';
     const w = t === 'casa' ? 0.5 : t === 'officina' ? Math.min(d.width - 0.3, 4.2) : big ? 8 : Math.min(W - 0.35, 3.3), h = w * 0.1875;
     const u = t === 'casa' ? 0.95 : PLAIN.has(t) || big ? 0 : c, v = big ? 1.72 : PLAIN.has(t) ? 0.06 : 0.35;

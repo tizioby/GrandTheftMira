@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bodyDir, texDir, io, copyTextures, restOf, transferAnimations, shrink } from './rig.ts';
 
-const KEEP = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Driving_Loop'];
+const KEEP = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Driving_Loop', 'Sitting_Idle_Loop', 'Idle_Talking_Loop'];
 const heads: Record<string, THREE.Vector3> = {};
 for (const [sex, file, light] of [
   ['m', 'Superhero_Male_FullBody.gltf', 'T_Superhero_Male_Ligh.png'],
