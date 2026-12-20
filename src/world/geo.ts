@@ -28,6 +28,16 @@ export class GeoBuilder {
     this.quad(p0, p1, p2, p3, n, [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]]);
   }
 
+  /** quad con una normale per vertice (superfici curve) */
+  smooth(p: V3[], n: V3[], uv: [number, number][]) {
+    const b = this.count;
+    for (let i = 0; i < 4; i++) this.vert(p[i], n[i], uv[i][0], uv[i][1]);
+    const m: V3 = [n[0][0] + n[2][0], n[0][1] + n[2][1], n[0][2] + n[2][2]];
+    // un lato può essere un punto solo (cime): si tiene il triangolo buono
+    const tri = (i: number, j: number, k: number) => { if (p[i].some((v, q) => Math.abs(v - p[j][q]) > 1e-5) && p[j].some((v, q) => Math.abs(v - p[k][q]) > 1e-5) && p[k].some((v, q) => Math.abs(v - p[i][q]) > 1e-5)) { if (facing(p[i], p[j], p[k], m)) this.idx.push(b + i, b + j, b + k); else this.idx.push(b + i, b + k, b + j); } };
+    tri(0, 1, 2); tri(0, 2, 3);
+  }
+
   /** poligono già triangolato: verts e indici locali, normale unica */
   poly(verts: V3[], tris: number[], n: V3, uvf: (p: V3) => [number, number]) {
     const b = this.count;

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GeoBuilder, pointInPoly } from './geo';
 import { buildBuildings, shopDoor, shopDoors, type BuildingData, type BuildingGeos } from './buildings';
 import { tagPlaces } from './places';
+import { landmarksOf, buildLandmarks, dressLandmarks, type Landmark } from './landmarks';
 import { ribbon, waterPoly, groundSplat, SPLAT_RES, WATER_Y, ROAD_Y, type LineData, type PolyData } from './terrain';
 import { groundMaterial } from './materials';
 import { GroundPool, Pool, type Piece } from './pool';
@@ -52,6 +53,10 @@ class Chunk {
   lod = -1;
   disposables: { dispose(): void }[] = [];
   shops: ShopDoor[] = [];
+  /** luoghi speciali di questo blocco */
+  marks: Landmark[] = [];
+  /** edifici dei blocchi accanto che sconfinano in questo */
+  near: { p: number[] }[] = [];
   /** 1 = acqua, dalla mappa del suolo (null se il blocco non ha acqua) */
   water: Uint8Array | null = null;
   /** suolo, strade e acqua già costruiti */
@@ -96,7 +101,7 @@ export class ChunkManager {
       asphalt: new Pool(M.asphalt), paving: new Pool(M.paving), rail: new Pool(M.rail), bed: new Pool(M.bed, false, false, 512),
       water: new Pool(waterMat), bank: new Pool(M.bank),
       // capienze misurate a Mira Taglio: crescere a partita iniziata costerebbe uno scatto
-      wall: new Pool(M.wall, true, true, 24576), roof: new Pool(M.roof, false, true, 20480), facade: new Pool(M.facade, false, true, 98304),
+      wall: new Pool(M.wall, true, true, 40960), roof: new Pool(M.roof, false, true, 20480), facade: new Pool(M.facade, false, true, 98304),
     };
     for (const p of Object.values(this.pools)) this.root.add(p.mesh);
   }
@@ -174,21 +179,45 @@ export class ChunkManager {
   get pending() { return this.loading.size + this.baseQueue.length + this.buildQueue.length + (this.job ? 1 : 0); }
   get chunkCount() { return this.loaded.size; }
 
+  /** file da 1 km² che contiene il blocco */
+  private region(i: number, j: number) {
+    const R = this.index!.region, rk = `${Math.floor(i / R)}_${Math.floor(j / R)}`;
+    let reg = this.regions.get(rk);
+    if (!reg) {
+      reg = { data: fetch(`${import.meta.env.BASE_URL}map/r_${rk}.json`).then((r) => r.json()), used: 0 };
+      this.regions.set(rk, reg);
+      reg.data.catch(() => this.regions.delete(rk));
+    }
+    reg.used = performance.now();
+    return reg.data;
+  }
+
+  /** edifici dei blocchi accanto che arrivano dentro questo (o a meno di 3 m): lì non vanno alberi né lampioni */
+  private async spill(i: number, j: number, S: number) {
+    const x0 = (i - 0.5) * S - 3, z0 = (j - 0.5) * S - 3, x1 = x0 + S + 6, z1 = z0 + S + 6, out: { p: number[] }[] = [];
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
+      const key = `${a}_${b}`;
+      if ((a === i && b === j) || !this.exists.has(key)) continue;
+      const d = await this.region(a, b).then((r) => r[key], () => null); // senza rete si fa con quello che c'è
+      for (const q of d?.buildings ?? []) {
+        let xa = Infinity, za = Infinity, xb = -Infinity, zb = -Infinity;
+        for (let k = 0; k < q.p.length; k += 2) { xa = Math.min(xa, q.p[k]); xb = Math.max(xb, q.p[k]); za = Math.min(za, q.p[k + 1]); zb = Math.max(zb, q.p[k + 1]); }
+        if (xa < x1 && xb > x0 && za < z1 && zb > z0) out.push(q);
+      }
+    }
+    return out;
+  }
+
   private async load(key: string, i: number, j: number, S: number) {
     this.loading.add(key);
     try {
-      const R = this.index!.region, rk = `${Math.floor(i / R)}_${Math.floor(j / R)}`;
-      let reg = this.regions.get(rk);
-      if (!reg) {
-        reg = { data: fetch(`${import.meta.env.BASE_URL}map/r_${rk}.json`).then((r) => r.json()), used: 0 };
-        this.regions.set(rk, reg);
-        reg.data.catch(() => this.regions.delete(rk));
-      }
-      reg.used = performance.now();
-      const data = (await reg.data)[key];
+      const data = (await this.region(i, j))[key];
       if (!data) return;
+      const near = await this.spill(i, j, S);
       tagPlaces(data.buildings);
       const c = new Chunk(key, i, j, S, data);
+      c.marks = landmarksOf(key, data);
+      c.near = near;
       this.loaded.set(key, c);
       this.baseQueue.push(c);
     } finally {
@@ -252,7 +281,8 @@ export class ChunkManager {
     // suolo: prato, lastricato, cemento, terra; buchi dove c'è acqua
     const splat = groundSplat(d, c.x0, c.z0, S);
     yield 'suolo';
-    const props = placeProps(d, c.i, c.j, c.x0, c.z0, S, splat.px, SPLAT_RES);
+    const props = placeProps({ ...d, near: c.near }, c.i, c.j, c.x0, c.z0, S, splat.px, SPLAT_RES);
+    dressLandmarks(props, c.x0, c.z0, S);
     yield 'decorazioni';
     if (splat.water) {
       // fondale scuro sotto i buchi
@@ -302,7 +332,7 @@ export class ChunkManager {
   }
 
   private *buildLod(c: Chunk, lod: 0 | 1): Generator<void, void> {
-    const b = yield* buildBuildings(c.data.buildings, lod);
+    const b = yield* buildBuildings(c.data.buildings, lod, c.marks.length ? (w, r, f) => buildLandmarks(c.marks, w, r, f, lod === 0) : undefined);
     if (lod === 1) { c.lods[1] = this.far(b); this.setLod(c, 1); return; }
     const g = new THREE.Group();
     this.mesh(b.walls, this.mats.wall, g, true, true);

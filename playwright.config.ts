@@ -4,6 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: 'tests',
   timeout: 60_000,
+  workers: 1, // la grafica emulata satura il processore: con piu' copie insieme l'avvio supera il tempo limite
   use: { baseURL: 'http://localhost:4173/' },
   webServer: {
     command: 'npm run build && npm run preview',

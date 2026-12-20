@@ -29,7 +29,7 @@ export interface Props {
 }
 
 interface PlaceInput {
-  buildings: { p: number[] }[]; roads: LineData[]; water: (PolyData | LineData)[];
+  buildings: { p: number[] }[]; /** edifici dei blocchi accanto che sconfinano in questo */ near?: { p: number[] }[]; roads: LineData[]; water: (PolyData | LineData)[];
 }
 
 // ---------- casualità ripetibile ----------
@@ -79,12 +79,13 @@ export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: 
   const water = (x: number, z: number) => { const k = idx(x, z); return k >= 0 && px[k + 3] < 128; };
   const inside = (x: number, z: number) => x >= x0 && z >= z0 && x < x0 + size && z < z0 + size;
   // edifici vicini (riquadri precalcolati)
-  const bb = d.buildings.map((b) => { let a = Infinity, c = Infinity, e = -Infinity, f = -Infinity; for (let k = 0; k < b.p.length; k += 2) { a = Math.min(a, b.p[k]); c = Math.min(c, b.p[k + 1]); e = Math.max(e, b.p[k]); f = Math.max(f, b.p[k + 1]); } return [a, c, e, f]; });
-  const nearBuilding = (x: number, z: number, pad: number) => {
-    for (let k = 0; k < bb.length; k++) {
+  const all = d.near ? [...d.buildings, ...d.near] : d.buildings, own = d.buildings.length;
+  const bb = all.map((b) => { let a = Infinity, c = Infinity, e = -Infinity, f = -Infinity; for (let k = 0; k < b.p.length; k += 2) { a = Math.min(a, b.p[k]); c = Math.min(c, b.p[k + 1]); e = Math.max(e, b.p[k]); f = Math.max(f, b.p[k + 1]); } return [a, c, e, f]; });
+  const nearBuilding = (x: number, z: number, pad: number, n = bb.length) => {
+    for (let k = 0; k < n; k++) {
       const q = bb[k];
       if (x < q[0] - pad || x > q[2] + pad || z < q[1] - pad || z > q[3] + pad) continue;
-      const p = d.buildings[k].p;
+      const p = all[k].p;
       if (pointInPoly(x, z, p)) return true;
       for (let a = 0, b = p.length - 2; a < p.length; b = a, a += 2) if (segDist(x, z, p[b], p[b + 1], p[a], p[a + 1]) < pad) return true;
     }
@@ -143,7 +144,7 @@ export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: 
         const nx = -ez / L, nz = ex / L;
         for (let u = 2; u < L; u += 10) {
           const x = ax + (ex / L) * u, z = az + (ez / L) * u;
-          const free = (sd: number) => { for (let o = road.w / 2; o < road.w / 2 + 6; o += 0.75) if (nearBuilding(x + nx * o * sd, z + nz * o * sd, 0.3)) return o - road.w / 2; return 6; };
+          const free = (sd: number) => { for (let o = road.w / 2; o < road.w / 2 + 6; o += 0.75) if (nearBuilding(x + nx * o * sd, z + nz * o * sd, 0.3, own)) return o - road.w / 2; return 6; };
           n++;
           if (free(1) + free(-1) < 4.5) narrow++;
         }
@@ -374,7 +375,7 @@ export class PropRenderer {
     // platano / tiglio: chioma larga e tonda
     tree(0, trunk(4.2, 0.26, 0.17, 4, 1), canopy(0, 5.6, 2.9, 2.4, 2.9, 34, 2.6, 2), 95, 260);
     // pioppo cipressino: stretto e alto
-    tree(1, trunk(3, 0.2, 0.12, 0, 3), canopy(0, 6.5, 1.25, 5, 1.25, 26, 1.9, 4), 88, 260);
+    tree(1, trunk(5.5, 0.2, 0.1, 0, 3), canopy(0, 6.5, 1.25, 5, 1.25, 26, 1.9, 4), 88, 260);
     // pino domestico: tronco alto, chioma a ombrello
     tree(2, trunk(6.5, 0.24, 0.16, 5, 5), canopy(0, 7.4, 3.3, 1.1, 3.3, 30, 2.4, 6), 105, 260);
     // cespugli

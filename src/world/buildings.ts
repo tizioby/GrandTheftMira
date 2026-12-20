@@ -6,7 +6,7 @@ import { GeoBuilder, type V3, type P2, toPts, ccw, signedArea } from './geo';
 import { TILE, tileUV, litUV } from './facade';
 
 export interface ShopData { t: string; n: string; x: number; z: number }
-export interface BuildingData { p: number[]; h: number; l: number; k: string; r: string; c: number; n?: string; s?: ShopData; /** altri negozi (centri commerciali) */ ss?: ShopData[] }
+export interface BuildingData { /** stile di un luogo speciale (landmarks.ts); 'no' = lo disegna il luogo stesso, qui resta solo l'ingombro */ st?: 'no' | 'fabbrica' | 'loculi'; p: number[]; h: number; l: number; k: string; r: string; c: number; n?: string; s?: ShopData; /** altri negozi (centri commerciali) */ ss?: ShopData[] }
 
 /** ingresso del negozio: lato e campata del piano terra più vicini al punto OSM (stessa logica per mesh e interazione) */
 export function shopDoor(b: BuildingData, s = b.s) {
@@ -36,6 +36,7 @@ export function shopDoors(b: BuildingData) {
 }
 
 const PALETTE = ['#e8d2a6', '#e3b98f', '#d9a07a', '#efe6d2', '#c98e6b', '#e6d8b8', '#d8c3a5', '#f0dcc0', '#cfb28d', '#e2c9a0', '#d6967a', '#ece0c8'].map(hex);
+const BRICK = hex('#a5604a'), CREAM = hex('#d8c39a');
 const GREY = hex('#b9b6ae'), DARK = hex('#8f8a80');
 function hex(s: string): [number, number, number] { const c = new THREE.Color(s); return [c.r, c.g, c.b]; }
 
@@ -50,20 +51,22 @@ function rng(seed: number) { let s = seed * 9301 + 49297; return () => ((s = (s 
 export interface BuildingGeos { walls: THREE.BufferGeometry | null; roofs: THREE.BufferGeometry | null; facade: THREE.BufferGeometry | null }
 
 /** a pezzi (un edificio alla volta): chi chiama decide quanto fare a ogni fotogramma */
-export function* buildBuildings(list: BuildingData[], lod: 0 | 1): Generator<void, BuildingGeos> {
+export function* buildBuildings(list: BuildingData[], lod: 0 | 1, special?: (walls: GeoBuilder, roofs: GeoBuilder, facade: GeoBuilder) => Generator<void, void>): Generator<void, BuildingGeos> {
   const walls = new GeoBuilder(), roofs = new GeoBuilder(), facade = new GeoBuilder();
   for (const b of list) {
+    if (b.st === 'no') continue;
     const ring = simplify(ccw(toPts(b.p)));
     if (ring.length < 3) continue;
     const rand = rng(b.c + ring.length * 7);
-    walls.color = b.k === 'ind' ? GREY : b.k === 'small' ? (rand() < 0.5 ? GREY : PALETTE[b.c % PALETTE.length]) : PALETTE[b.c % PALETTE.length];
+    walls.color = b.st === 'fabbrica' ? (b.c % 3 ? BRICK : CREAM) : b.k === 'ind' ? GREY : b.k === 'small' ? (rand() < 0.5 ? GREY : PALETTE[b.c % PALETTE.length]) : PALETTE[b.c % PALETTE.length];
     const wallTop = b.h;
     yield* addWalls(b, ring, wallTop, lod, rand, walls, facade);
-    if (lod === 0 && b.k !== 'small' && b.k !== 'ind') addCornice(ring, wallTop, facade);
+    if (lod === 0 && b.k !== 'small' && (b.k !== 'ind' || b.st)) addCornice(ring, wallTop, facade);
     yield;
     addRoof(b, ring, wallTop, roofs, walls);
     yield;
   }
+  if (special) yield* special(walls, roofs, facade);
   const w = yield* walls.buildSteps(true);
   const r = yield* roofs.buildSteps();
   return { walls: w, roofs: r, facade: yield* facade.buildSteps() };
@@ -109,7 +112,8 @@ function* addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: (
         let ow = Math.min(1.05, bw - 0.9), oh = Math.min(1.6, fh - 1.1), oy = y0 + Math.min(0.95, fh - oh - 0.35);
         // officina: serranda grande al piano terra; casa: portone
         const shopHere = f === 0 ? bayShop.get(k) : undefined;
-        if (shopHere && (industrial || shopHere.t === 'officina')) { mod = TILE.SHUTTER; ow = bw - 0.6; oh = Math.min(3.4, fh - 0.5); oy = y0; }
+        if (b.st === 'loculi') { mod = TILE.NICHES; ow = bw - 0.35; oh = fh - 1; oy = 0.35; }
+        else if (shopHere && (industrial || shopHere.t === 'officina')) { mod = TILE.SHUTTER; ow = bw - 0.6; oh = Math.min(3.4, fh - 0.5); oy = y0; }
         else if (shopHere?.t === 'casa') { mod = TILE.DOOR; ow = Math.min(1.3, bw - 0.8); oh = Math.min(2.5, fh - 0.4); oy = y0; }
         else if (industrial) { mod = TILE.IND; ow = bw - 1.2; oh = Math.min(2.2, fh * 0.4); oy = y0 + fh - oh - 1; }
         else if (shopHere) { mod = TILE.SHOP; ow = bw - 0.5; oh = Math.min(2.7, fh - 0.4); oy = y0; }
@@ -189,7 +193,7 @@ function addRoof(b: BuildingData, ring: P2[], top: number, roofs: GeoBuilder, wa
   walls.color = saved;
 }
 
-function roofFace(roofs: GeoBuilder, pts: V3[], eaveA: V3, eaveB: V3) {
+export function roofFace(roofs: GeoBuilder, pts: V3[], eaveA: V3, eaveB: V3) {
   // u lungo la gronda, v lungo la falda (righe di coppi parallele alla gronda)
   const ex = eaveB[0] - eaveA[0], ez = eaveB[2] - eaveA[2], el = Math.hypot(ex, ez) || 1;
   const dx = ex / el, dz = ez / el;

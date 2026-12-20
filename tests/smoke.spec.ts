@@ -315,3 +315,23 @@ test('giorno e notte: il tempo passa e di notte si accendono le luci', async ({ 
   await page.waitForFunction((n) => (window as any).__gtm.frames > n + 3, f);
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('luoghi speciali del centro: al loro posto, con ingombri e vialetti', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.waitForFunction(() => ((window as any).__gtm?.frames ?? 0) > 10 && (window as any).__gtm.three?.world, null, { timeout: 20000 });
+  // [x, z, libero?]: municipio e fontana occupati, piazza libera; poi parco e cimitero
+  for (const [x, z, spots] of [[10, 20, [[18, 52, 0], [16.4, 29, 0], [24, 22, 1]]], [505, -118, [[508, -126, 0], [484, -135, 0], [508, -110, 1], [528, -112, 1]]], [930, -404.8, [[934.6, -390, 0], [935, -404.8, 1], [893, -405, 0]]]] as [number, number, number[][]][]) {
+    await page.evaluate(([x, z]) => (window as any).__gtm.three.santiago.pos.set(x, 0, z), [x, z]);
+    await page.waitForFunction(([x, z]) => [...(window as any).__gtm.three.world.chunks].some((c: any) => c.based && c.lod >= 0 && Math.abs(c.cx - x) <= 50 && Math.abs(c.cz - z) <= 50), [x, z], { timeout: 30000 });
+    const free = await page.evaluate((s) => s.map(([x, z]) => {
+      const W = (window as any).__gtm.three.world;
+      const inside = (p: number[]) => { let k = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) k = !k; return k; };
+      return W.obstaclesNear(x, z, 1, []).some(inside) ? 0 : 1;
+    }), spots);
+    expect(free, `attorno a ${x}, ${z}`).toEqual(spots.map((s) => s[2]));
+  }
+  expect(errors, errors.join('\n')).toEqual([]);
+});
