@@ -175,6 +175,8 @@ class EnvMix {
   private readonly steps: number;
   /** mappa fissa del pomeriggio, per gli interni */
   readonly indoor: THREE.Texture;
+  /** mappa fissa di mezzogiorno, per officina e foto delle auto (cromature neutre) */
+  readonly noon: THREE.Texture;
 
   constructor(private renderer: THREE.WebGLRenderer, hour: (h: number) => void) {
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat);
@@ -189,6 +191,7 @@ class EnvMix {
     this.maps.push(this.maps[0]);
     this.target = bake();
     this.indoor = this.maps[KEYS.findIndex(([h]) => h === 17.8)].texture;
+    this.noon = this.maps[KEYS.reduce((b, [h], i) => (Math.abs(h - 12) < Math.abs(KEYS[b][0] - 12) ? i : b), 0)].texture;
     this.steps = this.target.texture.mipmaps!.length * 6;
     pmrem.dispose(); ball.geometry.dispose(); ball.material.dispose();
   }

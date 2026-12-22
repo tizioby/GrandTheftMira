@@ -393,7 +393,7 @@ const syncEstates = () => mapData.setEstates((id) => estates.has(id), estates.li
 syncEstates();
 /** auto da segnare sulle mappe: quelle di Santiago in strada, o l'ultima guidata se non ne ha */
 const myCars = () => (fleet.street.length ? fleet.street : myCar ? [myCar] : []).filter((c) => c !== car).map((c) => ({ x: c.pos.x, z: c.pos.z }));
-const garage = new Garage(hud, { get money() { return santiago.money; }, addMoney: (n: number) => cash(n, garageNow.shop.n || 'Officina') }, env.mix.indoor);
+const garage = new Garage(hud, { get money() { return santiago.money; }, addMoney: (n: number) => cash(n, garageNow.shop.n || 'Officina') }, env.mix.noon);
 garage.registerNote = () => { const o = fleet.outgoing; return o ? `Diventa tua, ma prende il posto della ${o.model.name}: per tenerle tutte e due serve un garage` : 'Diventa tua: resta salvata e la ritrovi sempre'; };
 garage.onRegister = (c) => fleet.adopt(c);
 garage.onBuy = (c) => { if (c.owned) fleet.save(); };
@@ -776,7 +776,7 @@ if (!skipMenu) menu.show();
 menu.onPlay = () => { timer.getDelta(); follow.snap(); input.consumeAction(); input.consumeLook(); };
 pause.onMenu = () => { pause.toggle(false); if (wheel.open) wheel.hide(false); menu.show(); };
 // telefono
-const carPhoto = new CarPhoto(env.mix.indoor);
+const carPhoto = new CarPhoto(env.mix.noon);
 let snap: (() => void) | null = null;
 const phone = new Phone(hud, {
   touch: input.touch, bank, estates, fleet, map: mapData, story, income, records,

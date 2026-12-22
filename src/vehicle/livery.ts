@@ -36,8 +36,8 @@ export class PoliceKit {
   constructor(mo: CarModel) {
     const geo = carBody(mo);
     geo.computeBoundingBox();
-    const top = geo.boundingBox!.max.y, front = mo.windshield[1];
-    const z = mo.L / 2 - (mo.rear[0] ? (front + Math.min(mo.rear[0], front + 1.6)) / 2 : front + 0.6);
+    const top = geo.boundingBox!.max.y, [front, back] = mo.roof;
+    const z = mo.L / 2 - (front + Math.min(back, front + 1.6)) / 2;
     // barra e scritte in un disegno solo: la barra usa la striscia nera in fondo alla texture
     const bar = barGeo.clone().translate(0, top + 0.02, z), uv = bar.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, 0.06);

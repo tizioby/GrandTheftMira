@@ -62,7 +62,7 @@ export const TRAFFIC_ROADS = new Set(['residential', 'unclassified', 'tertiary',
 /** stradine dove il traffico non passa, ma un autista chiamato apposta sì */
 export const LANES = new Set(['service', 'living_street', 'track']);
 // modelli più comuni in strada: sportive e furgoni sono rari
-const CAR_WEIGHTS = MODELS.map((m) => (m.power >= 1.3 ? 0.35 : m.vmax < 0.8 && m.L > 4.6 ? 0.5 : 1));
+const CAR_WEIGHTS = MODELS.map((m) => (m.power > 1.6 ? 0.12 : m.power >= 1.3 ? 0.35 : m.vmax < 0.8 && m.L > 4.6 ? 0.5 : 1));
 const CAR_TOTAL = CAR_WEIGHTS.reduce((a, b) => a + b, 0);
 export function pickModel(r: number) { let x = r * CAR_TOTAL; for (let i = 0; i < CAR_WEIGHTS.length; i++) { x -= CAR_WEIGHTS[i]; if (x <= 0) return i; } return 0; }
 const PATHS = new Set(['footway', 'path', 'pedestrian', 'cycleway']);
@@ -466,7 +466,7 @@ export class PropRenderer {
     this.carsReady = true;
     const mat = carMaterial();
     PARKED.forEach((mo, i) => {
-      const inst = this.inst(addLod(shareGeometry(carFull(mo)), 0.25, 'cb'), mat, true);
+      const inst = this.inst(addLod(shareGeometry(carFull(mo)), 0.13, 'cb', 0.0012), mat, true);
       useLod(inst, 18);
       this.kind([inst], { range: 150, stride: 5, list: (p) => p.cars, variant: i, colors: mo.paints.map((c) => new THREE.Color(c)), bigShadow: true });
     });

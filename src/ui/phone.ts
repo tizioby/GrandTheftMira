@@ -57,7 +57,7 @@ const time = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 /** ritaglio di un foglio di foto: colonne, righe, numero */
 const cut = (sheet: string, cols: number, rows: number, i: number) => `background-image:url(${BASE}assets/tex/${sheet}.webp);background-size:${cols * 100}% ${rows * 100}%;background-position:${((i % cols) / (cols - 1)) * 100}% ${(Math.floor(i / cols) / (rows - 1)) * 100}%`;
-const carPic = (m: CarModel) => cut('telefono-auto', 4, 7, PARKED.indexOf(m));
+const carPic = (m: CarModel) => cut('telefono-auto', 4, 8, PARKED.indexOf(m));
 const homePic = (e: Estate) => cut('telefono-case', 3, 5, ESTATES.indexOf(e));
 const TYPES = [['casa', 'Case'], ['dimora', 'Ville'], ['garage', 'Garage'], ['attivita', 'Attività']] as const;
 const LAWYER = 1000, SHIELD = 400, LAWYER_WAIT = 2, TIP = 500;

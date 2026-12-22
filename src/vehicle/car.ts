@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { addLod, shareGeometry, useLod } from '../world/lod';
 import type { ChunkManager } from '../world/chunks';
 import { resolveCircle } from '../world/collide';
-import { carBody, carExtras, carMaterial, carWheel, carWheelFar, wheelSpots, TRACTOR_RIM, type CarModel, type CarLook } from './models';
+import { carBody, carExtras, carMaterial, carWheel, carWheelFar, rimStyle, wheelSpots, TRACTOR_RIM, type CarModel, type CarLook } from './models';
 import { PoliceKit } from './livery';
 import { FINISHES, COLORS_RIM, COLORS_STRIPE, HEADS, NEONS, PAINTS, rideHeight, tuning, type Mods } from './mods';
 
@@ -34,7 +34,18 @@ function neonTexture() {
 }
 
 /** carrozzerie con la versione leggera per quando sono lontane */
+/** scostamento accettato sfoltendo le carrozzerie (frazione della lunghezza) */
+export const FINE = 0.0012;
 const bodyLods = new Map<string, THREE.BufferGeometry>();
+function bodyLod(model: CarModel, wing: boolean) {
+  const key = wing || !model.spec.wing ? model.id : model.id + '-';
+  let geo = bodyLods.get(key);
+  if (!geo) bodyLods.set(key, (geo = addLod(shareGeometry(carBody(model, wing)), 0.13, 'cb', FINE)));
+  return geo;
+}
+
+/** raggio delle ruote modello: una sola geometria per disegno di cerchio, ingrandita o rimpicciolita */
+const WHEEL_R = 0.34;
 
 export class WheelPool {
   readonly root = new THREE.Group();
@@ -43,12 +54,12 @@ export class WheelPool {
   private mat = carMaterial();
   constructor() { const l = this.mat.userData.look as CarLook; l.rim.setRGB(1, 1, 1); l.rimInst.value = 1; }
   begin() { this.used.clear(); }
-  /** ruota di raggio r, cerchio di disegno style e colore rim */
-  add(r: number, m: THREE.Matrix4, style = 0, rim = DEFAULT_RIM, far = false) {
-    const key = `${r}|${far ? 'lontana' : style}`;
+  /** ruota con cerchio di disegno style e colore rim: la matrice la porta dal raggio WHEEL_R a quello vero */
+  add(m: THREE.Matrix4, style = 0, rim = DEFAULT_RIM, far = false) {
+    const key = far ? 'lontana' : `${style}`;
     let mesh = this.meshes.get(key);
     if (!mesh) {
-      mesh = new THREE.InstancedMesh(far ? carWheelFar(r) : carWheel(r, style), this.mat, style && !far ? 16 : 96);
+      mesh = new THREE.InstancedMesh(far ? carWheelFar(WHEEL_R) : carWheel(WHEEL_R, style), this.mat, far ? 128 : 48);
       mesh.castShadow = !far; mesh.receiveShadow = true; mesh.frustumCulled = false;
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3);
       this.meshes.set(key, mesh); this.root.add(mesh);
@@ -106,9 +117,7 @@ export class Car {
   constructor(readonly model: CarModel, paint: number) {
     this.paint = new THREE.Color(paint);
     this.basePaint = this.paint.getHex();
-    let geo = bodyLods.get(model.id);
-    if (!geo) bodyLods.set(model.id, (geo = addLod(shareGeometry(carBody(model)), 0.25, 'cb')));
-    this.body = new THREE.Mesh(geo, carMaterial(this.paint));
+    this.body = new THREE.Mesh(bodyLod(model, true), carMaterial(this.paint));
     useLod(this.body, 18);
     this.body.castShadow = true; this.body.receiveShadow = true;
     this.root.add(this.body);
@@ -243,8 +252,8 @@ export class Car {
     for (const w of this.wheels) {
       const spin = (this.spin * this.model.r) / w.r;
       Car.e.set(w.x < 0 ? -spin : spin, (w.front ? this.steer : 0) + (w.x < 0 ? Math.PI : 0), 0);
-      Car.m.compose(Car.p.set(w.x, w.r, w.z), Car.q.setFromEuler(Car.e), Car.size.set(w.k, 1, 1)).premultiply(this.root.matrixWorld);
-      pool.add(w.r, Car.m, this.mods?.rim ?? (this.model.tractor ? 5 : 0), this.rimColor, far);
+      Car.m.compose(Car.p.set(w.x, w.r, w.z), Car.q.setFromEuler(Car.e), Car.size.set(w.k, w.r / WHEEL_R, w.r / WHEEL_R)).premultiply(this.root.matrixWorld);
+      pool.add(Car.m, this.model.tractor ? 5 : rimStyle(this.model, this.mods?.rim), this.rimColor, far);
     }
   }
 
@@ -262,6 +271,7 @@ export class Car {
     if (this.extras) { this.extras.geometry.dispose(); this.extras.removeFromParent(); this.extras = null; }
     if (this.neon) { (this.neon.material as THREE.Material).dispose(); this.neon.geometry.dispose(); this.neon.removeFromParent(); this.neon = null; }
     this.body.position.y = rideHeight(m);
+    this.body.geometry = bodyLod(this.model, !m?.spoiler); // l'alettone comprato prende il posto di quello di serie
     this.rimColor = m ? new THREE.Color(COLORS_RIM[m.rimColor].c) : DEFAULT_RIM;
     look.rim.copy(this.rimColor);
     this.paint.setHex(m ? PAINTS[m.paint]?.c ?? this.basePaint : this.basePaint);

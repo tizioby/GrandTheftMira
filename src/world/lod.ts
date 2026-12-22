@@ -25,8 +25,8 @@ function getWorker() {
   return worker;
 }
 
-/** chiede la versione leggera di una geometria; attr: attributo (vec4) da rispettare nella semplificazione */
-export function addLod(geo: THREE.BufferGeometry, ratio = 0.25, attr?: string) {
+/** chiede la versione leggera di una geometria; attr: attributo (vec4) da rispettare nella semplificazione; fine: sfoltisce anche il modello pieno */
+export function addLod(geo: THREE.BufferGeometry, ratio = 0.25, attr?: string, fine = 0) {
   geo.userData.lod = undefined;
   geo.setDrawRange(0, Infinity);
   const id = (geo.userData.lodId = ++next), w = getWorker();
@@ -36,7 +36,7 @@ export function addLod(geo: THREE.BufferGeometry, ratio = 0.25, attr?: string) {
   const index = geo.index ? Uint32Array.from(geo.index.array) : null;
   const a = attr ? Float32Array.from(geo.getAttribute(attr).array) : null;
   waiting.set(id, geo);
-  const msg: LodRequest = { id, pos, index, attr: a, ratio };
+  const msg: LodRequest = { id, pos, index, attr: a, ratio, fine };
   w.postMessage(msg, [pos.buffer, ...(index ? [index.buffer] : []), ...(a ? [a.buffer] : [])] as ArrayBuffer[]);
   return geo;
 }
