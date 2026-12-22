@@ -155,7 +155,7 @@ export class Phone {
   private startRing(b: Beat) {
     this.ring = { b, t: 14 }; delete this.note.dataset.who;
     this.note.className = 'ph-note ring on';
-    this.note.innerHTML = `<em style="background:${WHO[b.who].c}">${icon('call')}</em><span><b>${WHO[b.who].n}</b><small>ti sta chiamando</small></span><button class="yes">${this.host.touch ? 'Rispondi' : 'T'}</button><button class="no" aria-label="Rifiuta">${icon('close')}</button>`;
+    this.note.innerHTML = `<em style="background:${WHO[b.who].c}">${icon('call')}</em><span><b>${WHO[b.who].n}</b><small>ti chiama</small></span><button class="yes">${this.host.touch ? 'Rispondi' : 'T'}</button><button class="no" aria-label="Rifiuta">${icon('close')}</button>`;
   }
   private refuse() {
     if (!this.ring) return;
@@ -201,7 +201,7 @@ export class Phone {
       this.info = ''; this.onJob(m.id);
       if (this.open) this.draw();
     }
-    if (this.open) { const t = time(this.host.hour()); if (t !== this.clock) this.el.querySelector('.ph-top span')!.textContent = this.clock = t; }
+    if (this.open) { const t = time(this.host.hour()); if (t !== this.clock) for (const e of this.el.querySelectorAll('.ph-top span, .ph-clock b')) e.textContent = this.clock = t; }
   }
   /** arrivato dove comincia la missione (il motore delle missioni si attacca qui) */
   onJob: (id: string) => void = () => {};

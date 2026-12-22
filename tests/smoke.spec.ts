@@ -479,7 +479,7 @@ test('campagna e industria: trattore rubato che cammina, gru e container solidi,
   // gru del porto: le gambe fermano, sotto si passa
   await at(7828, -470);
   expect(await page.evaluate(() => {
-    const t = (window as any).__gtm.three, c = [...t.world.chunks].find((c: any) => c.data.ct?.some((q: any) => q[0] === 'gruporto')), [, x, z, a] = c.data.ct.find((q: any) => q[0] === 'gruporto');
+    const t = (window as any).__gtm.three, c = [...t.world.chunks].find((c: any) => c.key === '78_-5' && c.data.ct?.some((q: any) => q[0] === 'gruporto')), [, x, z, a] = c.data.ct.find((q: any) => q[0] === 'gruporto');
     const on = (u: number, v: number) => t.world.obstaclesNear(x + u * Math.cos(a) + v * Math.sin(a), z - u * Math.sin(a) + v * Math.cos(a), 0.1, []).length > 0;
     return [on(5.6, 5.6), on(0, 0)];
   })).toEqual([true, false]);

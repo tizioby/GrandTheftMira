@@ -25,7 +25,8 @@ if (what !== 'case') {
 if (what !== 'auto') {
   // da dove si fotografa: distanza dalla porta, spostamento di lato, altezza
   const FROM: Record<string, [number, number, number]> = { dimora: [21, 7, 3.4], garage: [10, 4, 2.6], casa: [15, 6, 3] };
-  const SIDE: Record<string, number> = { taglio: -8, lanza: 2, swift: 2 };
+  // eccezioni: alberi o fontane davanti
+  const OWN: Record<string, [number, number, number]> = { taglio: [10, -3, 2.6], lanza: [21, 2, 3.4], swift: [21, 2, 3.4] };
   const shots: string[] = [];
   for (const e of ESTATES) {
     await pg.evaluate(([x, z]) => { const t = (window as any).__gtm.three; t.santiago.place(x, z, 0); }, [e.x, e.z]);
@@ -39,7 +40,7 @@ if (what !== 'auto') {
       cam.updateMatrixWorld(); t.renderer.render(t.scene, cam); c.getContext('2d')!.drawImage(t.renderer.domElement, 0, 0, 960, 540);
       t.santiago.root.visible = true;
       return c.toDataURL('image/png');
-    }, [e.x, e.z, e.b.h, FROM[e.t][0], SIDE[e.id] ?? FROM[e.t][1], FROM[e.t][2]]));
+    }, [e.x, e.z, e.b.h, ...(OWN[e.id] ?? FROM[e.t])]));
   }
   await sheet(shots, 3, 'telefono-case');
 }
