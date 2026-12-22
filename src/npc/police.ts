@@ -251,6 +251,8 @@ export class Police {
   clear() {
     this.alarmed = false; this.stars = 0; this.hideT = this.arrestT = 0; this.seen = false; this.kills = this.copKills = 0; this.hot = 0; this.pending = 0; this.endCall();
   }
+  /** una stella in meno (l'avvocato); all'ultima non lo cercano più */
+  soften() { if (this.stars > 1) { this.stars--; this.hideT = this.arrestT = 0; } else this.clear(); }
   /** via tutto subito (morte, arresto) */
   reset() {
     this.clear();

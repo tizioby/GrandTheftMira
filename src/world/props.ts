@@ -59,6 +59,8 @@ function rect(x: number, z: number, rot: number, hw: number, hl: number) {
 const CAR_ROADS = new Set(['residential', 'unclassified', 'tertiary', 'secondary']);
 /** strade dove gira il traffico (se non sono strette) */
 export const TRAFFIC_ROADS = new Set(['residential', 'unclassified', 'tertiary', 'secondary', 'primary', 'tertiary_link', 'secondary_link', 'primary_link', 'motorway', 'motorway_link']);
+/** stradine dove il traffico non passa, ma un autista chiamato apposta sì */
+export const LANES = new Set(['service', 'living_street', 'track']);
 // modelli più comuni in strada: sportive e furgoni sono rari
 const CAR_WEIGHTS = MODELS.map((m) => (m.power >= 1.3 ? 0.35 : m.vmax < 0.8 && m.L > 4.6 ? 0.5 : 1));
 const CAR_TOTAL = CAR_WEIGHTS.reduce((a, b) => a + b, 0);

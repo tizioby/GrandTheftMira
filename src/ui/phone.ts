@@ -8,11 +8,17 @@ import { PRICES, shownPaint } from '../vehicle/prices';
 import type { Fleet } from '../vehicle/fleet';
 import { ESTATES, estateById, type Estate, type Estates } from '../world/estate';
 import { DEBT, type Bank } from '../story/bank';
-import { BEATS, WHO, debtText, type Beat, type Who } from '../story/phonebook';
+import { BEATS, CONTACTS, WHO, debtText, type Beat, type Who } from '../story/phonebook';
+import { TIP_BONUS, type Story } from '../story/progress';
+import type { Income } from '../story/income';
+import type { Records } from '../story/records';
+import { BRING, fare } from '../npc/rides';
+import { estateIcon } from './map';
+import { HOME, GARAGE } from '../world/places';
 
 export interface PhoneHost {
   touch: boolean;
-  bank: Bank; estates: Estates; fleet: Fleet; map: MapData;
+  bank: Bank; estates: Estates; fleet: Fleet; map: MapData; story: Story; income: Income; records: Records;
   money(): number;
   pay(n: number, why: string): void;
   hour(): number;
@@ -26,13 +32,24 @@ export interface PhoneHost {
   photo(m: CarModel, paint: number, out: HTMLCanvasElement): void;
   /** mette in strada vicino a Santiago un'auto comprata: dice perché non si può, o null */
   deliver(m: CarModel, paint: number): string | null;
+  /** chiama Nicolò con un'auto (indice fra quelle in strada, o dei garage) o il taxi: dice perché no, o null */
+  bring(from: 'street' | 'parked', i: number): string | null;
+  taxi(dest: { x: number; z: number; label: string; price: number }): string | null;
+  /** chi sta arrivando adesso */
+  waiting(): { kind: 'nicolo' | 'taxi'; there: boolean } | null;
+  cancelTaxi(): void;
+  stars(): number;
+  /** una stella in meno */
+  soften(): void;
+  /** nuova soffiata (null: niente di buono in giro) */
+  askTip(): { n: string; x: number; z: number } | null;
   /** immobile comprato o casa cambiata: segnalini */
   moved(): void;
 }
 interface Msg { w: Who; t: string; h: number; job?: string }
 interface Call { id: string; h: number; missed: boolean }
 interface State { msgs: Msg[]; calls: Call[]; done: string[]; unread: Who[]; jobs: string[]; job: string | null }
-type Screen = { s: 'home' | 'msgs' | 'chat' | 'calls' | 'jobs' | 'cars' | 'car' | 'mine' | 'estates' | 'estate' | 'bank' | 'call'; a?: string };
+type Screen = { s: 'home' | 'msgs' | 'chat' | 'calls' | 'jobs' | 'cars' | 'car' | 'mine' | 'estates' | 'estate' | 'bank' | 'call' | 'people' | 'bring' | 'taxi' | 'lawyer' | 'tips' | 'records'; a?: string };
 
 const BASE = import.meta.env.BASE_URL;
 const eur = (n: number) => `€ ${Math.round(n).toLocaleString('it-IT', { useGrouping: 'always' } as object)}`;
@@ -41,8 +58,13 @@ const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 /** ritaglio di un foglio di foto: colonne, righe, numero */
 const cut = (sheet: string, cols: number, rows: number, i: number) => `background-image:url(${BASE}assets/tex/${sheet}.webp);background-size:${cols * 100}% ${rows * 100}%;background-position:${((i % cols) / (cols - 1)) * 100}% ${(Math.floor(i / cols) / (rows - 1)) * 100}%`;
 const carPic = (m: CarModel) => cut('telefono-auto', 4, 7, PARKED.indexOf(m));
-const homePic = (e: Estate) => cut('telefono-case', 3, 4, ESTATES.indexOf(e));
-const TYPES = [['casa', 'Case'], ['dimora', 'Ville'], ['garage', 'Garage']] as const;
+const homePic = (e: Estate) => cut('telefono-case', 3, 5, ESTATES.indexOf(e));
+const TYPES = [['casa', 'Case'], ['dimora', 'Ville'], ['garage', 'Garage'], ['attivita', 'Attività']] as const;
+const LAWYER = 1000, SHIELD = 400, LAWYER_WAIT = 2, TIP = 500;
+const km = (m: number) => `${(m / 1000).toLocaleString('it-IT', { maximumFractionDigits: 1 })} km`;
+const span = (s: number) => (s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`);
+const hours = (h: number) => (h < 1 ? 'meno di un\'ora' : `${Math.ceil(h)} ore`);
+const dash = (n: number | undefined, f: (n: number) => string) => (n ? f(n) : '-');
 const LINE = 3.6; // secondi per battuta
 
 export class Phone {
@@ -135,7 +157,7 @@ export class Phone {
   }
 
   // ---------- messaggi e chiamate ----------
-  private message(w: Who, t: string, job?: string) {
+  message(w: Who, t: string, job?: string) {
     this.st.msgs.push({ w, t, h: this.host.hour(), ...(job ? { job } : {}) });
     if (this.st.msgs.length > 60) this.st.msgs.shift();
     if (job && !this.st.jobs.includes(job)) this.st.jobs.push(job);
@@ -192,6 +214,9 @@ export class Phone {
         this.calm = 0; this.st.done.push(b.id); this.save();
         if (b.call) this.startRing(b); else this.message(b.who, b.text!, b.job);
       }
+      // contatto appena sbloccato dalla storia: si presenta
+      const c = CONTACTS.find((q) => q.after && this.host.story.has(q.after) && !this.st.done.includes(q.who));
+      if (c && this.later.length === 0) { this.st.done.push(c.who); this.message(c.who, c.hello!); }
     }
     // lavoro in corso: arrivati al punto di partenza
     const m = this.job(this.st.job), p = this.host.pos();
@@ -233,7 +258,7 @@ export class Phone {
   private draw() {
     if (!this.open) return;
     this.acts = [];
-    const { s, a } = this.top, TITLE: Record<Screen['s'], string> = { home: '', msgs: 'Messaggi', chat: a ? WHO[a as Who]?.n : '', calls: 'Chiamate', jobs: 'Lavori', cars: 'Concessionaria', car: modelById(a ?? '')?.name ?? '', mine: 'Le tue auto', estates: 'Immobiliare', estate: estateById(a)?.n ?? '', bank: 'Banca', call: '' };
+    const { s, a } = this.top, TITLE: Record<Screen['s'], string> = { home: '', msgs: 'Messaggi', chat: a ? WHO[a as Who]?.n : '', calls: 'Chiamate', jobs: 'Lavori', cars: 'Concessionaria', car: modelById(a ?? '')?.name ?? '', mine: 'Le tue auto', estates: 'Immobiliare', estate: estateById(a)?.n ?? '', bank: 'Banca', call: '', people: 'Contatti', bring: WHO.nicolo.n, taxi: WHO.taxi.n, lawyer: WHO.avvocato.n, tips: WHO.merlo.n, records: 'Record' };
     this.el.querySelector('.ph-top b')!.textContent = eur(this.host.money());
     this.el.querySelector('.ph-top span')!.textContent = this.clock = time(this.host.hour());
     const head = TITLE[s] ? `<div class="ph-head"><button ${this.a(() => this.back())} aria-label="Indietro">${icon('left')}</button><b>${TITLE[s]}</b></div>` : '';
@@ -251,7 +276,7 @@ export class Phone {
     return `<div class="ph-clock"><b>${time(this.host.hour())}</b><small>Debito ${eur(this.host.bank.debt)}</small></div><div class="ph-apps">
       ${app('chat', 'Messaggi', '#2fae6a', () => this.go({ s: 'msgs' }), un)}${app('call', 'Chiamate', '#2f8fae', () => this.go({ s: 'calls' }), miss)}${app('star', 'Lavori', '#b8812a', () => this.go({ s: 'jobs' }))}
       ${app('car', 'Auto', '#c8166f', () => this.go({ s: 'cars' }))}${app('home', 'Case', '#7a4ab8', () => this.go({ s: 'estates' }))}${app('bank', 'Banca', '#3d6a50', () => this.go({ s: 'bank' }))}
-      ${app('map', 'Mappa', '#4a5668', () => { this.close(); this.host.openMap(); })}</div>`;
+      ${app('user', 'Contatti', '#a8543a', () => this.go({ s: 'people' }))}${app('trophy', 'Record', '#9a7a1c', () => this.go({ s: 'records' }))}${app('map', 'Mappa', '#4a5668', () => { this.close(); this.host.openMap(); })}</div>`;
   }
   private msgs() {
     const who = [...new Set([...this.st.msgs].reverse().map((m) => m.w))];
@@ -319,7 +344,7 @@ export class Phone {
     const E = this.host.estates, list = ESTATES.filter((e) => e.t === this.kind);
     if (!list.some((e) => e.id === this.pick)) this.pick = null;
     return `<div class="ph-tabs">${TYPES.map(([k, n]) => `<button class="${k === this.kind ? 'on' : ''}" ${this.a(() => { this.kind = k; this.redraw(); })}>${n}</button>`).join('')}</div>
-      <canvas class="ph-map"></canvas>` + list.map((e) => this.row({ pic: homePic(e), t: e.n, s: e.spots ? `${e.where} · ${e.spots} posti` : e.where, r: E.has(e.id) ? 'Tua' : eur(e.price), cls: (E.has(e.id) ? 'own ' : '') + (this.pick === e.id ? 'pick' : '') }, () => this.go({ s: 'estate', a: e.id }))).join('');
+      <canvas class="ph-map"></canvas>` + list.map((e) => this.row({ pic: homePic(e), t: e.n, s: e.day ? `Rende ${eur(e.day)} al giorno` : e.spots ? `${e.where} · ${e.spots} posti` : e.where, r: E.has(e.id) ? 'Tua' : eur(e.price), cls: (E.has(e.id) ? 'own ' : '') + (this.pick === e.id ? 'pick' : '') }, () => this.go({ s: 'estate', a: e.id }))).join('');
   }
   private drawMap() {
     const cv = this.body.querySelector<HTMLCanvasElement>('.ph-map')!, dpr = Math.min(2, devicePixelRatio), W = cv.clientWidth, H = cv.clientHeight;
@@ -338,7 +363,7 @@ export class Phone {
       g.fillStyle = '#0e0e11'; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill();
       g.fillStyle = mine ? '#49e58f' : '#ffc23d'; g.beginPath(); g.arc(x, y, 10, 0, 7); g.fill();
       if (e.id === this.pick) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 14, 0, 7); g.stroke(); }
-      g.fillStyle = '#17181c'; drawIcon(g, e.spots ? 'car' : 'home', x, y, 13);
+      g.fillStyle = '#17181c'; drawIcon(g, estateIcon(e), x, y, 13);
     }
     const [px, py] = at(me.x, me.z);
     if (px > 0 && px < W && py > 0 && py < H) { g.fillStyle = '#ff2d95'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 4.5, 0, 7); g.fill(); g.stroke(); }
@@ -353,17 +378,80 @@ export class Phone {
   }
   private estate(id: string) {
     const e = estateById(id)!, E = this.host.estates, F = this.host.fleet, own = E.has(id);
-    const does = e.spots ? [`${e.spots} posti auto`, 'Le auto dentro restano salvate', 'Si entra in auto o a piedi'] : ['Dormi e recuperi le forze', 'Armadio e frigo', 'Ci torni quando muori, se la scegli'];
+    const does = e.day ? [`Rende ${eur(e.day)} ogni giorno di gioco`, 'L\'incasso arriva da solo sul conto', 'Resta aperta a tutti, e la cassa non si rapina'] : e.spots ? [`${e.spots} posti auto`, 'Le auto dentro restano salvate', 'Si entra in auto o a piedi'] : ['Dormi e recuperi le forze', 'Armadio e frigo', 'Ci torni quando muori, se la scegli'];
     let h = `<i class="ph-photo" style="${homePic(e)}"></i><div class="ph-price">${own ? 'Tua' : eur(e.price)}</div><p class="ph-where">${e.where}</p><ul>${does.map((d) => `<li>${d}</li>`).join('')}</ul>`;
     if (!own) h += this.buy('buy', 'Compra', e.price, () => {
       this.host.pay(e.price, e.n); E.add(id); this.host.moved();
-      this.soon('case', `${e.n} è sua. ${e.spots ? 'Si fermi davanti alla serranda con l\'auto e può parcheggiare.' : 'La porta è aperta: buona permanenza.'}`);
+      this.soon('case', `${e.n} è sua. ${e.day ? 'Il primo incasso arriva fra un giorno, dallo Studio Contarin.' : e.spots ? 'Si fermi davanti alla serranda con l\'auto e può parcheggiare.' : 'La porta è aperta: buona permanenza.'}`);
       this.info = 'Comprata: è tua.'; this.redraw();
     });
+    else if (e.day) h += `<p class="ph-where">Prossimo incasso: ${eur(e.day)} fra ${hours(this.host.income.left(id, this.host.story.now))}</p>`;
     else if (e.spots) h += `<p class="ph-where">${F.parked.filter((c) => c.g === id).length} posti occupati su ${e.spots}</p>`;
     else if (E.live !== id) h += this.btnHtml('Vai a vivere qui', () => { E.moveIn(id); this.host.moved(); this.redraw(); });
     else h += '<p class="ph-where">Vivi qui</p>' + this.btnHtml('Torna a vivere da Nicolò', () => { E.moveIn(''); this.host.moved(); this.redraw(); }, 'dim');
     return h + this.btnHtml('Segna sulla mappa', () => this.mark(e.x, e.z, e.n), 'dim');
+  }
+
+  // ---------- contatti ----------
+  private people() {
+    return CONTACTS.map((c) => {
+      const w = WHO[c.who];
+      return this.host.story.has(c.after) ? this.row({ dot: w.c, t: w.n, s: c.does }, () => this.go({ s: c.s })) : this.row({ ic: 'lock', t: 'Contatto bloccato', s: 'Si sblocca andando avanti con la storia', cls: 'shut' });
+    }).join('');
+  }
+  /** chiama qualcuno: o parte, o dice perché no */
+  private ask(no: string | null, ok: string) { this.info = no ?? ok; this.redraw(); }
+  private bring() {
+    const F = this.host.fleet, wait = this.host.waiting();
+    if (wait) return `<p class="ph-empty">${wait.kind === 'nicolo' ? 'Sta arrivando con la tua auto.' : 'Hai già chiamato un taxi.'}</p>`;
+    if (!F.size) return '<p class="ph-empty">Non hai auto tue. Comprane una, o rubala e registrala in officina.</p>';
+    const one = (key: string, pic: CarModel, s: string, from: 'street' | 'parked', i: number) => this.row({ pic: carPic(pic), t: pic.name, s, cls: this.armed === key ? 'pick' : '' }, () => { this.armed = key; this.redraw(); }) + (this.armed === key
+      ? this.buy(key, '', BRING, () => this.ask(this.host.bring(from, i), `Arriva con la ${pic.name}. Aspettalo in strada.`)) : '');
+    const me = this.host.pos();
+    return `<p class="ph-where">Te la porta dove sei per ${eur(BRING)}. Quale?</p>` + F.street.map((c, i) => one('s' + i, c.model, `In strada, a ${km(Math.hypot(c.pos.x - me.x, c.pos.z - me.z))}`, 'street', i)).join('')
+      + F.parked.map((c, i) => one('p' + i, modelById(c.id)!, estateById(c.g)!.n, 'parked', i)).join('');
+  }
+  private taxi() {
+    const wait = this.host.waiting(), me = this.host.pos(), way = this.host.map.waypoint, live = estateById(this.host.estates.live);
+    if (wait) return `<p class="ph-empty">${wait.kind === 'nicolo' ? 'Aspetta prima Nicolò con la tua auto.' : wait.there ? 'Il taxi ti aspetta: sali.' : 'Il taxi sta arrivando.'}</p>` + (wait.kind === 'taxi' ? this.btnHtml('Disdici', () => { this.host.cancelTaxi(); this.ask(null, 'Corsa disdetta.'); }, 'dim') : '');
+    const list: { x: number; z: number; label: string; ic: IconName }[] = [
+      ...(way ? [{ x: way.x, z: way.z, label: way.label || 'Segnalino', ic: 'pin' as const }] : []),
+      ...(live ? [{ x: live.x, z: live.z, label: live.n, ic: 'home' as const }] : []),
+      { x: HOME.x, z: HOME.z, label: 'Casa di Nicolò', ic: 'home' }, { x: GARAGE.x, z: GARAGE.z, label: 'Officina Cozzi', ic: 'wrench' }, { x: 0, z: 0, label: 'Piazza di Mira', ic: 'pin' },
+    ];
+    const far = list.filter((d) => Math.hypot(d.x - me.x, d.z - me.z) > 120);
+    return (way ? '' : '<p class="ph-where">Per andare altrove, tocca prima un punto sulla mappa.</p>') + far.map((d, i) => {
+      const m = Math.hypot(d.x - me.x, d.z - me.z) * 1.3, price = fare(m), key = 't' + i;
+      return this.row({ ic: d.ic, dot: '#8a7a1c', t: d.label, s: km(m), r: eur(price), cls: this.armed === key ? 'pick' : '' }, () => { this.armed = key; this.redraw(); }) + (this.armed === key ? this.buy(key, '', price, () => this.ask(this.host.taxi({ x: d.x, z: d.z, label: d.label, price }), 'Arriva fra poco. Si paga salendo.')) : '');
+    }).join('') + this.btnHtml('Apri la mappa', () => { this.close(); this.host.openMap(); }, 'dim');
+  }
+  private lawyer() {
+    const S = this.host.story, n = this.host.stars(), wait = S.lawyerAt + LAWYER_WAIT - S.now;
+    const star = !n ? '<p class="ph-empty">Adesso non la cerca nessuno.</p>' : wait > 0 ? `<p class="ph-empty">Ha appena usato i suoi favori: riprova fra ${hours(wait)}.</p>`
+      : this.buy('star', `Togli una stella: ${eur(LAWYER * n)}`, LAWYER * n, () => { this.host.pay(LAWYER * n, WHO.avvocato.n); S.lawyerAt = S.now; S.save(); this.host.soften(); this.ask(null, n > 1 ? 'Una stella in meno.' : 'Non la cercano più.'); });
+    const fine = S.shield ? '<p class="ph-where">Tutela già pagata: vale per il prossimo arresto.</p>'
+      : this.buy('fine', `Tutela: ${eur(SHIELD)}`, SHIELD, () => { this.host.pay(SHIELD, WHO.avvocato.n); S.shield = true; S.save(); this.ask(null, 'Alla prossima multa ne paga un quarto.'); });
+    return `<h4>Ricercato</h4><p class="ph-where">Stelle adesso: ${n || 'nessuna'}</p>${star}<h4>Multe</h4><p class="ph-where">Al prossimo arresto la multa scende a un quarto.</p>${fine}`;
+  }
+  private tips() {
+    const S = this.host.story, t = S.tip;
+    if (t) return `<div class="ph-card"><small>Soffiata valida ancora ${hours(t.until - S.now)}</small><b>${t.n}</b><small>Bottino più alto del ${Math.round((TIP_BONUS - 1) * 100)}%</small></div>${this.btnHtml('Segna sulla mappa', () => this.mark(t.x, t.z, t.n))}`;
+    return `<p class="ph-where">Ti dice dove c'è più contante del solito: per un giorno, lì il bottino sale del ${Math.round((TIP_BONUS - 1) * 100)}%.</p>` + this.buy('tip', `Chiedi una soffiata: ${eur(TIP)}`, TIP, () => {
+      const q = this.host.askTip();
+      if (!q) { this.ask('Oggi non si muove niente. Riprova più tardi.', ''); return; }
+      this.host.pay(TIP, WHO.merlo.n); this.mark(q.x, q.z, q.n);
+    });
+  }
+
+  // ---------- record ----------
+  private records() {
+    const R = this.host.records.s, sport = JSON.parse(localStorage.getItem('gtm-sport') || '{}') as Record<string, number>, num = (n: number) => Math.floor(n).toLocaleString('it-IT');
+    const sec = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
+    const list = (t: string, rows: [string, string][]) => `<h4>${t}</h4>` + rows.map(([a, b]) => `<div class="ph-row"><span><b>${a}</b></span><u>${b}</u></div>`).join('');
+    return list('Colpi riusciti', [['Negozi', num(R.shops)], ['Banche', num(R.banks)], ['Gioiellerie', num(R.jewels)], ['Colpo migliore', eur(R.best)], ['Bottino in tutto', eur(R.loot)]])
+      + list('Sport', [['400 metri', dash(sport['400'], sec)], ['50 metri a nuoto', dash(sport['50'], sec)], ['Gol in una partita', dash(sport.gol, num)], ['Canestri di fila', dash(sport.basket, num)], ['Trick in skate', dash(sport.skate, (n) => `${num(n)} punti`)]])
+      + list('Polizia', [['Stelle, massimo', num(R.stars)], ['Fughe riuscite', num(R.escapes)], ['Arresti', num(R.arrests)]])
+      + list('In giro', [['Tempo di gioco', span(R.time)], ['A piedi', km(R.walk)], ['Alla guida', km(R.drive)], ['Velocità massima', `${num(R.top)} km/h`], ['Auto rubate', num(R.stolen)], ['Corse in taxi', num(R.rides)], ['Morti', num(R.deaths)]]);
   }
 
   // ---------- banca ----------

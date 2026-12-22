@@ -24,7 +24,7 @@ if (what !== 'case') {
 }
 if (what !== 'auto') {
   // da dove si fotografa: distanza dalla porta, spostamento di lato, altezza
-  const FROM: Record<string, [number, number, number]> = { dimora: [21, 7, 3.4], garage: [10, 4, 2.6], casa: [15, 6, 3] };
+  const FROM: Record<string, [number, number, number]> = { dimora: [21, 7, 3.4], garage: [10, 4, 2.6], casa: [15, 6, 3], attivita: [11, 4, 2.6] };
   // eccezioni: alberi o fontane davanti
   const OWN: Record<string, [number, number, number]> = { taglio: [10, -3, 2.6], lanza: [21, 2, 3.4], swift: [21, 2, 3.4] };
   const shots: string[] = [];

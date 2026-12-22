@@ -127,6 +127,16 @@ export class Car {
     this.sync(0);
   }
 
+  /** spostata da un autista (npc/rides.ts): niente fisica, ma ruote, sterzo e ingombro si aggiornano */
+  glide(x: number, z: number, heading: number, v: number, dt: number) {
+    this.yawRate = dt > 0 ? (heading - this.heading) / dt : 0;
+    this.pos.x = x; this.pos.z = z; this.heading = heading;
+    this.vel.set(Math.sin(heading) * v, Math.cos(heading) * v);
+    const st = v > 0.5 ? Math.atan((this.yawRate * (this.model.axles[1] - this.model.axles[0])) / v) : 0;
+    this.steer += (THREE.MathUtils.clamp(st, -0.6, 0.6) - this.steer) * Math.min(1, dt * 8);
+    this.sync(dt);
+  }
+
   get speed() { return this.vel.x * Math.sin(this.heading) + this.vel.y * Math.cos(this.heading); }
 
   update(dt: number, input: DriveInput | null, world: ChunkManager) {

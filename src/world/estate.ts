@@ -1,9 +1,9 @@
-// Immobili in vendita: case, ville e garage, tutti edifici veri della mappa. Si comprano dal telefono (ui/phone.ts).
+// Immobili in vendita: case, ville, garage e attività (negozi veri, aperti a tutti anche prima di comprarli), tutti edifici veri della mappa. Si comprano dal telefono (ui/phone.ts).
 // `room` è l'interno (homes.ts, condiviso da più case), `spots` i posti auto, `b` la pianta (per l'ingresso anche a blocco non caricato).
 import type { BuildingData } from './buildings';
 
 export type Room = 'bilocale' | 'casa' | 'attico' | 'dimora' | 'garage';
-export interface Estate { id: string; t: 'casa' | 'dimora' | 'garage'; n: string; where: string; price: number; room: Room; spots: number; cx: number; cz: number; x: number; z: number; at?: 1; b: BuildingData }
+export interface Estate { id: string; t: 'casa' | 'dimora' | 'garage' | 'attivita'; /** attività: che negozio è, e quanto rende ogni giorno di gioco */ shop?: 'bar' | 'lavanderia' | 'officina'; day?: number; n: string; where: string; price: number; room: Room; spots: number; cx: number; cz: number; x: number; z: number; at?: 1; b: BuildingData }
 export const ESTATES: Estate[] = [
   { id: 'centro', t: 'casa', n: 'Bilocale in centro', where: 'Mira, dietro la piazza', price: 18000, room: 'bilocale', spots: 0, cx: 48.1, cz: -57.5, x: 48.2, z: -49.5, b: { p: [54.8,-62,55.2,-50.2,41.2,-48.7,40.3,-60.5,46.1,-60.9,46.4,-57.9,50.7,-58.4,50.3,-61.8], h: 9.7, l: 3, k: 'res', r: '', c: 0 } },
   { id: 'gambarare', t: 'casa', n: 'Casa ai Gambarare', where: 'Gambarare, tra i campi', price: 26000, room: 'bilocale', spots: 0, cx: 1576.3, cz: 1305.6, x: 1575.1, z: 1301.9, b: { p: [1583.1,1307.4,1572,1311,1569.6,1303.7,1580.6,1300.1], h: 6.6, l: 2, k: 'res', r: '', c: 0 } },
@@ -16,6 +16,9 @@ export const ESTATES: Estate[] = [
   { id: 'box2', t: 'garage', n: 'Garage in centro', where: 'Mira, a due passi dalla piazza', price: 9000, room: 'garage', spots: 2, cx: -40.3, cz: -53.1, x: -40.3, z: -55.3, b: { p: [-44.4,-55,-36.2,-55.6,-36.1,-51.2,-44.3,-50.5], h: 3.5, l: 1, k: 'res', r: '', c: 0 } },
   { id: 'box4', t: 'garage', n: 'Garage a Oriago', where: 'Oriago, vicino a Nicolò', price: 24000, room: 'garage', spots: 4, cx: 3104.3, cz: -1744.8, x: 3099.5, z: -1744.4, b: { p: [3101,-1749.6,3113.7,-1751.3,3115.3,-1740.6,3102.3,-1738.7,3102.1,-1740.6,3100.1,-1740.3,3098.9,-1748.6,3101,-1749], h: 6.6, l: 2, k: 'res', r: '', c: 0 } },
   { id: 'box8', t: 'garage', n: 'Rimessa a Malcontenta', where: 'Malcontenta, zona industriale', price: 55000, room: 'garage', spots: 8, cx: 5756.1, cz: -897.8, x: 5749.6, z: -915.6, b: { p: [5743.5,-914.4,5755.8,-916.9,5756.6,-912.9,5760.1,-913.6,5766.7,-881.2,5758.3,-879.6,5757.7,-882.7,5750.3,-881.2], h: 8.5, l: 1, k: 'ind', r: '', c: 0 } },
+  { id: 'lavanderia', t: 'attivita', shop: 'lavanderia', day: 1400, n: 'Lavanderia Bollicine', where: 'Mira Taglio, vicino alla riva', price: 20000, room: 'garage', spots: 0, cx: 600, cz: -266.7, x: 589.5, z: -265.4, b: { p: [594.3,-269.8,607.8,-271.4,608.3,-266.5,608.8,-261.9,607.3,-261.8,590.1,-259.9,588.9,-270.8,594.2,-271.4], h: 6.6, l: 2, k: 'res', r: '', c: 0 } },
+  { id: 'bar', t: 'attivita', shop: 'bar', day: 2600, n: 'Bar Al Traghetto', where: 'Mira, a due strade dalla piazza', price: 36000, room: 'garage', spots: 0, cx: -210.6, cz: 151.8, x: -212.3, z: 159.1, b: { p: [-215.3,143.1,-202.4,146.2,-205.8,160.6,-218.8,157.5], h: 6.6, l: 2, k: 'res', r: '', c: 0 } },
+  { id: 'officina', t: 'attivita', shop: 'officina', day: 5200, n: 'Officina Tre Ponti', where: 'Borbiago, sulla strada per Oriago', price: 70000, room: 'garage', spots: 0, cx: 2350.7, cz: -2437.3, x: 2347.2, z: -2441.9, b: { p: [2344.4,-2430.4,2341,-2439.7,2353.4,-2444.1,2354.5,-2440.9,2356.7,-2434.9,2354.1,-2434], h: 6.6, l: 2, k: 'res', r: '', c: 0 } },
 ];
 export const estateById = (id?: string | null) => ESTATES.find((e) => e.id === id);
 

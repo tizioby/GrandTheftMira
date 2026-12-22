@@ -25,6 +25,7 @@ const STYLE: Record<string, Style> = {
   farmacia: { f: 0x15803f, fg: '#ffffff', t: 0xdfe6e2, aw: null, tile: TILE.V_PHARM, font: SANS, label: 'FARMACIA' },
   tabacchi: { f: 0x1c2a4c, fg: '#ffffff', t: 0x8f8a7c, aw: [0x1c2a4c, 0x1c2a4c], tile: TILE.V_TABAC, font: SANS, label: 'TABACCHI' },
   negozio: { f: 0x3b2a4a, fg: '#f3ead2', t: 0x6a6258, aw: [0x6a4a86, 0xe9e2ee], tile: TILE.V_GOODS, font: SLIM, label: 'NEGOZIO' },
+  lavanderia: { f: 0x1f6f9c, fg: '#ffffff', t: 0xdfe6e8, aw: [0x3a9ac4, 0xf2f6f8], tile: TILE.V_GOODS, font: SANS, label: 'LAVANDERIA' },
   vestiti: { f: 0x26242a, fg: '#f6f1ea', t: 0x26242a, aw: null, tile: TILE.V_CLOTH, font: SLIM, label: 'ABBIGLIAMENTO' },
   parrucchiere: { f: 0x2a5a6b, fg: '#ffffff', t: 0xdfe6e8, aw: null, tile: TILE.V_HAIR, font: SLIM, label: 'PARRUCCHIERE' },
   armeria: { f: 0x3a3a22, fg: '#e8dcae', t: 0x2c2b1c, aw: null, tile: TILE.V_GUNS, font: SERIF, label: 'ARMERIA' },

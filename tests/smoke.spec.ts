@@ -632,3 +632,63 @@ test('telefono: messaggio, auto, garage, casa e rata comprati e ancora lì al ri
   expect(s).toEqual({ own: ['centro', 'box2'], garage: ['vento'], strada: ['doge'], debt: 75000, money: 200000 - 18000 - 9000 - 4200 - 5000 });
   expect(errors).toEqual([]);
 });
+
+test('telefono, servizi: attività con incasso, contatti sbloccati dalla storia, avvocato e record salvati', async ({ page, isMobile }) => {
+  test.setTimeout(150000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  const ready = () => page.waitForFunction(() => (window as any).__gtm?.frames > 20 && !(window as any).__gtm.three.world.pending);
+  await ready();
+  await page.evaluate(() => (window as any).__gtm.three.santiago.addMoney(50000, 'Prova'));
+  if (isMobile) await page.locator('.ph-btn').tap(); else await page.keyboard.press('KeyT');
+  const app = async (n: string) => { if (await page.locator('.ph-apps').count() === 0) await page.locator('.ph-home').click(); await page.locator('.ph-apps button', { hasText: n }).click(); };
+  const buy = async (t: string) => { await page.locator('.ph-go', { hasText: t }).first().click(); await page.locator('.ph-go', { hasText: 'Conferma' }).first().click(); };
+  // attività: comprata, e dopo un giorno di gioco arriva l'incasso
+  await app('Case'); await page.locator('.ph-tabs button', { hasText: 'Attività' }).click(); await page.locator('.ph-row', { hasText: 'Lavanderia' }).click(); await buy('Compra');
+  const money = () => page.evaluate(() => (window as any).__gtm.three.santiago.money);
+  expect(await money()).toBe(30000);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { const t = (window as any).__gtm.three; for (let i = 0; i < 5; i++) t.story.tick((t.env.hour = (t.env.hour + 4.9) % 24)); });
+  await expect.poll(money).toBe(31400);
+  // contatti: due bloccati finché la storia non arriva lì
+  await app('Contatti');
+  await expect(page.locator('.ph-row.shut')).toHaveCount(2);
+  await page.evaluate(() => { const t = (window as any).__gtm.three; t.story.finish('m05'); t.story.finish('m06'); t.police.raise(3, t.santiago.pos.x, t.santiago.pos.z); });
+  await app('Contatti');
+  await expect(page.locator('.ph-row.shut')).toHaveCount(0);
+  await page.locator('.ph-row', { hasText: 'Renier' }).click(); await buy('Togli una stella');
+  expect(await page.evaluate(() => (window as any).__gtm.three.police.stars)).toBe(2);
+  expect(await money()).toBe(28400);
+  await buy('Tutela');
+  await page.evaluate(() => { const t = (window as any).__gtm.three; t.police.reset(); t.records.take(500); t.records.out('bar'); });
+  await page.reload();
+  await ready();
+  const s = await page.evaluate(() => { const t = (window as any).__gtm.three; return { own: t.estates.has('lavanderia'), done: t.story.done, shield: t.story.shield, shops: t.records.s.shops, best: t.records.s.best, stars: t.records.s.stars }; });
+  expect(s).toEqual({ own: true, done: ['m05', 'm06'], shield: true, shops: 1, best: 500, stars: 3 });
+  expect(errors).toEqual([]);
+});
+
+test('taxi e Nicolò: arrivano guidando, si sale, si salta il tragitto e si scende a destinazione', async ({ page }) => {
+  test.setTimeout(200000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.waitForFunction(() => (window as any).__gtm?.frames > 20 && !(window as any).__gtm.three.world.pending);
+  await page.evaluate(() => { const t = (window as any).__gtm.three; t.santiago.addMoney(1000, 'Prova'); t.rides.order({ x: 3770, z: -1650, label: 'Oriago', price: 70 }); });
+  await page.waitForFunction(() => (window as any).__gtm.three.rides.waiting?.there, null, { timeout: 90000 });
+  await page.evaluate(() => { const t = (window as any).__gtm.three, p = t.rides.coming.exitPoint(-1); t.santiago.place(p.x, p.z, 0); });
+  await page.waitForTimeout(300);
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => (window as any).__gtm.three.rides.taxi);
+  expect(await page.evaluate(() => (window as any).__gtm.three.santiago.money)).toBe(930);
+  await page.waitForFunction(() => Math.abs((window as any).__gtm.three.rides.taxi.speed) > 3, null, { timeout: 40000 });
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => !(window as any).__gtm.three.rides.taxi, null, { timeout: 60000 });
+  const d = await page.evaluate(() => { const t = (window as any).__gtm.three; return Math.hypot(t.santiago.pos.x - 3770, t.santiago.pos.z + 1650); });
+  expect(d).toBeLessThan(60);
+  // un'auto rimasta a Mira, riportata da Nicolò
+  await page.evaluate(() => { const t = (window as any).__gtm.three, m = t.car.model; const c = t.fleet.buyStreet(m, 0xff0000, 0, 0, 0); t.rides.bring(() => c); });
+  await page.waitForFunction(() => { const t = (window as any).__gtm.three, c = t.fleet.street[0]; return !t.rides.waiting && !c.controlled && Math.hypot(c.pos.x - t.santiago.pos.x, c.pos.z - t.santiago.pos.z) < 45; }, null, { timeout: 90000 });
+  expect(errors).toEqual([]);
+});

@@ -32,13 +32,17 @@ import { pointInPoly as insidePoly } from './world/geo';
 import { Items, itemById, ITEMS } from './player/items';
 import { Wheel, ITEM_ICON } from './ui/wheel';
 import { Garage } from './ui/garage';
-import { HOME, GARAGE, STATION, placeDoor } from './world/places';
+import { HOME, GARAGE, STATION, placeDoor, type Place } from './world/places';
 import { Arrest } from './world/arrest';
-import { Estates, estateById } from './world/estate';
+import { ESTATES, Estates, estateById } from './world/estate';
 import { Fleet } from './vehicle/fleet';
 import { CarPhoto } from './vehicle/photo';
 import { Phone } from './ui/phone';
 import { Bank } from './story/bank';
+import { Story } from './story/progress';
+import { Income } from './story/income';
+import { Records } from './story/records';
+import { BRING, Rides } from './npc/rides';
 import { icon } from './ui/icons';
 import { StoreMenu } from './ui/store';
 import { MainMenu } from './ui/mainmenu';
@@ -117,7 +121,7 @@ onSettingsChange(() => {
 
 const debug = { frames: 0, chunks: 0, calls: 0, tris: 0, inside: false, driving: false, fps: 0 };
 (window as any).__gtm = debug;
-Object.defineProperty(debug, 'three', { value: { camera, env, get follow() { return follow; }, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get police() { return police; }, get play() { return play; }, get heist() { return heist; }, get weapons() { return weapons; }, get interior() { return interior; }, get items() { return items; }, get arrest() { return arrest; }, get store() { return store; }, get phone() { return phone; }, get fleet() { return fleet; }, get estates() { return estates; }, get bank() { return bank; }, get carPhoto() { return carPhoto; } }, enumerable: false });
+Object.defineProperty(debug, 'three', { value: { camera, env, get follow() { return follow; }, scene, renderer, santiago, world, props, input, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get police() { return police; }, get play() { return play; }, get heist() { return heist; }, get weapons() { return weapons; }, get interior() { return interior; }, get items() { return items; }, get arrest() { return arrest; }, get store() { return store; }, get phone() { return phone; }, get fleet() { return fleet; }, get estates() { return estates; }, get bank() { return bank; }, get rides() { return rides; }, get story() { return story; }, get records() { return records; }, get mapData() { return mapData; }, get inside() { return inside; }, get carPhoto() { return carPhoto; } }, enumerable: false });
 
 // auto: quella guidata (car), l'ultima guidata (myCar, segnata sulla minimappa), traffico e parcheggiate
 const vehicles = new Vehicles(world, props);
@@ -133,19 +137,19 @@ const wanted = new WantedHud(hud);
 const eye = new Eye(hud);
 people.onDeath = (p) => { heist.provoke(); police.crime(p.cop || p.officer ? 'agente ucciso' : 'omicidio', p.pos.x, p.pos.z); };
 people.onHurt = (p) => { heist.provoke(); police.crime(p.cop || p.officer ? 'agente' : 'aggressione', p.pos.x, p.pos.z, p); };
-police.onClear = () => showToast('Li hai seminati');
+police.onClear = () => { showToast('Li hai seminati'); records.add('escapes'); };
 police.onBusted = () => busted();
 const weapons = new Weapons(hud, canvas, input.touch);
 scene.add(weapons.fx, people.fx);
 weapons.setMoney(santiago.money);
 /** soldi che entrano o escono: contatore e movimenti della banca */
-const bank = new Bank();
+const bank = new Bank(), story = new Story(), records = new Records();
 santiago.onMoney = (n, why) => bank.log(n, why, env.hour);
 const cash = (n: number, why: string) => { santiago.addMoney(n, why); weapons.setMoney(santiago.money, n); };
 const shopName = () => (interior.shop ? interior.shop.shop.n || SHOP_NAME[interior.shop.shop.t] || 'Negozio' : 'Negozio');
 people.onMoney = (n, p) => {
   cash(n, inside && p.register ? `Cassa: ${shopName()}` : 'Contanti presi');
-  if (p.register) heist.provoke();
+  if (p.register) { heist.provoke(); records.take(n); }
   if (p.alive) police.crime(p.register ? 'rapina' : 'aggressione', p.pos.x, p.pos.z, p);
   // il negoziante ha svuotato la cassa
   if (p.register && interior.shop) { robbed[shopKey(interior.shop)] = Date.now(); localStorage.setItem('gtm-rapine', JSON.stringify(robbed)); showToast(`Rapina: € ${n.toLocaleString('it-IT')}`); }
@@ -301,7 +305,7 @@ let inside = false;
 // banche e gioiellerie: guardie, allarme, caveau, vetrine
 const heist = new Heist(hud, interior, people, police);
 heist.onToast = (t) => showToast(t);
-heist.onMoney = (n) => cash(n, `Colpo: ${shopName()}`);
+heist.onMoney = (m) => { const n = Math.round(m * story.bonus(interior.shop!.x, interior.shop!.z)); cash(n, `Colpo: ${shopName()}`); records.take(n); };
 heist.onHit = () => { robbed[shopKey(interior.shop!)] = Date.now(); localStorage.setItem('gtm-rapine', JSON.stringify(robbed)); };
 let insideCar = false;
 const fade = document.createElement('div'); fade.className = 'fade'; document.body.appendChild(fade);
@@ -319,7 +323,7 @@ async function transition(change: () => void) {
   catch (e) { console.error('cambio di scena non riuscito', e); }
   finally { fade.classList.remove('on'); busy = false; }
 }
-const SHOP_NAME: Record<string, string> = { bar: 'Bar', ristorante: 'Ristorante', alimentari: 'Alimentari', farmacia: 'Farmacia', tabacchi: 'Tabacchi', negozio: 'Negozio', vestiti: 'Abbigliamento', parrucchiere: 'Parrucchiere', armeria: 'Armeria', officina: 'Officina', banca: 'Banca', gioielleria: 'Gioielleria' };
+const SHOP_NAME: Record<string, string> = { bar: 'Bar', ristorante: 'Ristorante', alimentari: 'Alimentari', farmacia: 'Farmacia', tabacchi: 'Tabacchi', negozio: 'Negozio', vestiti: 'Abbigliamento', parrucchiere: 'Parrucchiere', armeria: 'Armeria', officina: 'Officina', banca: 'Banca', gioielleria: 'Gioielleria', lavanderia: 'Lavanderia' };
 /** negozio dentro la galleria: dove si torna uscendo */
 let mall: { shop: ShopDoor; x: number; y: number; z: number; heading: number } | null = null;
 function enterShop(shop: ShopDoor, fromMall = false) {
@@ -357,6 +361,7 @@ function exitDoor() {
   return interior.exits.length ? interior.exits.reduce((a, b) => (d(b) < d(a) ? b : a)).out : interior.shop!;
 }
 function exitShop() {
+  records.out(interior.shop?.shop.t ?? '');
   if (mall) {
     const m = mall;
     mall = null;
@@ -470,6 +475,7 @@ store.onClose = () => syncItem();
 const cheat = { god: false, stamina: false };
 function teleport(x: number, z: number, heading: number) {
   if (inside) { showToast('Esci prima dal negozio'); return; }
+  rides.end();
   play.stop();
   pause.toggle(false);
   if (car) car.place(x, z, heading); else santiago.place(x, z, heading);
@@ -494,6 +500,7 @@ pause.setCheats([
   { label: 'Togli le stelle', sub: 'la polizia smette di cercarti', run: () => { police.clear(); showToast('Non sei più ricercato'); } },
   { label: 'Trapano', sub: 'per i caveau delle banche', run: () => { buyDrill(); showToast('Hai il trapano'); } },
   { label: 'Disturbatore', sub: 'spegne gli allarmi dalla centralina', run: () => { giveJammer(); showToast('Hai il disturbatore'); } },
+  { label: 'Sblocca i contatti', sub: 'avvocato e informatore, nella storia dopo le missioni 5 e 6', run: () => { story.finish('m05'); story.finish('m06'); showToast('Contatti sbloccati'); } },
   { label: 'Azzera le rapine', sub: 'le casse tornano piene', run: () => { for (const k of Object.keys(robbed)) delete robbed[k]; localStorage.removeItem('gtm-rapine'); showToast('Casse riempite'); } },
 ]);
 /** cose con cui si interagisce negli interni */
@@ -522,15 +529,18 @@ function usePoint(id: string, i = 0) {
   else useHome(id);
 }
 // rapine: ogni negozio ha un incasso; rapinato, la cassa resta vuota per 15 minuti
-const TILL: Record<string, [number, number]> = { bar: [150, 350], ristorante: [200, 500], alimentari: [300, 700], farmacia: [400, 900], tabacchi: [300, 800], vestiti: [400, 1000], armeria: [800, 1500], parrucchiere: [150, 300], banca: [2000, 5000], gioielleria: [800, 1500], negozio: [250, 600] };
+const TILL: Record<string, [number, number]> = { bar: [150, 350], ristorante: [200, 500], alimentari: [300, 700], farmacia: [400, 900], tabacchi: [300, 800], vestiti: [400, 1000], armeria: [800, 1500], parrucchiere: [150, 300], lavanderia: [150, 350], banca: [2000, 5000], gioielleria: [800, 1500], negozio: [250, 600] };
 const robbed: Record<string, number> = JSON.parse(localStorage.getItem('gtm-rapine') || '{}');
 const shopKey = (d: ShopDoor) => `${Math.round(d.x)},${Math.round(d.z)}`;
+/** attività di Santiago in questo negozio */
+const myShop = (d: ShopDoor) => ESTATES.find((e) => e.day && estates.has(e.id) && Math.hypot(e.x - d.x, e.z - d.z) < 6);
 function tillFor(d: ShopDoor) {
+  if (myShop(d)) return 0;
   if (Date.now() - (robbed[shopKey(d)] ?? 0) < 15 * 60 * 1000) return 0;
   const [a, b] = TILL[d.shop.t] ?? TILL.negozio;
-  return Math.round((a + Math.random() * (b - a)) / 10) * 10;
+  return Math.round(((a + Math.random() * (b - a)) * story.bonus(d.x, d.z)) / 10) * 10;
 }
-people.onEmptyTill = () => showToast('La cassa è vuota: torna più tardi');
+people.onEmptyTill = () => showToast(interior.shop && myShop(interior.shop) ? 'È il tuo locale: gli incassi ti arrivano sul conto' : 'La cassa è vuota: torna più tardi');
 /** frigo, armadio, letto e sigarette di casa */
 function useHome(id: string) {
   if (id === 'armadio') { pause.openWardrobe(); return; }
@@ -547,6 +557,7 @@ let jailed = false;
 const arrest = new Arrest(santiago, people, interior, input.touch);
 function busted() {
   if (santiago.dead) return;
+  rides.reset(); records.add('arrests'); records.fail();
   jailed = true; santiago.dead = true; deadT = 0;
   if (wheel.open) wheel.hide(false);
   // in auto: lo tirano giù accanto alla portiera
@@ -586,22 +597,24 @@ arrest.onFree = () => {
   jailed = false; santiago.dead = false; heist.enter();
   document.body.classList.remove('cine-on');
   follow.yaw = 0.6 + Math.PI; /* verso la porta della cella */ follow.snap();
-  const fine = Math.min(2000, Math.round(santiago.money * 0.1));
+  const full = Math.min(2000, Math.round(santiago.money * 0.1)), helped = story.shield && full > 0, fine = helped ? Math.round(full / 4) : full;
+  if (helped) { story.shield = false; story.save(); }
   setTimeout(() => {
     if (!inside || interior.shop !== stationDoor) return;
     arrest.open();
     if (fine > 0) cash(-fine, 'Multa');
-    showToast(fine > 0 ? `Puoi andare: multa di € ${fine.toLocaleString('it-IT')}` : 'Puoi andare');
+    showToast(fine > 0 ? `Puoi andare: multa di € ${fine.toLocaleString('it-IT')}${helped ? ', ridotta dall\'avvocato' : ''}` : 'Puoi andare');
   }, 1600);
 };
 /** risveglio a casa, accanto al letto (dopo la morte) */
 function wakeAtHome() {
   transition(() => {
+    rides.reset();
     if (car) { carCard.hide(); santiago.root.removeFromParent(); car = null; driving = false; follow.setMode(false); }
     if (inside) people.leaveShop();
     heist.leave(); mall = null;
     police.reset();
-    const live = estateById(estates.live), home = live ? placeDoor(live) : homeDoor;
+    const live = estateById(estates.live), home = live ? placeDoor(live as Place) : homeDoor;
     interior.build(home);
     people.enterShop(interior);
     inside = true;
@@ -634,7 +647,7 @@ function hazards(dt: number) {
     }
   }
   if (santiago.health <= 0 && !santiago.dead) {
-    santiago.dead = true; deadT = 0;
+    santiago.dead = true; deadT = 0; records.add('deaths'); records.fail();
     deathEl.innerHTML = '<b>and nothing</b>'; deathEl.classList.add('on');
     if (wheel.open) wheel.hide(false);
   }
@@ -666,10 +679,15 @@ function bailOut() {
   hurtCool = 2; // l'auto che se ne va non lo investe
   follow.setMode(false);
 }
+/** auto già usate: il furto si conta una volta sola */
+const used = new WeakSet<Car>();
 function toggleCar(target?: Car) {
+  if (target && rides.enter(target)) return;
   if (!driving && target) {
     if (santiago.tumbleT >= 0) return; // prima si rialza
     driving = true;
+    if (!target.owned && !used.has(target)) records.add('stolen');
+    used.add(target);
     car = myCar = target;
     // auto di servizio ferma, con la polizia in giro
     if (target.controlled) police.stolen(target);
@@ -694,6 +712,59 @@ function toggleCar(target?: Car) {
   follow.setMode(driving);
 }
 
+// autisti chiamati dal telefono: Nicolò con un'auto, e il taxi
+const rides = new Rides({
+  vehicles, world, pos: () => santiago.pos, people: () => people.positions(),
+  toast: (t) => showToast(t), text: (w, t) => phone.message(w, t),
+  handOver: (c) => {
+    const p = c.exitPoint(1);
+    people.addNicolo(p.x, p.z, c.heading + Math.PI / 2);
+    fleet.touch(c); showToast(`Nicolò ti ha portato la ${c.model.name}`);
+  },
+  spot: () => { const s = world.findRoadSpot(santiago.pos.x, santiago.pos.z, 9); return s && s.d < 90 ? s : null; },
+  board: (c) => {
+    phone.close();
+    driving = true; car = c;
+    c.root.add(santiago.root);
+    // passeggero: accanto al posto di guida
+    santiago.root.position.set(-c.seat.x, c.seat.y, c.seat.z); santiago.root.rotation.set(0, 0, 0);
+    santiago.play('Sitting_Idle_Loop', 0.15, 1, true);
+    follow.setMode(true); records.add('rides');
+    showToast(input.touch ? 'In viaggio' : 'In viaggio. E: salta il tragitto');
+  },
+  leave: (c) => {
+    driving = false; car = null; carCard.hide(); follow.setMode(false);
+    // scende dal lato del marciapiede
+    let p = c.exitPoint(-1);
+    if (world.obstaclesNear(p.x, p.z, 0.4).some((o) => o !== c.rect && insidePoly(p.x, p.z, o))) p = c.exitPoint(1);
+    scene.add(santiago.root); santiago.place(p.x, p.z, c.heading);
+  },
+  pay: (n, why) => { if (n > santiago.money) return false; cash(-n, why); return true; },
+  // schermo nero finché la zona d'arrivo non è costruita
+  cut: (change) => void (async () => {
+    busy = rushing = true; fade.classList.add('on');
+    await new Promise((r) => setTimeout(r, 300));
+    change(); follow.snap();
+    const t0 = performance.now();
+    do await new Promise((r) => setTimeout(r, 200)); while (world.pending && performance.now() - t0 < 6000);
+    rushing = false; follow.snap(); fade.classList.remove('on'); busy = false;
+  })(),
+});
+// incassi delle attività: ogni 24 ore di gioco, col messaggio dello studio
+const income = new Income(estates);
+const collect = () => income.update(story.now, (e, n) => { cash(n, `Incasso: ${e.n}`); phone.message('conti', `${e.n}: incasso di oggi € ${n.toLocaleString('it-IT', { useGrouping: 'always' } as object)}, già sul conto.`); });
+/** l'informatore sceglie un posto non rapinato da poco: metà delle volte una banca o una gioielleria */
+function newTip() {
+  const p = inside && interior.shop ? interior.shop : santiago.pos, hit = Object.entries(robbed).filter(([, t]) => Date.now() - t < CLOSED_MIN * 60000).map(([k]) => k.split(',').map(Number));
+  const all = mapData.shops.filter((s) => s.t in TILL && !hit.some(([x, z]) => Math.hypot(x - s.x, z - s.z) < 8) && !ESTATES.some((e) => e.day && Math.hypot(e.x - s.x, e.z - s.z) < 8));
+  const rich = all.filter((s) => isSecure(s.t)), near = all.filter((s) => !isSecure(s.t) && Math.hypot(s.x - p.x, s.z - p.z) < 2500);
+  const list = rich.length && (!near.length || Math.random() < 0.5) ? rich : near;
+  if (!list.length) return null;
+  const s = list[Math.floor(Math.random() * list.length)];
+  story.tip = { n: s.n || SHOP_NAME[s.t] || 'Negozio', t: s.t, x: s.x, z: s.z, until: story.now + 24 }; story.save();
+  return story.tip;
+}
+
 const camDir = new THREE.Vector3();
 const timer = new THREE.Timer();
 // menu principale: all'avvio (tranne ?gioca nei test o dopo Nuova partita) e dal menu pausa
@@ -708,13 +779,13 @@ pause.onMenu = () => { pause.toggle(false); if (wheel.open) wheel.hide(false); m
 const carPhoto = new CarPhoto(env.mix.indoor);
 let snap: (() => void) | null = null;
 const phone = new Phone(hud, {
-  touch: input.touch, bank, estates, fleet, map: mapData,
+  touch: input.touch, bank, estates, fleet, map: mapData, story, income, records,
   money: () => santiago.money,
   pay: (n, why) => cash(-n, why),
   hour: () => env.hour,
   pos: () => (inside && interior.shop ? interior.shop : car ? car.pos : santiago.pos),
-  ready: () => ready && !santiago.dead && !busy && !arrest.on && !menu.open && !pause.open && !fullMap.open && !store.open && !inGarage && !play.riding && !santiago.swimming && !heist.jamming && !portrait.matches && !(car && Math.abs(car.speed) > 3),
-  denied: () => { if (car && Math.abs(car.speed) > 3) showToast('Fermati per usare il telefono'); },
+  ready: () => ready && !santiago.dead && !busy && !arrest.on && !menu.open && !pause.open && !fullMap.open && !store.open && !inGarage && !play.riding && !santiago.swimming && !heist.jamming && !portrait.matches && !(car && car !== rides.taxi && Math.abs(car.speed) > 3),
+  denied: () => { if (car && car !== rides.taxi && Math.abs(car.speed) > 3) showToast('Fermati per usare il telefono'); },
   openMap: () => (inside ? showToast('Esci per aprire la mappa') : openMap()),
   photo: (m, paint, out) => { snap = () => carPhoto.shoot(renderer, m, paint, out); },
   deliver: (m, paint) => {
@@ -725,6 +796,26 @@ const phone = new Phone(hud, {
     fleet.buyStreet(m, paint, s.x - Math.cos(s.heading) * o, s.z + Math.sin(s.heading) * o, s.heading);
     return null;
   },
+  bring: (from, i) => {
+    if (inside) return 'Esci in strada, poi chiamalo.';
+    if (car) return 'Scendi dall\'auto, poi chiamalo.';
+    if (police.stars) return 'Con la polizia in giro Nicolò non si muove.';
+    const c = from === 'street' ? fleet.street[i] : null, d = from === 'parked' ? fleet.parked[i] : null;
+    if (!c && !d) return 'Questa auto non c\'è più.';
+    if (c && Math.hypot(c.pos.x - santiago.pos.x, c.pos.z - santiago.pos.z) < 60) return 'È già qui vicino: guarda sulla mappa.';
+    cash(-BRING, 'Nicolò ti porta l\'auto');
+    rides.bring(() => (c ? (fleet.street.includes(c) ? c : null) : fleet.parked.includes(d!) ? fleet.take(d!.g!, d!.s!, santiago.pos.x, santiago.pos.z, 0) : null));
+    return null;
+  },
+  taxi: (dest) => {
+    if (inside) return 'Esci in strada, poi chiamalo.';
+    if (car) return 'Scendi dall\'auto, poi chiamalo.';
+    if (police.stars) return 'Con la polizia in giro i taxi non si fermano.';
+    rides.order(dest);
+    return null;
+  },
+  waiting: () => rides.waiting, cancelTaxi: () => rides.cancel(),
+  stars: () => police.stars, soften: () => police.soften(), askTip: newTip,
   moved: syncEstates,
 });
 phone.onJob = () => showToast('Ci sei: la missione arriva con la storia');
@@ -826,11 +917,12 @@ function frame() {
     fps.tick();
     return;
   }
-  env.tick(dt);
+  env.tick(dt); story.tick(env.hour); collect();
   input.update();
   if (phone.open) input.run = false; // col telefono in mano si cammina
   if (input.mapPressed) { input.mapPressed = false; openMap(); }
-  if (driving) input.driveTouch(dt);
+  const cab = rides.taxi;
+  if (driving && !cab) input.driveTouch(dt);
   const pressed = input.consumeAction();
   if (pressed && !car) phone.close();
   if (pressed && arrest.on) arrest.hurry();
@@ -850,6 +942,7 @@ function frame() {
   phone.update(dt, !police.stars && !santiago.dead && !busy && !arrest.on && !weapons.armed && !play.riding && !(inside && interior.panel));
   if (snap) { snap(); snap = null; }
   wanted.update(police);
+  records.update(dt, here_, inside || cab || busy || santiago.dead || play.riding ? null : car ? 'drive' : 'walk', car ? car.speed : 0, police.stars);
   eye.update(dt, low, Math.max(police.notice, inside ? heist.notice : 0), low && police.stars > 0 && police.seen);
   minimap.police = { blips: inside ? [] : police.blips(), area: police.stars && !inside ? { x: police.last.x, z: police.last.y, r: police.radius, hot: !police.seen } : null };
   if (inside) {
@@ -888,7 +981,7 @@ function frame() {
       if (spot) {
         const mo = MODELS[pickModel(Math.random())];
         myCar = vehicles.add(new Car(mo, mo.paints[Math.floor(Math.random() * mo.paints.length)]));
-        myCar.place(spot.x, spot.z, spot.heading); carPlaced = true;
+        myCar.place(spot.x, spot.z, spot.heading); used.add(myCar); carPlaced = true;
       }
     }
     // cosa si può fare qui: salire/scendere da un'auto (vera o parcheggiata) o entrare in un negozio
@@ -899,12 +992,15 @@ function frame() {
     const shop = onFoot ? world.nearestShop(sx, sz, 2.2) : null;
     const nearCar = carDist < ENTER_DIST;
     const shopFirst = shop && (!nearCar || Math.hypot(sx - shop.x, sz - shop.z) < carDist + 0.5);
-    const atGarage = car && Math.abs(car.speed) <= 3 ? nearGarage(car) : null;
-    if (car) input.setContext(true, Math.abs(car.speed) <= 3, atGarage ? (atGarage.shop.t === 'garage' ? 'Parcheggia' : 'Officina') : 'Esci');
+    const atGarage = car && !cab && Math.abs(car.speed) <= 3 ? nearGarage(car) : null;
+    if (cab) input.setContext(false, !busy, 'Salta');
+    else if (car) input.setContext(true, Math.abs(car.speed) <= 3, atGarage ? (atGarage.shop.t === 'garage' ? 'Parcheggia' : 'Officina') : 'Esci');
     const loot = lootHere(people.street);
-    if (!car) input.setContext(false, nearCar || !!shop || !!loot || !!play.prompt, loot ? loot.label : play.prompt ? play.prompt.label : 'Entra');
+    if (!car) input.setContext(false, nearCar || !!shop || !!loot || !!play.prompt || !!rides.prompt, loot ? loot.label : rides.prompt ? rides.prompt.label : play.prompt ? play.prompt.label : 'Entra');
     if (action) {
-      if (loot) loot.run();
+      if (cab) rides.skip();
+      else if (loot) loot.run();
+      else if (rides.prompt && !car) rides.prompt.run();
       else if (play.prompt && !car) play.prompt.run();
       else if (atGarage) (atGarage.shop.t === 'garage' ? storeCar : enterGarage)(atGarage);
       else if (car) { if (Math.abs(car.speed) <= 3) toggleCar(); else bailOut(); }
@@ -918,10 +1014,12 @@ function frame() {
     }
     insideCar = driving;
     // l'auto guidata si muove prima del traffico, che poi disegna le ruote di tutte (prima restavano indietro di un fotogramma)
-    if (car && pilot) pilot(dt, car);
+    if (!busy) rides.update(dt, police.stars > 0);
+    if (cab) { if (!busy && car === cab) rides.drive(dt, police.stars > 0); }
+    else if (car && pilot) pilot(dt, car);
     else if (car) car.update(dt, santiago.dead ? { throttle: 0, steer: 0, handbrake: true } : { throttle: input.move.y, steer: input.move.x, handbrake: input.brake }, world);
     // gli investimenti prima di muovere i passanti (che altrimenti si scansano dalla sagoma dell'auto e non vengono mai presi)
-    for (const c of vehicles.cars) if (c === car || c.coasting) people.hitByCar(c);
+    for (const c of vehicles.cars) if ((c === car && c !== cab) || c.coasting) people.hitByCar(c);
     people.update(dt, here.x, here.z, null);
     vehicles.update(dt, here.x, here.z, car, people.positions());
     if (car) {
@@ -949,7 +1047,7 @@ function frame() {
   // minimappa: la direzione della telecamera è in alto
   camera.getWorldDirection(camDir);
   const mp = inside && interior.shop ? interior.shop : car ? car.pos : santiago.pos;
-  minimap.update(dt, mp.x, mp.z, Math.atan2(camDir.x, camDir.z), car ? car.heading : santiago.heading, car ? Math.abs(car.speed) : 0, myCars());
+  minimap.update(dt, mp.x, mp.z, Math.atan2(camDir.x, camDir.z), car ? car.heading : santiago.heading, car ? Math.abs(car.speed) : 0, rides.coming ? [...myCars(), { x: rides.coming.pos.x, z: rides.coming.pos.z }] : myCars());
   minimap.setStatus(santiago.health / 100, santiago.stamina / 100, santiago.tired);
   mapData.track(mp.x, mp.z);
   fps.tick();

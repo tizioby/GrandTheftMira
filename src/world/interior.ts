@@ -43,12 +43,12 @@ const TINTS: Record<FloorKind, string[]> = {
 /** misure in metri per tipo: larghezza (da, a) e profondità (da, a) */
 const SIZES: Record<string, [number, number, number, number]> = {
   bar: [10.5, 14, 12, 16], ristorante: [12, 15.5, 14, 18], alimentari: [12, 16, 14, 18], farmacia: [10, 13, 11, 14], tabacchi: [9.5, 12, 10.5, 13.5],
-  negozio: [10.5, 14.5, 12, 16], vestiti: [11, 14.5, 13, 17], parrucchiere: [8.5, 10.5, 11, 14], armeria: [11, 13.5, 12, 15],
+  negozio: [10.5, 14.5, 12, 16], lavanderia: [10, 11, 12, 13], vestiti: [11, 14.5, 13, 17], parrucchiere: [8.5, 10.5, 11, 14], armeria: [11, 13.5, 12, 15],
   banca: [14.5, 16.5, 17.5, 19.5], gioielleria: [11, 12.5, 12.5, 14.5],
 };
 const FLOORS: Record<string, FloorKind[]> = {
   bar: ['terrazzo', 'scacchi', 'parquet', 'piastrelle'], ristorante: ['terrazzo', 'parquet', 'piastrelle'], alimentari: ['piastrelle', 'terrazzo', 'scacchi'],
-  farmacia: ['piastrelle', 'terrazzo'], vestiti: ['parquet', 'terrazzo'], parrucchiere: ['scacchi', 'piastrelle', 'terrazzo'], armeria: ['parquet'], banca: ['terrazzo', 'scacchi'], gioielleria: ['parquet', 'terrazzo'],
+  farmacia: ['piastrelle', 'terrazzo'], lavanderia: ['piastrelle'], vestiti: ['parquet', 'terrazzo'], parrucchiere: ['scacchi', 'piastrelle', 'terrazzo'], armeria: ['parquet'], banca: ['terrazzo', 'scacchi'], gioielleria: ['parquet', 'terrazzo'],
 };
 const LAMPS: Record<string, string[]> = {
   bar: ['lantern_chandelier_01', 'modern_ceiling_lamp_01', 'ceiling_fan', 'Chandelier_02'], ristorante: ['Chandelier_02', 'lantern_chandelier_01', 'modern_ceiling_lamp_01'],
@@ -63,6 +63,7 @@ const STANDING: Record<string, string[]> = {
   farmacia: ['pottedPlant', 'drawer_cabinet', 'chairRounded', 'bookcaseClosedDoors', 'WetFloorSign_01', 'lampSquareFloor'],
   tabacchi: ['drawer_cabinet', 'pottedPlant', 'cardboardBoxClosed', 'GothicCabinet_01', 'Ottoman_01', 'vintage_suitcase'],
   negozio: ['drawer_cabinet', 'pottedPlant', 'GothicCabinet_01', 'cardboardBoxOpen', 'ArmChair_01', 'Ottoman_01', 'lampSquareFloor', 'painted_wooden_cabinet_02'],
+  lavanderia: ['WetFloorSign_01', 'pottedPlant', 'plastic_crate_02'],
   vestiti: ['ArmChair_01', 'Ottoman_01', 'pottedPlant', 'GothicCabinet_01', 'sofa_02', 'lampSquareFloor', 'vintage_suitcase', 'drawer_cabinet'],
   parrucchiere: ['pottedPlant', 'sofa_02', 'ArmChair_01', 'drawer_cabinet', 'lampSquareFloor', 'Ottoman_01', 'speaker'],
   armeria: ['old_military_crate', 'wooden_military_crate', 'Barrel_01', 'ammo_box', 'GothicCabinet_01', 'metal_toolbox', 'wooden_crate_01', 'vintage_grandfather_clock_01'],
@@ -254,6 +255,7 @@ export class Interior implements Collider {
     else if (t === 'gioielleria') this.jeweller(rnd);
     else if (t === 'bar') this.bar(rnd);
     else if (t === 'ristorante') this.restaurant(rnd);
+    else if (t === 'lavanderia') this.laundry(rnd);
     else if (t === 'vestiti') this.clothes(rnd);
     else if (t === 'parrucchiere') this.salon(rnd);
     else if (t === 'armeria') this.gunShop(rnd);
@@ -774,6 +776,18 @@ export class Interior implements Collider {
     else for (let i = 0; i < 22; i++) this.f(name, x + (rnd() - 0.5) * 0.28, (rnd() - 0.5) * 0.38, rnd() * 6, { y: y - 0.1 + (i / 22) * 0.07 });
   }
 
+  /** lavanderia a gettoni: lavatrici lungo due pareti e in un'isola, asciugatrici sopra, panche e tavolo per piegare */
+  private laundry(rnd: Rnd) {
+    const hw = this.w / 2, hd = this.d / 2, s = this.size('washer');
+    this.placeCheckout(rnd, false);
+    const stack = (x: number, z: number, r: number) => { const b = this.f('washer', x, z, r); this.f('washer', x, z, r, { y: b.max.y + 0.02, solid: false }); };
+    const nz = Math.floor((this.d - 5) / (s.x + 0.06)), nx = Math.floor((this.w - 3.4) / (s.x + 0.06));
+    for (let i = 0; i < nz; i++) stack(-hw + s.z / 2 + 0.05, -hd + 1.6 + (i + 0.5) * (s.x + 0.06), Math.PI / 2);
+    for (let i = 0; i < nx; i++) stack(-hw + 1.8 + (i + 0.5) * (s.x + 0.06), -hd + s.z / 2 + 0.05, 0);
+    const top = this.box(0.6, 0, -1.6, 3.2, 0.88, 1, 0xdfe6e8);
+    for (const [x, c] of [[-0.5, 0xd86a5a], [0.3, 0x5a8fc4], [1.2, 0xe8e2d6], [1.7, 0x6da06a]]) for (let k = 0; k < 3; k++) this.box(x + 0.02 * k, top + k * 0.06, -1.6 + 0.02 * k, 0.42, 0.055, 0.34, c, false);
+    for (const z of [0.5, 1.4]) { this.box(-1.2, 0.4, z, 2.2, 0.07, 0.42, 0x3a9ac4); for (const q of [-0.9, 0.9]) this.box(-1.2 + q, 0, z, 0.07, 0.4, 0.36, 0x2c3035, false); }
+  }
   /** abbigliamento: stender con i vestiti appesi, specchio, cassa */
   private clothes(rnd: Rnd) {
     const hd = this.d / 2, hw = this.w / 2, back = this.placeCheckout(rnd), mz = rnd() * 1.6 - 0.8;

@@ -1,16 +1,19 @@
 // Percorso sulle strade fino a un segnalino della mappa. Le regioni (1 km²) lungo il tragitto si scaricano al bisogno,
 // se ne fa un grafo (strade e sentieri, non scale) e si cerca il cammino più corto con A*.
 import type { LineData } from './terrain';
+import { LANES, TRAFFIC_ROADS } from './props';
 
 const BASE = import.meta.env.BASE_URL;
 const REGION = 1000;
 const SKIP = new Set(['steps', 'rail', 'construction', 'pier']);
 
-interface Node { x: number; z: number; links: Node[]; len: number[] }
+interface Node { x: number; z: number; links: Node[]; len: number[]; w: number[] }
 type Region = Record<string, { roads?: LineData[] }>;
 
 const regions = new Map<string, Promise<Region | null>>();
-let graph: { nodes: Map<string, Node>; covered: Set<string> } | null = null;
+type Graph = { nodes: Map<string, Node>; covered: Set<string> };
+/** tutte le strade (a piedi), e solo quelle dove passano le auto */
+const graphs: { all: Graph | null; cars: Graph | null } = { all: null, cars: null };
 
 const key = (x: number, z: number) => `${Math.round(x * 2)},${Math.round(z * 2)}`;
 
@@ -29,28 +32,41 @@ function corridor(a: { x: number; z: number }, b: { x: number; z: number }, marg
   return out;
 }
 
-async function ensureGraph(a: { x: number; z: number }, b: { x: number; z: number }) {
-  const need = corridor(a, b, 600).slice(0, 80);
-  if (graph && need.every(([i, j]) => graph!.covered.has(`${i}_${j}`))) return graph;
+async function ensureGraph(a: { x: number; z: number }, b: { x: number; z: number }, kind: keyof typeof graphs) {
+  const graph = graphs[kind], cars = kind === 'cars', need = corridor(a, b, 600).slice(0, 80);
+  if (graph && need.every(([i, j]) => graph.covered.has(`${i}_${j}`))) return graph;
   const nodes = new Map<string, Node>(), covered = new Set<string>();
-  const node = (x: number, z: number) => { const k = key(x, z); let n = nodes.get(k); if (!n) nodes.set(k, (n = { x, z, links: [], len: [] })); return n; };
+  const node = (x: number, z: number) => { const k = key(x, z); let n = nodes.get(k); if (!n) nodes.set(k, (n = { x, z, links: [], len: [], w: [] })); return n; };
   const loaded = await Promise.all(need.map(async ([i, j]) => ({ k: `${i}_${j}`, r: await region(i, j) })));
   for (const { k, r } of loaded) {
     covered.add(k);
     if (!r) continue;
     for (const c of Object.values(r)) for (const road of c.roads ?? []) {
-      if (SKIP.has(road.t ?? '')) continue;
+      if (cars ? !TRAFFIC_ROADS.has(road.t ?? '') && !LANES.has(road.t ?? '') : SKIP.has(road.t ?? '')) continue;
       const p = road.p, n = p.length / 2, s = road.g[0] ? 1 : 0, e = n - 1 - (road.g[1] ? 1 : 0);
       for (let q = s; q < e; q++) {
         const u = node(p[2 * q], p[2 * q + 1]), v = node(p[2 * q + 2], p[2 * q + 3]);
         if (u === v || u.links.includes(v)) continue;
-        const d = Math.hypot(u.x - v.x, u.z - v.z);
-        u.links.push(v); u.len.push(d); v.links.push(u); v.len.push(d);
+        // in auto le strade strette si evitano, se c'è di meglio
+        const d = Math.hypot(u.x - v.x, u.z - v.z) * (cars && road.w < 5.5 ? 3 : 1);
+        u.links.push(v); u.len.push(d); u.w.push(road.w); v.links.push(u); v.len.push(d); v.w.push(road.w);
       }
     }
   }
-  graph = { nodes, covered };
-  return graph;
+  // in auto solo la rete collegata: un vialetto isolato vicino all'arrivo non deve far fallire il percorso
+  if (cars) {
+    let main = new Set<Node>();
+    const seen = new Set<Node>();
+    for (const s of nodes.values()) {
+      if (seen.has(s)) continue;
+      const part = new Set([s]);
+      for (const n of part) for (const m of n.links) part.add(m); // il Set si allunga mentre lo si scorre
+      for (const n of part) seen.add(n);
+      if (part.size > main.size) main = part;
+    }
+    for (const [k, n] of nodes) if (!main.has(n)) nodes.delete(k);
+  }
+  return (graphs[kind] = { nodes, covered });
 }
 
 function nearest(nodes: Map<string, Node>, x: number, z: number, max: number) {
@@ -63,9 +79,8 @@ function nearest(nodes: Map<string, Node>, x: number, z: number, max: number) {
   return best;
 }
 
-/** percorso come coppie x, z (parte e arriva nei punti dati); null se non c'è una strada vicina o non si arriva */
-export async function findRoute(from: { x: number; z: number }, to: { x: number; z: number }): Promise<number[] | null> {
-  const g = await ensureGraph(from, to);
+async function path(from: { x: number; z: number }, to: { x: number; z: number }, kind: keyof typeof graphs): Promise<Node[] | null> {
+  const g = await ensureGraph(from, to, kind);
   const a = nearest(g.nodes, from.x, from.z, 250), b = nearest(g.nodes, to.x, to.z, 250);
   if (!a || !b) return null;
   // A* con la distanza in linea d'aria come stima
@@ -89,12 +104,23 @@ export async function findRoute(from: { x: number; z: number }, to: { x: number;
     }
   }
   if (!found) return null;
-  const pts: number[] = [];
-  for (let n: Node | undefined = b; n; n = prev.get(n)) pts.push(n.x, n.z);
-  const out: number[] = [from.x, from.z];
-  for (let i = pts.length - 2; i >= 0; i -= 2) out.push(pts[i], pts[i + 1]);
-  out.push(to.x, to.z);
-  return out;
+  const out: Node[] = [];
+  for (let n: Node | undefined = b; n; n = prev.get(n)) out.push(n);
+  return out.reverse();
+}
+/** percorso come coppie x, z (parte e arriva nei punti dati); null se non c'è una strada vicina o non si arriva */
+export async function findRoute(from: { x: number; z: number }, to: { x: number; z: number }): Promise<number[] | null> {
+  const r = await path(from, to, 'all');
+  return r && [from.x, from.z, ...r.flatMap((n) => [n.x, n.z]), to.x, to.z];
+}
+/** percorso in auto: punti [x, z, larghezza della strada] fino alla strada più vicina all'arrivo, e metri */
+export async function findDrive(from: { x: number; z: number }, to: { x: number; z: number }): Promise<{ p: number[][]; m: number } | null> {
+  const r = await path(from, to, 'cars');
+  if (!r || r.length < 2) return null;
+  const p = r.map((n, i) => { const o = r[i + 1] ?? r[i - 1]; return [n.x, n.z, n.w[n.links.indexOf(o)] ?? 6]; });
+  let m = 0;
+  for (let i = 1; i < p.length; i++) m += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+  return { p, m };
 }
 
 /** lunghezza del percorso in metri */

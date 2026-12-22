@@ -5,6 +5,10 @@ export const WHO = {
   furio: { n: 'Furio', c: '#ff5d5d' },
   auto: { n: 'Autosalone Laguna', c: '#4cc9f0' },
   case: { n: 'Immobiliare Brenta', c: '#ffc23d' },
+  taxi: { n: 'Taxi Riviera', c: '#ffe14d' },
+  conti: { n: 'Studio Contarin', c: '#7dd3a8' },
+  avvocato: { n: 'Avvocato Renier', c: '#a99bff' },
+  merlo: { n: 'Il Merlo', c: '#9aa4b2' },
 } as const;
 export type Who = keyof typeof WHO;
 
@@ -18,6 +22,15 @@ export const BEATS: Beat[] = [
     'Vabbè. Ci sentiamo.',
   ] },
   { id: 'furio-1', who: 'furio', after: 90, text: 'Ottantamila, Donini. Si può pagare anche a rate, dalla banca del telefono. Il Guapo preferisce tutto insieme.' },
+  { id: 'nicolo-3', who: 'nicolo', after: 60, text: 'Se resti a piedi guarda nei Contatti: una delle tue macchine te la porto io. Sennò c\'è il taxi.' },
+];
+/** contatti utili: quelli con `after` si sbloccano finita quella missione (numeri di PIANO.md) e si presentano con un messaggio */
+export interface Contact { who: Who; does: string; s: 'bring' | 'taxi' | 'lawyer' | 'tips'; after?: string; hello?: string }
+export const CONTACTS: Contact[] = [
+  { who: 'nicolo', does: 'Ti porta una delle tue auto', s: 'bring' },
+  { who: 'taxi', does: 'Ti porta dove vuoi', s: 'taxi' },
+  { who: 'avvocato', does: 'Stelle e multe', s: 'lawyer', after: 'm05', hello: 'Avvocato Renier. Ho letto della gioielleria, complimenti per la discrezione. Quando la polizia la cerca, mi chiami: a pagamento, si parla con tutti.' },
+  { who: 'merlo', does: 'Dove conviene colpire', s: 'tips', after: 'm06', hello: 'Al mercato mi hanno parlato di te. Io sto seduto e guardo chi porta i soldi dove. Se ti interessa, costa poco.' },
 ];
 const eur = (n: number) => '€ ' + n.toLocaleString('it-IT', { useGrouping: 'always' } as object);
 /** risposta di Furio a una rata */

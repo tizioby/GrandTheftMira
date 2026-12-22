@@ -3,7 +3,7 @@
 // e una panoramica di tutta Mira per quando la mappa è rimpicciolita.
 
 import { ICONS, drawIcon, icon, type IconName } from './icons';
-import { ESTATES } from '../world/estate';
+import { ESTATES, type Estate } from '../world/estate';
 import { HOME, GARAGE, STATION, VILLA, WAREHOUSE, MALL, HALL, NICOLO, CLINIC, FACTORY } from '../world/places';
 import { findRoute, routeLength } from '../world/route';
 
@@ -14,10 +14,13 @@ export interface Marker { kind: 'shop' | 'mission' | 'car' | 'player' | 'place' 
 const SHOP_ICON: Record<string, [string, string]> = {
   bar: ['cup', 'Bar'], ristorante: ['fork', 'Ristorante'], alimentari: ['cart', 'Alimentari'],
   farmacia: ['cross', 'Farmacia'], tabacchi: ['smoke', 'Tabacchi'], negozio: ['bag', 'Negozio'],
-  vestiti: ['shirt', 'Abbigliamento'], parrucchiere: ['scissors', 'Parrucchiere'], armeria: ['target', 'Armeria'], officina: ['wrench', 'Officina'],
+  lavanderia: ['drop', 'Lavanderia'], vestiti: ['shirt', 'Abbigliamento'], parrucchiere: ['scissors', 'Parrucchiere'], armeria: ['target', 'Armeria'], officina: ['wrench', 'Officina'],
   banca: ['bank', 'Banca'], gioielleria: ['gem', 'Gioielleria'],
 };
 const KIND_COLOR: Record<Marker['kind'], string> = { sale: '#49e58f', waypoint: '#ff2d95', place: '#ff8ac4', shop: '#dcdce2', mission: '#ffc23d', car: '#ff2d95', player: '#ffffff' };
+
+/** icona di un immobile */
+export const estateIcon = (e: Estate): IconName => (e.shop ? (SHOP_ICON[e.shop][0] as IconName) : e.spots ? 'car' : 'home');
 
 /** immagini e punti d'interesse della mappa, condivisi da minimappa e mappa intera */
 export class MapData {
@@ -33,8 +36,10 @@ export class MapData {
     this.markers = this.markers.filter((m) => !m.estate);
     const home = this.markers.find((m) => m.x === HOME.x && m.z === HOME.z);
     if (home) home.label = live ? 'Da Nicolò' : 'Casa';
-    for (const e of ESTATES) this.markers.push({ estate: true, kind: own(e.id) ? 'place' : 'sale', x: e.x, z: e.z, label: live === e.id ? `Casa: ${e.n}` : e.n, sub: own(e.id) ? 'Tua' : `In vendita, € ${e.price.toLocaleString('it-IT')}`, icon: e.spots ? 'car' : 'home' });
+    for (const e of ESTATES) this.markers.push({ estate: true, kind: own(e.id) ? 'place' : 'sale', x: e.x, z: e.z, label: live === e.id ? `Casa: ${e.n}` : e.n, sub: own(e.id) ? 'Tua' : `In vendita, € ${e.price.toLocaleString('it-IT')}`, icon: estateIcon(e) });
   }
+  /** tutti i negozi di Mira */
+  shops: { t: string; n: string; x: number; z: number }[] = [];
   private tiles = new Map<string, HTMLImageElement | null>();
   /** segnalino scelto dal giocatore e percorso (coppie x, z) fin lì */
   waypoint: { x: number; z: number; label: string } | null = null;
@@ -100,6 +105,7 @@ export class MapData {
     this.om = ti.overview.m;
     const img = new Image(); img.src = `${BASE}map/tiles/overview.webp`; img.decoding = 'async';
     img.onload = () => (this.overview = img);
+    this.shops = pois.shops;
     for (const s of pois.shops) {
       const [icon, kind] = SHOP_ICON[s.t] ?? SHOP_ICON.negozio;
       this.markers.push({ kind: 'shop', x: s.x, z: s.z, label: s.n || kind, sub: kind, icon });

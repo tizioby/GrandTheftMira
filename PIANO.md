@@ -8,7 +8,7 @@ Scritto il 19/12/2026. **Polizia, banche e gioiellerie sono già nel gioco** (fa
 |---|---|---|
 | 1 | Polizia e stelle (**fatta**, da provare su iPhone) | c'è sempre, dall'inizio: tra una missione e l'altra si esplora e si fanno crimini |
 | 2 | Banche e gioiellerie (**fatta**, da provare su iPhone) | si appoggiano ai negozi appena rifatti |
-| 3 | Telefono (**fatto il primo gruppo**, da provare su iPhone) | da qui arrivano le missioni |
+| 3 | Telefono (**fatti due gruppi**, da provare su iPhone) | da qui arrivano le missioni |
 | 4 | Motore delle missioni + missioni 1-3 | prima prova della storia |
 | 5 | Missioni 4-8 | compagni di squadra, pedinamento, primi colpi |
 | 6 | Missioni 9-13 | villa, banca, tradimento, barca |
@@ -82,7 +82,9 @@ Sempre attiva, dalla prima missione e fuori dalle missioni. Il codice è in `npc
 
 ## 3. Telefono (primo gruppo fatto)
 
-Fatti: messaggi, chiamate, lavori, concessionaria, immobiliare (5 case, 3 ville, 3 garage), banca con debito a rate. Le missioni si accettano e si segnano sulla mappa, ma partono solo col motore della fase 4. Restano da approvare Nicolò che porta l'auto, il passaggio di Ciodo e gli altri contatti.
+Fatti: messaggi, chiamate, lavori, concessionaria, immobiliare (5 case, 3 ville, 3 garage), banca con debito a rate. Le missioni si accettano e si segnano sulla mappa, ma partono solo col motore della fase 4. 
+
+Secondo gruppo (fatto): Nicolò porta una delle auto, taxi, tre attività da comprare con incasso ogni giorno di gioco, record. Contatti che si sbloccano con la storia: l'**avvocato Renier** finita la missione 5 (Vetrine), **il Merlo** (informatore) finita la 6 (Il mercato). Il motore delle missioni deve chiamare `story.finish('m05')` e `story.finish('m06')`; per provarli prima c'è il cheat "Sblocca i contatti". Restano da approvare il passaggio di Ciodo e gli altri contatti.
 
 Si apre con un tasto su PC e con un'icona vicino alla minimappa su iPhone. Schermo grigio scuro e rosa neon, come il resto. Il gioco non si ferma, ma Santiago cammina soltanto.
 

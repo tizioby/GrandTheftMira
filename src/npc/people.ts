@@ -949,6 +949,13 @@ export class People {
     const p = this.create(); p.state = 'go'; p.place(x, z, heading); this.street.push(p); this.root.add(p.root);
     return p;
   }
+  /** Nicolò che scende dall'auto riportata: sempre uguale, poi se ne va per la sua strada */
+  addNicolo(x: number, z: number, heading: number) {
+    const t = this.templates.find((q) => !q.female) ?? this.templates[0], p = new Person(t, { ...t.starters[0], hairColor: '#2a211c', topColor: '#34506b', legsColor: '#2b3242' }, SKIN[0]);
+    p.onDeath = (q) => this.onDeath?.(q); p.state = 'go'; p.place(x, z, heading); this.street.push(p); this.root.add(p.root);
+    this.releaseCop(p);
+    return p;
+  }
   /** toglie subito un agente (risalito in auto, o non serve più) */
   dropCop(p: Person) {
     const i = this.street.indexOf(p);
