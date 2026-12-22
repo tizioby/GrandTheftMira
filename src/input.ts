@@ -152,7 +152,7 @@ export class Input {
     const R = 55;
     const wheelCenter = () => { const r = wheel.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
     addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' || (e.target as HTMLElement).closest('button, .menu, .pedal, .minimap, .pause, .fullmap')) return;
+      if (e.pointerType === 'mouse' || (e.target as HTMLElement).closest('button, .cine, .mi-choice, .mi-card, .menu, .pedal, .minimap, .pause, .fullmap')) return;
       if (e.clientX < innerWidth * 0.45 && leftId < 0) {
         leftId = e.pointerId; cx = e.clientX; cy = e.clientY;
         if (this.drivingMode) {

@@ -421,8 +421,8 @@ export class Phone {
     ];
     const far = list.filter((d) => Math.hypot(d.x - me.x, d.z - me.z) > 120);
     return (way ? '' : '<p class="ph-where">Per andare altrove, tocca prima un punto sulla mappa.</p>') + far.map((d, i) => {
-      const m = Math.hypot(d.x - me.x, d.z - me.z) * 1.3, price = fare(m), key = 't' + i;
-      return this.row({ ic: d.ic, dot: '#8a7a1c', t: d.label, s: km(m), r: eur(price), cls: this.armed === key ? 'pick' : '' }, () => { this.armed = key; this.redraw(); }) + (this.armed === key ? this.buy(key, '', price, () => this.ask(this.host.taxi({ x: d.x, z: d.z, label: d.label, price }), 'Arriva fra poco. Si paga salendo.')) : '');
+      const m = Math.hypot(d.x - me.x, d.z - me.z) * 1.3, price = this.host.story.has('s02') ? 0 : fare(m), key = 't' + i;
+      return this.row({ ic: d.ic, dot: '#8a7a1c', t: d.label, s: km(m), r: price ? eur(price) : 'gratis', cls: this.armed === key ? 'pick' : '' }, () => { this.armed = key; this.redraw(); }) + (this.armed === key ? this.buy(key, '', price, () => this.ask(this.host.taxi({ x: d.x, z: d.z, label: d.label, price }), 'Arriva fra poco. Si paga salendo.')) : '');
     }).join('') + this.btnHtml('Apri la mappa', () => { this.close(); this.host.openMap(); }, 'dim');
   }
   private lawyer() {

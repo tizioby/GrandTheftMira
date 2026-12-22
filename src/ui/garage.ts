@@ -167,6 +167,8 @@ export class Garage {
     if (this.slot) { const k = SLOTS.indexOf(this.slot); this.slot = null; this.preview(null); this.menu(); this.sel = k + (this.registerRow ? 1 : 0); this.draw(); }
     else this.hide();
   }
+  /** sconto sui pezzi (missioni di Tullio): frazione da pagare */
+  discount = () => 1;
   private get registerRow() { return this.canRegister && !this.car!.owned; }
 
   private menu() {
@@ -191,11 +193,11 @@ export class Garage {
   private open_(s: ModSlot) {
     this.slot = s;
     this.rows = s.choices.map((c, i) => ({
-      label: c.n, price: c.price, swatch: c.swatch, owned: this.bought[s.key] === i,
+      label: c.n, price: Math.round(c.price * this.discount()), swatch: c.swatch, owned: this.bought[s.key] === i,
       hover: () => this.preview({ ...this.bought, [s.key]: i }),
       act: () => {
         if (this.bought[s.key] === i) return;
-        if (!this.pay(c.price)) return;
+        if (!this.pay(Math.round(c.price * this.discount()))) return;
         this.bought[s.key] = i;
         this.car!.applyMods(this.bought);
         this.onBuy?.(this.car!);

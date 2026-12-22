@@ -1,0 +1,342 @@
+{
+ "id": "s04",
+ "numero": 4,
+ "titolo": "Riviera di notte",
+ "da": "tullio",
+ "stops": {
+  "riviera": {
+   "x": 426.3,
+   "z": -169.1,
+   "h": 2.338
+  },
+  "traguardo": {
+   "x": 2810,
+   "z": -1414,
+   "h": 2.3
+  },
+  "oriago": {
+   "x": 3012.9,
+   "z": -1688,
+   "h": -1.172
+  }
+ },
+ "cast": {
+  "tullio": {
+   "n": "Tullio",
+   "f": false,
+   "skin": 2,
+   "look": {
+    "hair": "Hair_Buzzed",
+    "hairColor": "#1a1a1a",
+    "beard": true,
+    "top": "jacket",
+    "topColor": "#1f3a5f",
+    "legs": "cargo",
+    "legsColor": "#1b1b1d",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  },
+  "contessa": {
+   "n": "La Contessa",
+   "f": true,
+   "skin": 0,
+   "look": {
+    "hair": "Hair_Long",
+    "hairColor": "#c9a46a",
+    "beard": false,
+    "top": "leather",
+    "topColor": "#1e1f23",
+    "legs": "jeans",
+    "legsColor": "#1b1b1d",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  },
+  "gigi": {
+   "n": "Gigi Turbo",
+   "f": false,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_SimpleParted",
+    "hairColor": "#8c2f22",
+    "beard": false,
+    "top": "tracktop",
+    "topColor": "#c8102e",
+    "legs": "track",
+    "legsColor": "#1b1b1d",
+    "shoes": "sneakers",
+    "shoesColor": "#f4f4f4"
+   }
+  },
+  "dottore": {
+   "n": "Il Dottore",
+   "f": false,
+   "skin": 3,
+   "look": {
+    "hair": "none",
+    "hairColor": "#1a1a1a",
+    "beard": true,
+    "top": "shirt",
+    "topColor": "#f2f2f2",
+    "legs": "chino",
+    "legsColor": "#1d2a3c",
+    "shoes": "dress",
+    "shoesColor": "#151515"
+   }
+  }
+ },
+ "cars": {
+  "saetta": {
+   "model": "saetta",
+   "paint": 2047884
+  },
+  "nove": {
+   "model": "nove",
+   "paint": 14277340
+  },
+  "lampo": {
+   "model": "lampo",
+   "paint": 11538464
+  },
+  "carovana": {
+   "model": "carovana",
+   "paint": 7041142
+  }
+ },
+ "start": {
+  "at": "riviera",
+  "car": "saetta",
+  "put": [2.6, 1.2, 1.571]
+ },
+ "steps": [
+  {
+   "t": "scene",
+   "at": "riviera",
+   "cp": {
+    "at": "riviera"
+   },
+   "shots": [
+    {
+     "do": [
+      ["car", "saetta", 0, 0, 0],
+      ["put", "tullio", 2.5, 0.6, -1.571],
+      ["put", "santiago", 4.3, 0.6, 1.571]
+     ],
+     "c": [8.5, 2.5, 8],
+     "c2": [7.2, 2.1, 6.4],
+     "l": [2.4, 1, 0],
+     "lines": [
+      ["tullio", "Senti il minimo? No, non risponderti: ascolta."]
+     ]
+    },
+    {
+     "c": [4.9, 1.65, 1.7],
+     "l": "tullio",
+     "lines": [
+      ["tullio", "Sei cilindri, messi a punto da me. Le manca solo uno che abbia fretta."],
+      ["tullio", "Stanotte si corre sulla Riviera. Da qui a Oriago, tre chilometri, niente regole."]
+     ]
+    },
+    {
+     "c": [1.7, 1.65, 2],
+     "l": "santiago",
+     "lines": [
+      ["tullio", "Vieni alle undici. E mangia leggero."]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "riviera",
+   "hour": 23,
+   "cp": {
+    "at": "riviera",
+    "hour": 23
+   },
+   "shots": [
+    {
+     "do": [
+      ["car", "saetta", 0, 0, 0],
+      ["car", "nove", 0, 13, 0],
+      ["car", "lampo", -4.2, 13, 0],
+      ["car", "carovana", -4.2, 1, 0],
+      ["put", "tullio", 2.6, 6, 0],
+      ["put", "santiago", 2.5, 0.5, 0],
+      ["put", "contessa", 1.9, 13.6, 0.4],
+      ["put", "gigi", -2.2, 15.6, 0.5],
+      ["put", "dottore", -2.3, 3.6, 0.5]
+     ],
+     "c": [5.5, 3.4, -9],
+     "c2": [4.5, 2.8, -6.5],
+     "l": [-1.6, 0.8, 10],
+     "s": 3.4,
+     "big": ["Ore 23:00", "Riviera del Brenta"]
+    },
+    {
+     "c": [4.4, 1.3, 17.4],
+     "c2": [3.9, 1.25, 17],
+     "l": [1.3, 1.15, 13.4],
+     "s": 3.2,
+     "big": ["La Contessa", "Kessler Nove"],
+     "lines": [
+      ["contessa", "Tullio, mi avevi promesso qualcuno di nuovo, non qualcuno di stanco."]
+     ]
+    },
+    {
+     "c": [0.6, 1.15, 19.4],
+     "c2": [0.3, 1.1, 18.8],
+     "l": [-2.7, 1.1, 14.8],
+     "s": 3.2,
+     "big": ["Gigi Turbo", "Nembo Lampo"],
+     "lines": [
+      ["gigi", "Io la terza non la uso neanche. La salto!"]
+     ]
+    },
+    {
+     "c": [0.4, 1.2, 7.2],
+     "c2": [0.2, 1.15, 6.6],
+     "l": [-2.8, 1.1, 2.8],
+     "s": 3.2,
+     "big": ["Il Dottore", "Torva Carovana"],
+     "lines": [
+      ["dottore", "Corro solo se si finisce entro mezzanotte. Domattina opero."]
+     ]
+    },
+    {
+     "do": [
+      ["face", "tullio", "santiago"],
+      ["face", "santiago", "tullio"]
+     ],
+     "c": [4.3, 1.7, 2.8],
+     "l": "tullio",
+     "lines": [
+      ["tullio", "Tutti mettono la stessa cifra, chi arriva primo prende tutto."]
+     ]
+    }
+   ],
+   "choice": {
+    "ask": "Quanto punti?",
+    "options": [
+     {
+      "label": "€ 1.000",
+      "sub": "Se vinci ne prendi 3.000",
+      "set": "punta1000",
+      "min": 1000
+     },
+     {
+      "label": "€ 200",
+      "sub": "Se vinci ne prendi 600",
+      "set": "punta200",
+      "min": 200
+     },
+     {
+      "label": "Niente, corro per la gloria",
+      "sub": "Tullio ti dà comunque € 150",
+      "set": "gloria"
+     }
+    ]
+   }
+  },
+  {
+   "t": "enter",
+   "car": "saetta",
+   "own": true,
+   "text": "Sali sulla Saetta di Tullio (o usa una tua auto)",
+   "cp": {
+    "at": "riviera",
+    "hour": 23
+   }
+  },
+  {
+   "t": "race",
+   "to": "traguardo",
+   "text": "Arriva primo a Oriago",
+   "cp": {
+    "at": "riviera",
+    "car": "saetta",
+    "hour": 23
+   },
+   "rivals": [
+    {
+     "id": "nove",
+     "who": "contessa",
+     "model": "nove",
+     "paint": 14277340,
+     "side": 0,
+     "max": 39
+    },
+    {
+     "id": "lampo",
+     "who": "gigi",
+     "model": "lampo",
+     "paint": 11538464,
+     "side": -4.2,
+     "max": 36.5
+    },
+    {
+     "id": "carovana",
+     "who": "dottore",
+     "model": "carovana",
+     "paint": 7041142,
+     "side": -4.2,
+     "max": 34.5
+    }
+   ]
+  },
+  {
+   "t": "cops",
+   "stars": 2,
+   "text": "Qualcuno ha chiamato la polizia: seminala",
+   "say": [
+    ["tullio", "Bravo! Bravissimo! Adesso sparisci, che arrivano le sirene!"],
+    ["tullio", "Io ti aspetto da Oriago, dietro. Vieni solo quando sei pulito."]
+   ]
+  },
+  {
+   "t": "drive",
+   "to": "oriago",
+   "text": "Raggiungi Tullio a Oriago"
+  },
+  {
+   "t": "scene",
+   "at": "oriago",
+   "hour": 6.6,
+   "keep": true,
+   "shots": [
+    {
+     "do": [
+      ["put", "tullio", 2.6, 1, -1.571],
+      ["put", "santiago", 4.3, 1, 1.571]
+     ],
+     "c": [8.3, 2.4, 7.6],
+     "c2": [7, 2, 6],
+     "l": [2.6, 1.1, 0.4],
+     "lines": [
+      ["tullio", "La Contessa ha tirato un guanto nel Brenta. Non la vedevo così felice da anni."]
+     ]
+    },
+    {
+     "c": [4.9, 1.65, 2],
+     "l": "tullio",
+     "lines": [
+      ["tullio", "Tieni, sono tuoi. E da oggi in officina di' che ti manda Tullio."],
+      ["tullio", "Lei vorrà la rivincita, lo sai. Quella vuole sempre la rivincita."]
+     ]
+    }
+   ]
+  }
+ ],
+ "pay": {
+  "why": "Gara",
+  "base": 150
+ },
+ "gift": {
+  "k": "nota",
+  "text": "Sconto del 20% in tutte le officine"
+ },
+ "end": {
+  "sempre": "La Riviera è tua"
+ }
+}

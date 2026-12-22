@@ -26,6 +26,8 @@ type State = 'walk' | 'idle' | 'flee' | 'hands' | 'down' | 'stand' | 'wander' | 
 interface Template { scene: THREE.Object3D; clips: THREE.AnimationClip[]; wardrobe: Wardrobe; female: boolean; starters: Look[] }
 
 const SKIN = ['#f3d6c1', '#e8be9c', '#d6a47e', '#bb845c', '#8f5c3c', '#603b27'];
+/** toni finiti per gli attori delle missioni, dal più chiaro */
+const ACTOR_SKIN = ['=#dcb096', '=#d09c7c', '=#b98262', '=#8a583a'];
 const HAIR_M = ['Hair_SimpleParted', 'Hair_Buzzed', 'Hair_SimpleParted', 'Hair_Buzzed', 'Hair_Long', 'Hair_SimpleParted', 'Hair_Buzzed', 'none'];
 const HAIR_F = ['Hair_Long', 'Hair_Buns', 'Hair_BuzzedFemale', 'Hair_Long', 'Hair_SimpleParted'];
 const TOPS = ['tshirt', 'polo', 'shirt', 'hoodie', 'tracktop', 'jacket', 'leather', 'tank'];
@@ -126,6 +128,8 @@ export class Person {
   readonly height: number;
   /** mano destra (per i soldi) */
   readonly hand: THREE.Object3D;
+  /** attore di una missione: lo muove story/engine.ts, non scappa e non sparisce da lontano */
+  actor = false;
   /** chiamata quando tocca terra cadendo (per la pozza di sangue) */
   onLand?: (p: Person) => void;
   private walkSpeed = 1.1 + Math.random() * 0.5;
@@ -199,10 +203,10 @@ export class Person {
   /** posto fisso (negoziante) */
   home: { x: number; z: number; heading: number } | null = null;
 
-  constructor(t: Template, look: Look, skin: string) {
+  constructor(t: Template, look: Look, skin: string, height?: number) {
     const model = cloneSkinned(t.scene);
     t.wardrobe.dress(model, look, skin);
-    this.height = (t.female ? 0.93 : 0.97) + Math.random() * 0.08;
+    this.height = height ?? (t.female ? 0.93 : 0.97) + Math.random() * 0.08;
     model.scale.setScalar(this.height);
     this.root.add(model);
     model.traverse((o) => { if ((o as THREE.Mesh).isMesh) { this.meshes.push(o as THREE.Mesh); o.frustumCulled = true; if ((o as THREE.SkinnedMesh).isSkinnedMesh) useLod(o as THREE.Mesh, 12); } });
@@ -510,7 +514,7 @@ export class Person {
     }
     // animazione
     if (this.state !== 'down') {
-      if (this.speed < 0.2) this.play(this.pose && this.state === 'stand' ? this.pose : 'Idle_Loop');
+      if (this.speed < 0.2) this.play(this.pose && (this.state === 'stand' || this.actor) ? this.pose : 'Idle_Loop');
       else if (this.speed < 2.4) this.play('Walk_Loop', this.speed / 1.7 * 0.9);
       else this.play('Sprint_Loop', this.speed / 6);
     }
@@ -688,6 +692,9 @@ export class Person {
       this.root.quaternion.premultiply(_q2);
     }
   }
+
+  /** seduto in un'auto (root appesa alla carrozzeria) */
+  ride(dt: number) { this.speed = 0; this.play('Sitting_Idle_Loop'); this.mixer.update(dt); }
 
   dispose() {
     this.mixer.stopAllAction();
@@ -956,6 +963,27 @@ export class People {
     this.releaseCop(p);
     return p;
   }
+  /** attore di una missione, col suo aspetto fisso; null se i vestiti non sono ancora pronti */
+  addActor(look: Look, female: boolean, skin: number, x: number, z: number, heading: number, height?: number) {
+    const t = this.templates.find((q) => q.female === female)!;
+    if (!t.wardrobe.ready(look)) { t.wardrobe.prepare(look); return null; }
+    const p = new Person(t, look, ACTOR_SKIN[skin], height ?? (female ? 0.97 : 1.01));
+    p.onDeath = (q) => this.onDeath?.(q); p.onLand = (q) => this.blood.pool(q.pos.x + q.fallDir.x * 0.95 * q.height, q.pos.z + q.fallDir.y * 0.95 * q.height);
+    p.actor = true; p.brave = false; p.state = 'go'; p.place(x, z, heading); this.street.push(p); this.root.add(p.root);
+    return p;
+  }
+  /** l'attore sale: seduto nel punto `seat` dell'auto */
+  board(p: Person, car: THREE.Group, seat: THREE.Vector3) {
+    const i = this.street.indexOf(p); if (i >= 0) this.street.splice(i, 1);
+    car.add(p.root); p.root.position.copy(seat); p.root.rotation.set(0, 0, 0); p.shadows = false; p.face = true; p.ride(0.3);
+  }
+  /** e scende */
+  alight(p: Person, x: number, z: number, heading: number) { this.root.add(p.root); if (!this.street.includes(p)) this.street.push(p); p.place(x, z, heading); p.goal = null; }
+  /** fine della missione: torna un passante, o sparisce */
+  dropActor(p: Person, gone: boolean) {
+    if (!gone && p.alive && this.street.includes(p)) { p.actor = false; p.pose = null; this.releaseCop(p); return; }
+    if (p.alive || gone) { const i = this.street.indexOf(p); if (i >= 0) this.street.splice(i, 1); p.dispose(); } else p.actor = false;
+  }
   /** toglie subito un agente (risalito in auto, o non serve più) */
   dropCop(p: Person) {
     const i = this.street.indexOf(p);
@@ -1080,7 +1108,7 @@ export class People {
   /** tutti quelli entro r metri da (x, z) che vedono o sentono: scappano */
   scare(x: number, z: number, r: number, list = this.street) {
     for (const p of list) {
-      if (!p.alive || p.cop || p.state === 'hands' || p.state === 'armed' || p.home) continue;
+      if (!p.alive || p.cop || p.actor || p.state === 'hands' || p.state === 'armed' || p.home) continue;
       const d = Math.hypot(p.pos.x - x, p.pos.z - z);
       if (d < r) p.flee(x, z);
     }
@@ -1089,7 +1117,7 @@ export class People {
   /** chi vede un'arma in mano a qualcuno in (x, z): scappa solo se è a pochi passi e guarda da quella parte (o se gli è addosso) */
   seeGun(x: number, z: number, list: Person[]) {
     for (const p of list) {
-      if (!p.alive || p.cop || p.state === 'flee' || p.state === 'hands' || p.state === 'armed' || p.home) continue;
+      if (!p.alive || p.cop || p.actor || p.state === 'flee' || p.state === 'hands' || p.state === 'armed' || p.home) continue;
       const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
       if (d > (this.foe.low ? SEE_GUN * 0.5 : SEE_GUN)) continue; // accovacciati ci si avvicina di più
       const facing = (dx * Math.sin(p.heading) + dz * Math.cos(p.heading)) / (d || 1);
@@ -1128,7 +1156,7 @@ export class People {
     const robs = list === this.shop && !!target?.alive && !target.cop;
     if (target && target.alive && !this.givesUp(target, x, z)) target = null;
     for (const p of list) {
-      if (p.state === 'armed' || p.cop) continue;
+      if (p.state === 'armed' || p.cop || p.actor) continue;
       if (p === target && p.alive) {
         if (p.state !== 'hands' && p.state !== 'kneel' && p.fightBack(x, z, this.fx)) continue;
         if (p.captive) p.surrender(x, z);
@@ -1280,14 +1308,14 @@ export class People {
     }
     for (let i = this.street.length - 1; i >= 0; i--) {
       const p = this.street[i], d = Math.hypot(p.pos.x - px, p.pos.z - pz);
-      if (d > (p.cop ? 170 : DESPAWN) || (p.state === 'down' && p.timer > 60 && d > 30)) { p.dispose(); this.street.splice(i, 1); continue; }
+      if ((d > (p.cop ? 170 : DESPAWN) && !p.actor) || (p.state === 'down' && p.timer > 60 && d > 30)) { p.dispose(); this.street.splice(i, 1); continue; }
       if (p.lost) { p.lost = false; this.anchor(p); }
       this.fighting(p, dt, this.world);
       p.update(dt, this.world, d > 30);
       p.shadows = d < 15;
       p.face = d < (p.cop ? 5 : 40);
     }
-    const alive = this.street.filter((p) => p.state !== 'down' && !p.cop).length;
+    const alive = this.street.filter((p) => p.state !== 'down' && !p.cop && !p.actor).length;
     if (alive < this.maxStreet) this.spawnStreet(px, pz, alive < MAX_STREET / 2 ? 12 : SPAWN_MIN);
   }
 

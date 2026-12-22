@@ -1,0 +1,516 @@
+{
+ "id": "s01",
+ "numero": 1,
+ "titolo": "L'ultima corsa",
+ "da": "wanda",
+ "stops": {
+  "piazza": {
+   "x": 28.5,
+   "z": 0,
+   "h": -1.476
+  },
+  "casa": {
+   "x": 288.7,
+   "z": -175,
+   "h": 3.041
+  },
+  "leoni": {
+   "x": 503.6,
+   "z": -84.8,
+   "h": -1.435
+  },
+  "fabbrica": {
+   "x": 512,
+   "z": 124.5,
+   "h": 1.65
+  },
+  "nicolo": {
+   "x": 700.7,
+   "z": -109.6,
+   "h": -1.451
+  },
+  "stazione": {
+   "x": 1191,
+   "z": 629.3,
+   "h": -2.344
+  }
+ },
+ "cast": {
+  "wanda": {
+   "n": "Wanda",
+   "f": true,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_BuzzedFemale",
+    "hairColor": "#d7d7d7",
+    "beard": false,
+    "top": "leather",
+    "topColor": "#5a3a2a",
+    "legs": "jeans",
+    "legsColor": "#2d4766",
+    "shoes": "boots",
+    "shoesColor": "#4a2e1c"
+   }
+  },
+  "elvira": {
+   "n": "Elvira",
+   "f": true,
+   "skin": 0,
+   "k": 0.88,
+   "look": {
+    "hair": "Hair_Buns",
+    "hairColor": "#d7d7d7",
+    "beard": false,
+    "top": "shirt",
+    "topColor": "#c8b28a",
+    "legs": "chino",
+    "legsColor": "#6b6f75",
+    "shoes": "dress",
+    "shoesColor": "#4a2e1c"
+   }
+  }
+ },
+ "cars": {
+  "taxi": {
+   "model": "prefetto",
+   "paint": 15856108,
+   "taxi": true
+  }
+ },
+ "start": {
+  "at": "piazza",
+  "car": "taxi",
+  "put": [2.6, 1.2, 1.571]
+ },
+ "meter": {
+  "k": "calma",
+  "n": "Calma di Elvira",
+  "who": "elvira",
+  "fail": "Elvira ha voluto scendere: «Guidi come un delinquente.»"
+ },
+ "steps": [
+  {
+   "t": "scene",
+   "at": "piazza",
+   "hour": 10,
+   "cp": {
+    "at": "piazza"
+   },
+   "shots": [
+    {
+     "do": [
+      ["car", "taxi", 0, 0, 0],
+      ["put", "wanda", 2.5, 0.4, -1.571],
+      ["put", "santiago", 4.3, 0.4, 1.571]
+     ],
+     "c": [8.5, 2.6, 8],
+     "c2": [7, 2.1, 6],
+     "l": [2, 1.1, 0],
+     "lines": [
+      ["wanda", "Tu sei Santiago. Ti ho visto guidare: corri troppo, ma non sbagli."]
+     ]
+    },
+    {
+     "c": [4.9, 1.65, 1.5],
+     "l": "wanda",
+     "lines": [
+      ["wanda", "Quarantun anni di taxi, e oggi mi si blocca la schiena. Proprio oggi."],
+      ["wanda", "C'è una signora che mi aspetta da una settimana. Si chiama Elvira."]
+     ]
+    },
+    {
+     "c": [1.6, 1.7, 1.7],
+     "l": "santiago",
+     "lines": [
+      ["wanda", "Vuole fare un giro prima di partire. Vai piano: sopra i cinquanta si spaventa."]
+     ]
+    },
+    {
+     "c": [6.4, 1.5, -3.2],
+     "c2": [6, 1.4, -2.4],
+     "l": [1, 1.1, 0.6],
+     "lines": [
+      ["wanda", "Le chiavi sono dentro. E niente frenate da circo."]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "enter",
+   "car": "taxi",
+   "text": "Sali sul taxi di Wanda",
+   "cp": {
+    "at": "piazza"
+   }
+  },
+  {
+   "t": "drive",
+   "to": "casa",
+   "text": "Vai a prendere la signora Elvira"
+  },
+  {
+   "t": "scene",
+   "at": "casa",
+   "shots": [
+    {
+     "do": [
+      ["put", "elvira", 7, 3.5, -2.4],
+      ["walk", "elvira", 2.2, -0.6, 1, 1.571]
+     ],
+     "c": [-3.6, 1.7, 5.2],
+     "c2": [-3, 1.6, 4.2],
+     "l": "elvira",
+     "s": 3,
+     "lines": [
+      ["elvira", "Lei non è Wanda."]
+     ]
+    },
+    {
+     "c": [4.4, 1.55, -2.4],
+     "l": "elvira",
+     "lines": [
+      ["elvira", "Fa lo stesso. Ha la faccia di uno che sa stare zitto, è già qualcosa."],
+      ["elvira", "Prima il parco, poi San Nicolò, poi la fabbrica. E alla fine il treno."]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "drive",
+   "to": "leoni",
+   "text": "Porta Elvira al parco di Villa dei Leoni, senza correre",
+   "cp": {
+    "at": "casa",
+    "car": "taxi",
+    "riders": [
+     ["elvira", "dietro"]
+    ]
+   },
+   "say": [
+    ["elvira", "Cinquantotto anni nella stessa casa. Ieri ho chiuso l'ultimo scatolone."],
+    ["elvira", "Mio figlio sta a Torino. Dice che lì c'è la metropolitana, come se fosse un motivo."],
+    ["elvira", "Piano sui dossi, che ho più anni della strada."]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "leoni",
+   "shots": [
+    {
+     "do": [
+      ["put", "elvira", 4.4, 1.2, -1.571]
+     ],
+     "c": [-1.5, 2.3, 6.5],
+     "c2": [0, 2, 5.2],
+     "l": [5, 1.3, 1],
+     "lines": [
+      ["elvira", "Agosto del sessantuno. C'era l'orchestra, qui, e le lampadine sugli alberi."]
+     ]
+    },
+    {
+     "c": [6.1, 1.45, 2.6],
+     "l": "elvira",
+     "lines": [
+      ["elvira", "Aldo ballava malissimo. Mi ha pestato un piede e mi ha chiesto di sposarlo."],
+      ["elvira", "Nello stesso minuto. Non ho mai capito se fosse per scusarsi."]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "drive",
+   "to": "nicolo",
+   "text": "Vai alla chiesa di San Nicolò",
+   "cp": {
+    "at": "leoni",
+    "car": "taxi",
+    "riders": [
+     ["elvira", "dietro"]
+    ]
+   },
+   "say": [
+    ["elvira", "La gente crede che i ricordi pesino. Pesa di più il servizio da dodici."],
+    ["elvira", "Lei non parla mai, eh? Aldo uguale. Si vive bene, con quelli così."]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "nicolo",
+   "shots": [
+    {
+     "do": [
+      ["put", "elvira", 4.2, 0.8, -1.571]
+     ],
+     "c": [-3.2, 1.9, -3],
+     "c2": [-2.6, 1.9, -2],
+     "l": [7, 2.6, 3],
+     "lines": [
+      ["elvira", "Qui ci siamo sposati. E qui l'ho salutato, due inverni fa."]
+     ]
+    },
+    {
+     "c": [5.8, 1.4, 2.4],
+     "l": "elvira",
+     "lines": [
+      ["elvira", "Accidenti. La sua fotografia. È rimasta sul comodino, a casa."],
+      ["elvira", "Il treno però non aspetta nessuno."]
+     ]
+    }
+   ],
+   "choice": {
+    "ask": "La foto di Aldo è rimasta a casa. Che fai?",
+    "options": [
+     {
+      "label": "Torna a prenderla",
+      "sub": "Ma poi il treno non aspetta",
+      "set": "foto"
+     },
+     {
+      "label": "Lascia perdere",
+      "sub": "Così non c'è fretta",
+      "set": "dritto"
+     }
+    ]
+   }
+  },
+  {
+   "t": "drive",
+   "if": "foto",
+   "to": "casa",
+   "text": "Torna a casa di Elvira a prendere la foto",
+   "time": 380,
+   "late": "Il treno è partito senza Elvira.",
+   "cp": {
+    "at": "nicolo",
+    "car": "taxi",
+    "riders": [
+     ["elvira", "dietro"]
+    ]
+   },
+   "say": [
+    ["elvira", "Lei è matto. Vada, vada."],
+    ["elvira", "Ma sempre sotto i cinquanta, eh."]
+   ]
+  },
+  {
+   "t": "drive",
+   "if": "foto",
+   "to": "fabbrica",
+   "text": "Foto presa! Ora la fabbrica Brentol",
+   "sameTime": true,
+   "late": "Il treno è partito senza Elvira.",
+   "cp": {
+    "at": "casa",
+    "car": "taxi",
+    "riders": [
+     ["elvira", "dietro"]
+    ]
+   },
+   "say": [
+    ["elvira", "Eccolo qui. Guardi che orecchie. E io che me le sono pure sposate."],
+    ["elvira", "Non lo dica a Wanda, che poi mi fa pagare il supplemento."],
+    ["elvira", "Alla Brentol ho fatto trentadue anni. Reparto confezioni."]
+   ]
+  },
+  {
+   "t": "drive",
+   "if": "dritto",
+   "to": "fabbrica",
+   "text": "Vai alla fabbrica Brentol",
+   "cp": {
+    "at": "nicolo",
+    "car": "taxi",
+    "riders": [
+     ["elvira", "dietro"]
+    ]
+   },
+   "say": [
+    ["elvira", "Va bene così. Tanto la faccia di Aldo me la ricordo."],
+    ["elvira", "Quasi tutta."],
+    ["elvira", "Alla Brentol ho fatto trentadue anni. Reparto confezioni."]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "fabbrica",
+   "shots": [
+    {
+     "do": [
+      ["put", "elvira", 4, 0.6, -1.571]
+     ],
+     "c": [-6.5, 2, -6],
+     "c2": [-5.6, 1.9, -5],
+     "l": [9, 4.6, 5],
+     "lines": [
+      ["elvira", "Sentivi l'odore di sapone fino in piazza. Oggi si sente solo il traffico."]
+     ]
+    },
+    {
+     "c": [5.7, 1.45, -1],
+     "l": "elvira",
+     "lines": [
+      ["elvira", "Quando suonava la sirena, Aldo era sempre qui fuori con la macchina accesa."],
+      ["elvira", "Una Rondine verde acqua. Ce l'ho ancora, sotto un telo."]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "drive",
+   "to": "stazione",
+   "text": "Porta Elvira in stazione",
+   "sameTime": true,
+   "late": "Il treno è partito senza Elvira.",
+   "cp": {
+    "at": "fabbrica",
+    "car": "taxi",
+    "riders": [
+     ["elvira", "dietro"]
+    ]
+   },
+   "say": [
+    ["elvira", "Lo sa che non ho mai preso un treno da sola?"],
+    ["elvira", "A settantotto anni. Si vede che era ora."],
+    ["elvira", "Se piango guardi la strada, che è pagato per quello."]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "stazione",
+   "hour": 19.2,
+   "cp": {
+    "at": "stazione",
+    "car": "taxi",
+    "riders": [
+     ["elvira", "dietro"]
+    ]
+   },
+   "shots": [
+    {
+     "do": [
+      ["put", "elvira", 3.3, 0.6, 0],
+      ["put", "santiago", 2.2, 2, 3.1]
+     ],
+     "c": [8, 2.4, 7],
+     "c2": [6.8, 2, 5.6],
+     "l": [2.6, 1.2, 1],
+     "lines": [
+      ["elvira", "Eccoci. Era tanto che non facevo tardi per un motivo bello."]
+     ]
+    },
+    {
+     "do": [
+      ["face", "elvira", "santiago"],
+      ["face", "santiago", "elvira"]
+     ],
+     "c": [2.9, 1.6, 3.6],
+     "l": "elvira",
+     "lines": [
+      ["elvira", "Quanto le devo?"]
+     ]
+    }
+   ],
+   "choice": {
+    "ask": "Elvira apre il borsellino.",
+    "options": [
+     {
+      "label": "Fatti pagare la corsa",
+      "sub": "€ 250",
+      "set": "paga"
+     },
+     {
+      "label": "Offri tu",
+      "sub": "Niente soldi",
+      "set": "offri"
+     }
+    ]
+   }
+  },
+  {
+   "t": "scene",
+   "if": "paga",
+   "at": "stazione",
+   "keep": true,
+   "shots": [
+    {
+     "do": [
+      ["put", "elvira", 3.3, 0.6, 0],
+      ["put", "santiago", 2.2, 2, 3.1],
+      ["face", "elvira", "santiago"],
+      ["face", "santiago", "elvira"]
+     ],
+     "c": [2.9, 1.6, 3.6],
+     "l": "elvira",
+     "lines": [
+      ["elvira", "Giusto. Il lavoro si paga. Stia bene, giovanotto."]
+     ]
+    },
+    {
+     "do": [
+      ["walk", "elvira", 8, -9, 1.1]
+     ],
+     "c": [3.2, 1.9, 4.2],
+     "l": "elvira",
+     "s": 4
+    }
+   ]
+  },
+  {
+   "t": "scene",
+   "if": "offri",
+   "at": "stazione",
+   "keep": true,
+   "shots": [
+    {
+     "do": [
+      ["put", "elvira", 3.3, 0.6, 0],
+      ["put", "santiago", 2.2, 2, 3.1],
+      ["face", "elvira", "santiago"],
+      ["face", "santiago", "elvira"]
+     ],
+     "c": [2.9, 1.6, 3.6],
+     "l": "elvira",
+     "lines": [
+      ["elvira", "Non mi offende, sa? Però allora mi permetta una cosa."],
+      ["elvira", "La Rondine di Aldo. A Torino non la porto, e sotto un telo si rovina."]
+     ]
+    },
+    {
+     "c": [4.6, 1.7, -0.6],
+     "l": "santiago",
+     "lines": [
+      ["elvira", "La faccia correre un po'. Ma non troppo."]
+     ]
+    },
+    {
+     "do": [
+      ["walk", "elvira", 8, -9, 1.1]
+     ],
+     "c": [3.2, 1.9, 4.2],
+     "l": "elvira",
+     "s": 4.5
+    }
+   ]
+  }
+ ],
+ "pay": {
+  "why": "Taxi",
+  "base": 150,
+  "if": {
+   "paga": 250,
+   "foto": 200
+  }
+ },
+ "gift": {
+  "k": "auto",
+  "if": "offri",
+  "model": "rondine",
+  "paint": 9420996,
+  "text": "La Rondine di Aldo",
+  "cash": 1800
+ },
+ "end": {
+  "foto": "Elvira è partita con la foto di Aldo",
+  "sempre": "Elvira è partita"
+ }
+}

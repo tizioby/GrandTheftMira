@@ -1,5 +1,54 @@
 {
   "missioni": [
-    { "id": "m01", "numero": 1, "titolo": "Ritorno", "inizio": { "x": 1234, "z": 654, "luogo": "Stazione di Mira Buse" } }
+    {
+      "id": "m01",
+      "numero": 1,
+      "titolo": "Ritorno",
+      "inizio": {
+        "x": 1234,
+        "z": 654,
+        "luogo": "Stazione di Mira Buse"
+      }
+    }
+  ],
+  "secondarie": [
+    {
+      "id": "s01",
+      "numero": 1,
+      "titolo": "L'ultima corsa",
+      "da": "wanda",
+      "x": 28.5,
+      "z": 0,
+      "luogo": "Wanda, in piazza a Mira"
+    },
+    {
+      "id": "s02",
+      "numero": 2,
+      "titolo": "Sposo in fuga",
+      "da": "wanda",
+      "dopo": "s01",
+      "x": 700.7,
+      "z": -109.6,
+      "luogo": "Wanda, davanti a San Nicolò"
+    },
+    {
+      "id": "s04",
+      "numero": 4,
+      "titolo": "Riviera di notte",
+      "da": "tullio",
+      "x": 426.3,
+      "z": -169.1,
+      "luogo": "Tullio, sulla Riviera"
+    },
+    {
+      "id": "s05",
+      "numero": 5,
+      "titolo": "Senza un graffio",
+      "da": "tullio",
+      "dopo": "s04",
+      "x": 3012.9,
+      "z": -1688,
+      "luogo": "Tullio, a Oriago"
+    }
   ]
 }

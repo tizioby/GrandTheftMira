@@ -9,7 +9,7 @@ import { findRoute, routeLength } from '../world/route';
 
 const BASE = import.meta.env.BASE_URL;
 
-export interface Marker { kind: 'shop' | 'mission' | 'car' | 'player' | 'place' | 'waypoint' | 'sale'; x: number; z: number; label?: string; sub?: string; icon?: string; estate?: boolean }
+export interface Marker { kind: 'shop' | 'mission' | 'car' | 'player' | 'place' | 'waypoint' | 'sale' | 'side'; x: number; z: number; label?: string; sub?: string; icon?: string; estate?: boolean }
 
 const SHOP_ICON: Record<string, [string, string]> = {
   bar: ['cup', 'Bar'], ristorante: ['fork', 'Ristorante'], alimentari: ['cart', 'Alimentari'],
@@ -17,7 +17,7 @@ const SHOP_ICON: Record<string, [string, string]> = {
   lavanderia: ['drop', 'Lavanderia'], vestiti: ['shirt', 'Abbigliamento'], parrucchiere: ['scissors', 'Parrucchiere'], armeria: ['target', 'Armeria'], officina: ['wrench', 'Officina'],
   banca: ['bank', 'Banca'], gioielleria: ['gem', 'Gioielleria'],
 };
-const KIND_COLOR: Record<Marker['kind'], string> = { sale: '#49e58f', waypoint: '#ff2d95', place: '#ff8ac4', shop: '#dcdce2', mission: '#ffc23d', car: '#ff2d95', player: '#ffffff' };
+const KIND_COLOR: Record<Marker['kind'], string> = { side: '#4cc9f0', sale: '#49e58f', waypoint: '#ff2d95', place: '#ff8ac4', shop: '#dcdce2', mission: '#ffc23d', car: '#ff2d95', player: '#ffffff' };
 
 /** icona di un immobile */
 export const estateIcon = (e: Estate): IconName => (e.shop ? (SHOP_ICON[e.shop][0] as IconName) : e.spots ? 'car' : 'home');
@@ -31,6 +31,11 @@ export class MapData {
   markers: Marker[] = [];
   /** elenco delle missioni (public/missions/index.json) */
   missions: { id: string; numero: number; titolo: string; inizio: { x: number; z: number; luogo: string } }[] = [];
+  /** missioni secondarie disponibili */
+  setSides(list: { titolo: string; luogo: string; x: number; z: number }[]) {
+    this.markers = this.markers.filter((m) => m.kind !== 'side');
+    for (const s of list) this.markers.push({ kind: 'side', x: s.x, z: s.z, label: s.titolo, sub: `Secondaria · ${s.luogo}`, icon: 'chat' });
+  }
   /** immobili: comprati (dove si vive: Casa) e in vendita */
   setEstates(own: (id: string) => boolean, live: string) {
     this.markers = this.markers.filter((m) => !m.estate);
@@ -155,7 +160,7 @@ function glyph(g: CanvasRenderingContext2D, m: Marker, x: number, y: number, r: 
   g.beginPath(); g.arc(x, y, r + 2, 0, Math.PI * 2); g.fill();
   g.shadowBlur = 0;
   g.fillStyle = col;
-  if (m.kind === 'mission') {
+  if (m.kind === 'mission' || m.kind === 'side') {
     // rombo dorato col numero della missione
     g.beginPath(); g.moveTo(x, y - r - 1); g.lineTo(x + r + 1, y); g.lineTo(x, y + r + 1); g.lineTo(x - r - 1, y); g.closePath(); g.fill();
     g.fillStyle = '#1a1206';
@@ -277,7 +282,7 @@ export class FullMap {
   private cx = 0; private cz = 0; private s = 0.25;
   private player = { x: 0, z: 0, heading: 0 };
   private cars: { x: number; z: number }[] = [];
-  private show = { shop: true, mission: true, car: true, place: true, sale: true };
+  private show = { shop: true, mission: true, car: true, place: true, sale: true, side: true };
   private selected: Marker | null = null;
   private tip = document.createElement('div');
   private raf = 0;
@@ -292,6 +297,7 @@ export class FullMap {
         <div class="fm-title"><span>MAPPA</span><small>Mira · Riviera del Brenta</small></div>
         <div class="fm-chips">
           <button data-k="mission" class="chip on"><i style="background:${KIND_COLOR.mission}"></i>Missioni</button>
+          <button data-k="side" class="chip on"><i style="background:${KIND_COLOR.side}"></i>Secondarie</button>
           <button data-k="shop" class="chip on"><i style="background:${KIND_COLOR.shop}"></i>Negozi</button>
           <button data-k="car" class="chip on"><i style="background:${KIND_COLOR.car}"></i>Auto</button>
           <button data-k="sale" class="chip on"><i style="background:${KIND_COLOR.sale}"></i>In vendita</button>
@@ -336,7 +342,7 @@ export class FullMap {
   }
 
   private visible() {
-    const list = this.data.markers.filter((m) => this.show[m.kind as 'shop' | 'mission' | 'place' | 'sale']);
+    const list = this.data.markers.filter((m) => this.show[m.kind as 'shop' | 'mission' | 'place' | 'sale' | 'side']);
     if (this.show.car) for (const c of this.cars) list.push({ kind: 'car', x: c.x, z: c.z, label: 'La tua auto', icon: 'car' });
     return list;
   }
@@ -418,7 +424,7 @@ export class FullMap {
       if (x < -20 || y < -20 || x > innerWidth + 20 || y > innerHeight + 20) continue;
       if (m.kind === 'shop' && this.s < 0.2) { g.fillStyle = KIND_COLOR.shop; g.beginPath(); g.arc(x, y, 2.5, 0, Math.PI * 2); g.fill(); continue; }
       glyph(g, m, x, y, m.kind === 'shop' ? shopR : 13);
-      if (m.kind === 'mission' || (this.s > 1.2 && m.label)) {
+      if (m.kind === 'mission' || (m.kind === 'side' && this.s > 0.3) || (this.s > 1.2 && m.label)) {
         g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top';
         g.lineWidth = 3; g.strokeStyle = 'rgba(14,14,17,.9)'; g.strokeText(m.label ?? '', x, y + 16);
         g.fillStyle = '#fff'; g.fillText(m.label ?? '', x, y + 16);

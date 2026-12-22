@@ -193,6 +193,7 @@ body.paused #hud > :not(.fps), body.map-open #hud { opacity: 0; pointer-events: 
 .c-btn small { font-weight: 500; opacity: .6; font-size: 12px; margin-left: auto; }
 .c-btn i { width: 34px; height: 18px; border-radius: 9px; background: rgba(255,255,255,.2); position: relative; margin-left: auto; flex: none; }
 .c-btn i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.c-btn em { margin-left: 10px; font-style: normal; opacity: .7; }
 .c-btn.on i { background: var(--pink); }
 .c-btn.on i::after { transform: translateX(16px); }
 .p-panel dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0; font-size: 13px; }
@@ -597,3 +598,43 @@ body.phone-open .tbtn { opacity: 0 !important; pointer-events: none !important; 
 .phone .sel { outline: 2px solid #fff; outline-offset: -2px; }
 .phone button { cursor: pointer; }
 @media (pointer: coarse), (max-height: 520px) { .ph-apps { grid-template-columns: repeat(4, 1fr); } .ph-clock { padding: 6px 0 10px; } .phone { right: calc(68px + var(--sr)); bottom: calc(6px + var(--sb)); width: 262px; height: calc(100vh - 12px - var(--st) - var(--sb)); border-radius: 24px; } }
+
+/* ================= missioni ================= */
+.mi-top { position: fixed; left: 50%; top: calc(24px + var(--st)); transform: translateX(-50%); max-width: 46vw; text-align: center; display: none; text-shadow: 0 1px 3px #000, 0 0 10px rgba(0,0,0,.6); }
+.mi-top.on { display: block; }
+.mi-top > b { display: inline-block; padding: 6px 16px; border-radius: 8px; background: rgba(14,14,17,.72); border-left: 3px solid #4cc9f0; font: 700 14px system-ui, sans-serif; line-height: 1.3; }
+.mi-top.new > b { animation: mi-new 1.4s ease-out; }
+@keyframes mi-new { 0% { background: rgba(76,201,240,.85); } }
+.mi-info { display: flex; justify-content: center; gap: 14px; margin-top: 4px; font: 900 20px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.mi-info span:empty { display: none; } .mi-info .low { color: #ff5d5d; } .mi-pos small { font-size: 12px; opacity: .75; }
+.mi-meter { display: none; align-items: center; justify-content: center; gap: 8px; margin-top: 5px; } .mi-meter.on { display: flex; }
+.mi-meter small { font: 700 11px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .8px; }
+.mi-meter i { width: 130px; height: 8px; border-radius: 4px; background: rgba(14,14,17,.8); overflow: hidden; } .mi-meter u { display: block; height: 100%; background: var(--green); transition: width .2s; }
+.mi-meter u.mid { background: var(--gold); } .mi-meter u.low { background: #ff5d5d; }
+.mi-sub { position: fixed; z-index: 15; left: 50%; bottom: calc(24px + var(--sb)); transform: translateX(-50%); width: min(44vw, 620px); text-align: center; pointer-events: none; }
+.mi-sub.low { width: min(72vw, 820px); bottom: calc(12.5% + 4px); }
+.mi-sub span { display: inline-block; padding: 6px 14px; border-radius: 8px; background: rgba(14,14,17,.66); font: 600 15px system-ui, sans-serif; line-height: 1.35; color: #fff; }
+.mi-sub.low span { font-size: 17px; }
+.mi-sub b { color: #7fdcf7; margin-right: 7px; }
+body.paused .mi-sub, body.map-open .mi-sub { opacity: 0; }
+.cine.mi-cine .mi-skip { position: absolute; right: calc(18px + var(--sr)); bottom: 2.2%; z-index: 1; padding: 8px 12px; border: 0; background: none; font: 600 13px system-ui, sans-serif; color: rgba(255,255,255,.7); }
+.mi-big { position: absolute; left: 7%; top: 20%; opacity: 0; transform: translateX(-24px); transition: opacity .3s, transform .4s; } .mi-big.on { opacity: 1; transform: none; }
+.mi-cine .mi-big b { position: static; display: block; opacity: 1; text-align: left; font-size: clamp(30px, 7vw, 64px); letter-spacing: 1px; font-style: italic; color: #fff; text-shadow: 0 3px 0 #000, 0 0 26px rgba(0,0,0,.8); }
+.mi-big small { display: inline-block; margin-top: 4px; padding: 3px 10px; background: var(--pink); font: 800 14px system-ui, sans-serif; }
+.mi-choice { position: fixed; z-index: 16; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, 80vw); display: none; padding: 16px; border-radius: 16px; background: rgba(18,19,23,.9); border: 1px solid var(--line); box-shadow: 0 14px 50px rgba(0,0,0,.6); }
+.mi-choice.on { display: grid; gap: 8px; }
+.mi-choice p { margin: 0 0 4px; text-align: center; font: 700 16px system-ui, sans-serif; }
+.mi-choice button, .mi-card button { padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.07); color: #fff; text-align: left; font: 700 15px system-ui, sans-serif; }
+.mi-choice button:hover, .mi-choice button:active, .mi-card button:hover { background: rgba(255,45,149,.4); }
+.mi-choice button b { display: block; } .mi-choice button small { display: block; margin-top: 2px; font-weight: 500; opacity: .7; }
+.mi-choice em, .mi-card button em { display: inline-block; width: 20px; margin-right: 8px; border-radius: 5px; background: rgba(255,255,255,.18); text-align: center; font-style: normal; font-size: 13px; line-height: 20px; }
+.mi-card { position: fixed; z-index: 16; left: 50%; top: 38%; transform: translate(-50%, -50%); width: min(560px, 84vw); text-align: center; opacity: 0; pointer-events: none; transition: opacity .35s; text-shadow: 0 2px 6px #000; }
+.mi-card.on { opacity: 1; }
+.mi-card > small { display: block; font: 800 14px system-ui, sans-serif; letter-spacing: 3px; text-transform: uppercase; color: #7fdcf7; }
+.mi-card > b { display: block; font: 900 clamp(28px, 6vw, 52px) system-ui, sans-serif; font-style: italic; text-transform: uppercase; line-height: 1.05; }
+.mi-card p { display: flex; justify-content: space-between; margin: 5px auto 0; max-width: 380px; font: 600 15px system-ui, sans-serif; } .mi-card p em { font-style: normal; font-weight: 800; }
+.mi-card.done, .mi-card.fail { padding: 18px; border-radius: 18px; background: rgba(18,19,23,.86); }
+.mi-card.fail.on { pointer-events: auto; top: 50%; } .mi-card.fail > b { color: #ff5d5d; } .mi-card.fail i { display: block; margin: 8px 0 14px; font: 600 15px system-ui, sans-serif; }
+.mi-card.fail div { display: flex; gap: 10px; justify-content: center; } .mi-card button.dim { opacity: .75; }
+.p-item[hidden], .c-sub[hidden] { display: none; }
+.c-sub { display: flex; flex-direction: column; gap: 6px; margin: 0 0 4px 14px; padding-left: 12px; border-left: 2px solid var(--pink); }

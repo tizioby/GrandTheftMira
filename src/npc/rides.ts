@@ -106,7 +106,7 @@ let signMat: THREE.MeshBasicMaterial | null = null;
 const signGeo = new THREE.BoxGeometry(0.62, 0.17, 0.2);
 // la scritta solo davanti e dietro: le altre facce prendono il giallo del bordo
 { const uv = signGeo.attributes.uv; for (let i = 0; i < 16; i++) uv.setXY(i, 0.01, 0.98); }
-function taxiSign(car: Car) {
+export function taxiSign(car: Car) {
   if (!signMat) {
     const c = document.createElement('canvas'); c.width = 128; c.height = 36; const g = c.getContext('2d')!;
     g.fillStyle = '#ffd23d'; g.fillRect(0, 0, 128, 36); g.fillStyle = '#17181c'; g.font = '900 28px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TAXI', 64, 20);

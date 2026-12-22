@@ -321,7 +321,8 @@ export class Wardrobe {
     let sm = this.skinMats.get(skin);
     if (!sm) {
       const m = (this.body.material as THREE.MeshStandardMaterial).clone();
-      m.color.set(skin);
+      // «=colore»: tono della pelle finito (la texture di partenza è già marrone: si divide per la sua media)
+      if (skin[0] === '=') { m.color.set(skin.slice(1)); m.color.r /= 0.39; m.color.g /= 0.19; m.color.b /= 0.093; } else m.color.set(skin);
       this.skinMats.set(skin, (sm = m));
     }
     b.material = sm;

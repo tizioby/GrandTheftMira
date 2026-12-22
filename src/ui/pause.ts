@@ -37,7 +37,7 @@ export function controlsHtml(touch: boolean) {
   return `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
 }
 
-export interface Cheat { label: string; sub?: string; run: () => void; on?: () => boolean }
+export interface Cheat { label: string; sub?: string; run: () => void; on?: () => boolean; /** si apre in un elenco invece di fare qualcosa */ list?: () => Cheat[] }
 
 export class PauseMenu {
   readonly button = document.createElement('button');
@@ -48,6 +48,9 @@ export class PauseMenu {
   onChange: (open: boolean) => void = () => {};
   onMap: () => void = () => {};
   onMenu: () => void = () => {};
+  /** c'è una missione da poter abbandonare? */
+  inMission: () => boolean = () => false;
+  onQuit: () => void = () => {};
 
   constructor(hud: HTMLElement, touch: boolean, private wardrobe: Wardrobe) {
     this.button.className = 'pause-btn';
@@ -66,6 +69,7 @@ export class PauseMenu {
         <nav>
           <button data-go="resume" class="p-item primary"><em>${icon('play')}</em>Riprendi</button>
           <button data-go="map" class="p-item"><em>${icon('map')}</em>Mappa</button>
+          <button data-go="quit" class="p-item" hidden><em>${icon('close')}</em>Abbandona missione</button>
           <button data-go="settings" class="p-item"><em>${icon('gear')}</em>Impostazioni</button>
           <button data-go="controls" class="p-item"><em>${icon('keys')}</em>Comandi</button>
           <button data-go="menu" class="p-item"><em>${icon('left')}</em>Menu principale</button>
@@ -86,6 +90,7 @@ export class PauseMenu {
       if (go === 'resume') this.toggle(false);
       else if (go === 'map') { this.toggle(false); this.onMap(); }
       else if (go === 'menu') this.onMenu();
+      else if (go === 'quit') { this.toggle(false); this.onQuit(); }
       else this.pane(go);
     }));
     this.el.querySelector('.p-bg')!.addEventListener('click', () => { if (!this.dressing) this.toggle(false); });
@@ -101,12 +106,19 @@ export class PauseMenu {
   setCheats(list: Cheat[]) {
     const box = this.el.querySelector<HTMLElement>('.c-rows')!;
     box.innerHTML = '';
-    const paint = () => box.querySelectorAll<HTMLButtonElement>('button').forEach((b, i) => b.classList.toggle('on', !!list[i].on?.()));
+    const paint = () => box.querySelectorAll<HTMLButtonElement>(':scope > button').forEach((b, i) => b.classList.toggle('on', !!list[i].on?.()));
     for (const c of list) {
       const b = document.createElement('button'); b.className = 'c-btn';
       b.innerHTML = `<b>${c.label}</b>${c.sub ? `<small>${c.sub}</small>` : ''}${c.on ? '<i></i>' : ''}`;
-      b.addEventListener('click', () => { c.run(); paint(); });
       box.appendChild(b);
+      if (c.list) {
+        b.innerHTML += '<em>▾</em>';
+        const sub = document.createElement('div'); sub.className = 'c-sub'; sub.hidden = true; box.appendChild(sub);
+        b.addEventListener('click', () => {
+          sub.hidden = !sub.hidden; sub.innerHTML = '';
+          for (const q of c.list!()) { const s = document.createElement('button'); s.className = 'c-btn'; s.innerHTML = `<b>${q.label}</b>${q.sub ? `<small>${q.sub}</small>` : ''}`; s.addEventListener('click', () => q.run()); sub.appendChild(s); }
+        });
+      } else b.addEventListener('click', () => { c.run(); paint(); });
     }
     paint();
   }
@@ -171,7 +183,7 @@ export class PauseMenu {
     if (open === this.open) return;
     this.open = open;
     this.el.hidden = !open;
-    if (open) { this.pane(null); if (document.pointerLockElement) document.exitPointerLock(); }
+    if (open) { this.pane(null); this.el.querySelector<HTMLElement>('[data-go=quit]')!.hidden = !this.inMission(); if (document.pointerLockElement) document.exitPointerLock(); }
     this.onChange(open);
   }
 }

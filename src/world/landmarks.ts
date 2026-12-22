@@ -556,6 +556,7 @@ export function* buildLandmarks(marks: Landmark[], walls: GeoBuilder, roofs: Geo
 // ---------- decorazioni e ingombri piccoli ----------
 /** qui dentro niente decorazioni a caso */
 const CLEAR: number[][] = [
+  [1196, 631.4, 1186, 621.6, 1191.2, 616.2, 1201.2, 626], // marciapiede della stazione: ci si ferma il taxi nelle missioni
   [868, -350, 937, -350, 940, -438, 868, -440],
   [...rail(1352, -380), ...rail(1385, -380), ...rail(1385, -280), ...rail(1352, -280)],
   solid(LEONI, 0, 7, 12, 14), [464, -149.9, 549.9, -149.9, 549.9, -103.5, 521, -100.5, 476.5, -95.5, 476.5, -112], [684, -148, 717, -148, 717, -140, 684, -140],

@@ -1,0 +1,438 @@
+{
+ "id": "s02",
+ "numero": 2,
+ "titolo": "Sposo in fuga",
+ "da": "wanda",
+ "dopo": "s01",
+ "stops": {
+  "chiesa": {
+   "x": 700.7,
+   "z": -109.6,
+   "h": -1.451
+  },
+  "stazione": {
+   "x": 1191,
+   "z": 629.3,
+   "h": -2.344
+  }
+ },
+ "cast": {
+  "wanda": {
+   "n": "Wanda",
+   "f": true,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_BuzzedFemale",
+    "hairColor": "#d7d7d7",
+    "beard": false,
+    "top": "leather",
+    "topColor": "#5a3a2a",
+    "legs": "jeans",
+    "legsColor": "#2d4766",
+    "shoes": "boots",
+    "shoesColor": "#4a2e1c"
+   }
+  },
+  "denis": {
+   "n": "Denis",
+   "f": false,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_SimpleParted",
+    "hairColor": "#7a5434",
+    "beard": false,
+    "top": "shirt",
+    "topColor": "#f2f2f2",
+    "legs": "chino",
+    "legsColor": "#1b1b1d",
+    "shoes": "dress",
+    "shoesColor": "#151515"
+   }
+  },
+  "suocero": {
+   "n": "Il suocero",
+   "f": false,
+   "skin": 2,
+   "look": {
+    "hair": "Hair_Buzzed",
+    "hairColor": "#d7d7d7",
+    "beard": true,
+    "top": "jacket",
+    "topColor": "#1e1f23",
+    "legs": "chino",
+    "legsColor": "#1b1b1d",
+    "shoes": "dress",
+    "shoesColor": "#151515"
+   }
+  },
+  "cugino": {
+   "n": "Il cugino",
+   "f": false,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_SimpleParted",
+    "hairColor": "#2a1d14",
+    "beard": false,
+    "top": "jacket",
+    "topColor": "#1e1f23",
+    "legs": "chino",
+    "legsColor": "#1b1b1d",
+    "shoes": "dress",
+    "shoesColor": "#151515"
+   }
+  },
+  "sara": {
+   "n": "Sara",
+   "f": true,
+   "skin": 0,
+   "look": {
+    "hair": "Hair_Long",
+    "hairColor": "#4a3222",
+    "beard": false,
+    "top": "shirt",
+    "topColor": "#f2f2f2",
+    "legs": "chino",
+    "legsColor": "#e8e4da",
+    "shoes": "dress",
+    "shoesColor": "#f4f4f4"
+   }
+  }
+ },
+ "cars": {
+  "taxi": {
+   "model": "prefetto",
+   "paint": 15856108,
+   "taxi": true
+  }
+ },
+ "start": {
+  "at": "chiesa",
+  "car": "taxi",
+  "put": [2.6, 1.2, 1.571]
+ },
+ "steps": [
+  {
+   "t": "scene",
+   "at": "chiesa",
+   "hour": 14,
+   "cp": {
+    "at": "chiesa"
+   },
+   "shots": [
+    {
+     "do": [
+      ["car", "taxi", 0, 0, 0],
+      ["put", "wanda", 2.5, 0.4, -1.571],
+      ["put", "santiago", 4.3, 0.4, 1.571]
+     ],
+     "c": [8.5, 2.5, 8],
+     "c2": [7.2, 2.1, 6.4],
+     "l": [2.4, 1.1, 0],
+     "lines": [
+      ["wanda", "Matrimonio. Il cliente ha prenotato dal bagno della sacrestia."]
+     ]
+    },
+    {
+     "c": [4.9, 1.65, 1.5],
+     "l": "wanda",
+     "lines": [
+      ["wanda", "Io con questa schiena non scappo da nessuno. Guidi tu."]
+     ]
+    },
+    {
+     "do": [
+      ["put", "denis", 14, -5, 1.571],
+      ["walk", "denis", 3.2, -1.4, 4.6],
+      ["put", "suocero", 19, -7, 1.571],
+      ["put", "cugino", 20, -5, 1.571]
+     ],
+     "c": [4.4, 1.5, 2.8],
+     "l": "denis",
+     "s": 1.6,
+     "big": ["Denis", "lo sposo, per ora"]
+    },
+    {
+     "do": [
+      ["put", "suocero", 14, -6, 1.571],
+      ["put", "cugino", 15.5, -4, 1.571],
+      ["walk", "suocero", 7, -4, 4.4],
+      ["walk", "cugino", 7.8, -2.4, 4.4],
+      ["put", "wanda", 2.4, 2.6, -1.571]
+     ],
+     "c": [4.2, 1.7, 1.4],
+     "c2": [4.4, 1.65, 1],
+     "l": "suocero",
+     "s": 2.4,
+     "lines": [
+      ["suocero", "DENIS! Torna subito qua!"]
+     ]
+    },
+    {
+     "do": [
+      ["put", "santiago", 4.6, 1, 3.3],
+      ["face", "denis", "santiago"]
+     ],
+     "c": [3.5, 1.6, 2.2],
+     "l": "denis",
+     "lines": [
+      ["denis", "Parta! Parta parta parta!"]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "enter",
+   "car": "taxi",
+   "text": "Sali sul taxi",
+   "cp": {
+    "at": "chiesa"
+   }
+  },
+  {
+   "t": "lose",
+   "text": "Semina i parenti della sposa",
+   "cp": {
+    "at": "chiesa",
+    "car": "taxi",
+    "riders": [
+     ["denis", "dietro"]
+    ]
+   },
+   "say": [
+    ["denis", "Quello nero è mio suocero. Futuro. Ex futuro. Non lo so."],
+    ["denis", "Il SUV è del cugino. Fa rugby. Tutta la famiglia fa rugby."],
+    ["denis", "Stamattina mi ha chiesto se ero felice e ho risposto «dipende»."],
+    ["denis", "Chi risponde «dipende»?"]
+   ],
+   "chase": {
+    "cars": [
+     {
+      "id": "a",
+      "model": "orso",
+      "paint": 1513499
+     },
+     {
+      "id": "b",
+      "model": "carovana",
+      "paint": 1710878
+     }
+    ],
+    "max": 27,
+    "from": {
+     "at": "chiesa",
+     "put": [
+      [0, -17, 0],
+      [-3.6, -23, 0]
+     ]
+    },
+    "text": "Semina i parenti della sposa",
+    "caught": "I parenti hanno bloccato il taxi. Denis è tornato all'altare per un orecchio."
+   }
+  },
+  {
+   "t": "drive",
+   "to": "stazione",
+   "text": "Li hai seminati. Porta Denis in stazione",
+   "say": [
+    ["denis", "Ce l'abbiamo fatta. Oddio. Ce l'abbiamo fatta."],
+    ["denis", "Ora prendo il primo treno e… e poi non lo so."],
+    ["denis", "Sara ride quando sbaglio le parole. Ride proprio con il naso."]
+   ],
+   "cp": {
+    "at": "chiesa",
+    "car": "taxi",
+    "riders": [
+     ["denis", "dietro"]
+    ]
+   }
+  },
+  {
+   "t": "scene",
+   "at": "stazione",
+   "cp": {
+    "at": "stazione",
+    "car": "taxi",
+    "riders": [
+     ["denis", "dietro"]
+    ]
+   },
+   "shots": [
+    {
+     "do": [
+      ["put", "denis", 3.4, 0.6, 0],
+      ["put", "santiago", 2.2, 2, 3.1],
+      ["face", "denis", "santiago"],
+      ["face", "santiago", "denis"]
+     ],
+     "c": [7.6, 2.3, 6.6],
+     "c2": [6.4, 2, 5.4],
+     "l": [2.7, 1.2, 1],
+     "lines": [
+      ["denis", "Il treno è fra dieci minuti. Perfetto. Perfetto."]
+     ]
+    },
+    {
+     "c": [2.9, 1.6, 3.6],
+     "l": "denis",
+     "lines": [
+      ["denis", "Perché non sono contento?"],
+      ["denis", "Lei cosa farebbe? No, non me lo dica. Anzi sì."]
+     ]
+    }
+   ],
+   "choice": {
+    "ask": "Denis non sa più cosa vuole.",
+    "options": [
+     {
+      "label": "Riportalo in chiesa",
+      "sub": "2 minuti e 10 prima che gli invitati se ne vadano",
+      "set": "sposo"
+     },
+     {
+      "label": "Mettilo sul treno",
+      "sub": "Libero, e senza bagagli",
+      "set": "treno"
+     }
+    ]
+   }
+  },
+  {
+   "t": "drive",
+   "if": "sposo",
+   "to": "chiesa",
+   "text": "Riporta Denis in chiesa prima che se ne vadano tutti",
+   "time": 130,
+   "late": "Troppo tardi: in chiesa non c'è più nessuno.",
+   "cp": {
+    "at": "stazione",
+    "car": "taxi",
+    "riders": [
+     ["denis", "dietro"]
+    ]
+   },
+   "say": [
+    ["denis", "Ho deciso. Mi sposo. Ma se mi ammazzano, è colpa sua."],
+    ["denis", "Quelli dietro li conosco. Frenano solo per i cani."]
+   ],
+   "chase": {
+    "after": 240,
+    "cars": [
+     {
+      "id": "a",
+      "model": "orso",
+      "paint": 1513499
+     }
+    ],
+    "max": 26,
+    "text": "Ti hanno ritrovato! Seminalo o arriva in chiesa prima di lui",
+    "caught": "Il suocero vi ha fermati a due passi dalla chiesa."
+   }
+  },
+  {
+   "t": "scene",
+   "if": "sposo",
+   "at": "chiesa",
+   "keep": true,
+   "shots": [
+    {
+     "do": [
+      ["put", "denis", 3.6, 0.4, -1.571],
+      ["put", "santiago", 2.1, 2.4, -1.571],
+      ["put", "sara", 10, -2, 1.571],
+      ["walk", "sara", 4.7, 0.4, 1.7, 1.571]
+     ],
+     "c": [1.6, 1.9, -3.4],
+     "c2": [2, 1.8, -2.8],
+     "l": [6, 1.3, 0],
+     "s": 4.4
+    },
+    {
+     "do": [
+      ["face", "denis", "sara"],
+      ["face", "sara", "denis"]
+     ],
+     "c": [3.2, 1.6, -1.5],
+     "l": "sara",
+     "lines": [
+      ["sara", "Sei scappato in taxi."],
+      ["denis", "Sono tornato in taxi. Vale doppio."]
+     ]
+    },
+    {
+     "do": [
+      ["put", "suocero", 7.6, 1.6, 1.571],
+      ["put", "cugino", 8, 0.2, 1.571]
+     ],
+     "c": [2.6, 1.7, 2.4],
+     "l": "sara",
+     "lines": [
+      ["sara", "Hai risposto «dipende», Denis. Davanti a mia nonna."],
+      ["sara", "Muoviti, che si fredda il risotto."]
+     ]
+    },
+    {
+     "do": [
+      ["walk", "sara", 10, -3, 1.3],
+      ["walk", "denis", 9.6, -1.9, 1.3]
+     ],
+     "c": [1, 2, 3.4],
+     "c2": [0.4, 2.3, 4.4],
+     "l": [7.5, 1.2, -1],
+     "lines": [
+      ["suocero", "Tassista. Tenga il resto. E la prossima volta lo porti più lontano."]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "scene",
+   "if": "treno",
+   "at": "stazione",
+   "keep": true,
+   "shots": [
+    {
+     "do": [
+      ["put", "denis", 3.4, 0.6, 0],
+      ["put", "santiago", 2.2, 2, 3.1],
+      ["face", "denis", "santiago"],
+      ["face", "santiago", "denis"]
+     ],
+     "c": [2.9, 1.6, 3.6],
+     "l": "denis",
+     "lines": [
+      ["denis", "Ha ragione. Se uno scappa dal bagno, un motivo ci sarà."],
+      ["denis", "Tenga. Era il bonus per il fotografo."]
+     ]
+    },
+    {
+     "do": [
+      ["walk", "denis", 8, -9, 1.6]
+     ],
+     "c": [3.2, 1.9, 4.2],
+     "l": "denis",
+     "s": 3,
+     "lines": [
+      ["denis", "Sara ha ancora il mio motorino…"]
+     ]
+    }
+   ]
+  }
+ ],
+ "pay": {
+  "why": "Taxi",
+  "base": 400,
+  "if": {
+   "sposo": 500,
+   "treno": 300
+  }
+ },
+ "gift": {
+  "k": "nota",
+  "text": "I taxi per te sono gratis"
+ },
+ "end": {
+  "sposo": "Sono sposati, più o meno",
+  "treno": "Denis è libero",
+  "sempre": "Fatta"
+ }
+}

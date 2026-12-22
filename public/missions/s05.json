@@ -1,0 +1,205 @@
+{
+ "id": "s05",
+ "numero": 5,
+ "titolo": "Senza un graffio",
+ "da": "tullio",
+ "dopo": "s04",
+ "stops": {
+  "oriago": {
+   "x": 3012.9,
+   "z": -1688,
+   "h": -1.172
+  },
+  "villa": {
+   "x": 503.6,
+   "z": -84.8,
+   "h": -1.435
+  }
+ },
+ "cast": {
+  "tullio": {
+   "n": "Tullio",
+   "f": false,
+   "skin": 2,
+   "look": {
+    "hair": "Hair_Buzzed",
+    "hairColor": "#1a1a1a",
+    "beard": true,
+    "top": "jacket",
+    "topColor": "#1f3a5f",
+    "legs": "cargo",
+    "legsColor": "#1b1b1d",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  },
+  "zorzi": {
+   "n": "Il collezionista",
+   "f": false,
+   "skin": 0,
+   "look": {
+    "hair": "Hair_SimpleParted",
+    "hairColor": "#d7d7d7",
+    "beard": false,
+    "top": "polo",
+    "topColor": "#1f3a5f",
+    "legs": "chino",
+    "legsColor": "#b9a27f",
+    "shoes": "dress",
+    "shoesColor": "#4a2e1c"
+   }
+  }
+ },
+ "cars": {
+  "uragano": {
+   "model": "uragano",
+   "paint": 9421599
+  }
+ },
+ "start": {
+  "at": "oriago",
+  "car": "uragano",
+  "put": [2.6, 1.2, 1.571]
+ },
+ "meter": {
+  "k": "auto",
+  "n": "Carrozzeria",
+  "car": "uragano",
+  "fail": "L'Uragano è da buttare. Il collezionista non la vuole neanche regalata."
+ },
+ "steps": [
+  {
+   "t": "scene",
+   "at": "oriago",
+   "hour": 13,
+   "cp": {
+    "at": "oriago"
+   },
+   "shots": [
+    {
+     "do": [
+      ["car", "uragano", 0, 0, 0],
+      ["put", "tullio", 2.6, 0.6, -1.571],
+      ["put", "santiago", 4.4, 0.6, 1.571]
+     ],
+     "c": [-4.6, 1, 6.4],
+     "c2": [-3.4, 0.9, 5.4],
+     "l": [0.4, 0.7, 0],
+     "s": 3.2,
+     "big": ["Zanin Uragano", "una su quattrocento"]
+    },
+    {
+     "c": [5, 1.65, 1.8],
+     "l": "tullio",
+     "lines": [
+      ["tullio", "Non respirarci sopra. Ci ho messo due giorni a lucidarla."],
+      ["tullio", "Va consegnata a Villa dei Leoni. Il cliente è uno che gira con la lente."]
+     ]
+    },
+    {
+     "c": [1.7, 1.65, 2],
+     "l": "santiago",
+     "lines": [
+      ["tullio", "Ogni botta sono soldi in meno. E hai cinque minuti, poi lui se ne va."]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "enter",
+   "car": "uragano",
+   "text": "Sali sull'Uragano",
+   "cp": {
+    "at": "oriago"
+   }
+  },
+  {
+   "t": "drive",
+   "to": "villa",
+   "text": "Consegna l'Uragano a Villa dei Leoni senza rovinarla",
+   "time": 300,
+   "late": "Il collezionista se n'è andato.",
+   "cp": {
+    "at": "oriago",
+    "car": "uragano"
+   },
+   "say": [
+    ["tullio", "Sono al telefono. Tu guida, io soffro."],
+    ["tullio", "Ricordati: il pedale a destra morde."]
+   ],
+   "chase": {
+    "after": 1100,
+    "ram": true,
+    "max": 27,
+    "text": "Ti vogliono buttare fuori strada: seminali!",
+    "cars": [
+     {
+      "id": "x",
+      "model": "lupo",
+      "paint": 1710878
+     },
+     {
+      "id": "y",
+      "model": "corsa",
+      "paint": 1842465
+     }
+    ],
+    "lost": [
+     ["tullio", "Era gente che la voleva comprare a metà prezzo. Rotta costa meno, capito?"],
+     ["tullio", "Dimmi che è intera. No, non dirmelo."]
+    ]
+   }
+  },
+  {
+   "t": "scene",
+   "at": "villa",
+   "keep": true,
+   "shots": [
+    {
+     "do": [
+      ["put", "zorzi", 3.2, 3.4, 2.4],
+      ["put", "santiago", 2.6, -0.4, 0]
+     ],
+     "c": [-4.4, 1.1, 6],
+     "c2": [-3.6, 1, 5],
+     "l": [1, 0.8, 0.6],
+     "lines": [
+      ["zorzi", "Puntuale. Vediamo."]
+     ]
+    },
+    {
+     "do": [
+      ["walk", "zorzi", 1.9, 2, 0.9, 1.9]
+     ],
+     "c": [3.4, 1.5, -1.8],
+     "c2": [3.1, 1.4, -1.2],
+     "l": "zorzi",
+     "s": 3,
+     "lines": [
+      ["zorzi", "Mm. Mmm."]
+     ]
+    },
+    {
+     "do": [
+      ["face", "zorzi", "santiago"],
+      ["face", "santiago", "zorzi"]
+     ],
+     "c": [3.5, 1.65, -0.9],
+     "l": "zorzi",
+     "lines": [
+      ["zorzi", "La vernice racconta sempre com'è andato il viaggio. Pago quello che vedo."]
+     ]
+    }
+   ]
+  }
+ ],
+ "pay": {
+  "why": "Consegna",
+  "base": 500,
+  "byMeter": 2000,
+  "perfect": 1500
+ },
+ "end": {
+  "sempre": "Consegnata"
+ }
+}

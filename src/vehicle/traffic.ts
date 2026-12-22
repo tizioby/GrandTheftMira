@@ -32,7 +32,7 @@ export class Vehicles {
   onDriverOut?: (car: Car) => void;
 
   /** la città senza ostacoli piccoli (restano edifici e auto), per chi si è incastrato */
-  private soft: ChunkManager;
+  readonly soft: ChunkManager;
   constructor(private world: ChunkManager, private props: PropRenderer) {
     this.soft = Object.create(world, {
       obstaclesNear: { value: (x: number, z: number, r: number, out: number[][] = []) => {
@@ -174,7 +174,7 @@ export class Vehicles {
     this.world.dynamic = this.cars.map((c) => c.rect);
     for (const c of [...this.cars]) {
       const d = Math.hypot(c.pos.x - px, c.pos.z - pz);
-      if (c !== driving && !c.owned && !c.controlled && d > (this.ai.has(c) ? DESPAWN : 320)) { this.remove(c); continue; }
+      if (c !== driving && !c.owned && !c.controlled && !c.keep && d > (this.ai.has(c) ? DESPAWN : 320)) { this.remove(c); continue; }
       // auto di Santiago lontane: ferme e non disegnate
       if (c.owned) { c.root.visible = c === driving || d < 320; if (!c.root.visible) continue; }
       const ai = this.ai.get(c);

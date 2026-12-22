@@ -105,6 +105,8 @@ export class Car {
   coasting = false;
   /** guidata dalla polizia (npc/police.ts) */
   controlled = false;
+  /** auto di una missione: non sparisce da lontano */
+  keep = false;
   /** livrea e lampeggianti delle auto di servizio */
   readonly kit: PoliceKit | null = null;
   /** auto di Santiago (registrata in officina) */
