@@ -175,6 +175,8 @@ export class Vehicles {
     for (const c of [...this.cars]) {
       const d = Math.hypot(c.pos.x - px, c.pos.z - pz);
       if (c !== driving && !c.owned && !c.controlled && d > (this.ai.has(c) ? DESPAWN : 320)) { this.remove(c); continue; }
+      // auto di Santiago lontane: ferme e non disegnate
+      if (c.owned) { c.root.visible = c === driving || d < 320; if (!c.root.visible) continue; }
       const ai = this.ai.get(c);
       if (ai) this.drive(c, ai, dt, people, px, pz, d);
       else if (c !== driving && !c.controlled) c.update(dt, null, this.world);

@@ -38,9 +38,9 @@ const STYLE: Record<string, Style> = {
 const MIX: [number, number, number][] = [[0x3b2a4a, 0x6a4a86, 0xe9e2ee], [0x7a3a1e, 0xc4682e, 0xf2e6d2], [0x1f4b5c, 0x2f7a92, 0xeaf2f2], [0x5c2438, 0x9c3a58, 0xf4e4e8], [0x3d4a24, 0x6d8a38, 0xf0f2e0], [0x2a3550, 0x40588a, 0xe6eaf4]];
 const css = (n: number) => '#' + n.toString(16).padStart(6, '0');
 /** ingressi senza vetrina */
-export const PLAIN = new Set(['casa', 'officina', 'caserma', 'villa', 'capannone', 'galleria', 'municipio', 'chiesa', 'salute', 'fabbrica']);
+export const PLAIN = new Set(['casa', 'officina', 'caserma', 'villa', 'capannone', 'galleria', 'municipio', 'chiesa', 'salute', 'fabbrica', 'dimora', 'garage']);
 /** ingressi degli interni grandi: porta e scritta le ha già l'edificio */
-const INSIDE = new Set(['villa', 'capannone', 'galleria', 'municipio', 'chiesa', 'salute', 'fabbrica']);
+const INSIDE = new Set(['dimora', 'villa', 'capannone', 'galleria', 'municipio', 'chiesa', 'salute', 'fabbrica']);
 const STONE = 0xe4dfd2, IRON = 0x2c2f31, WOOD = 0x8a5a32;
 const H = 3.05; // altezza della facciata del negozio
 
@@ -129,9 +129,9 @@ export function* layShops(buildings: BuildingData[], near: { p: number[] }[], ro
 export function shopSigns(fronts: Front[]): Sign[] {
   return fronts.filter((q) => !INSIDE.has(q.d.shop.t)).map(({ d, f, W, c, box, seed }) => {
     const t = d.shop.t, st = styleOf(t, d.shop.n, seed), text = (d.shop.n || st.label).toUpperCase(), big = box >= 0 && t === 'alimentari';
-    const w = t === 'casa' ? 0.5 : t === 'officina' ? Math.min(d.width - 0.3, 4.2) : big ? 8 : Math.min(W - 0.35, 3.3), h = w * 0.1875;
+    const w = t === 'casa' ? 0.5 : t === 'officina' || t === 'garage' ? Math.min(d.width - 0.3, 4.2) : big ? 8 : Math.min(W - 0.35, 3.3), h = w * 0.1875;
     const u = t === 'casa' ? 0.95 : PLAIN.has(t) || big ? 0 : c, v = big ? 1.72 : PLAIN.has(t) ? 0.06 : 0.35;
-    const y = t === 'casa' ? 1.55 : t === 'officina' ? 3.5 : t === 'caserma' ? 2.45 : big ? 4 : 2.72 - h / 2, [x, z] = f.p(u, v);
+    const y = t === 'casa' ? 1.55 : t === 'officina' ? 3.5 : t === 'garage' ? Math.min(3.5, d.floorH - 0.6) : t === 'caserma' ? 2.45 : big ? 4 : 2.72 - h / 2, [x, z] = f.p(u, v);
     return { text, bg: css(big ? BOXES[box].c[1] : st.f), fg: big ? '#ffffff' : st.fg, font: big ? SANS : st.font, x, y, z, a: f.a, w };
   });
 }

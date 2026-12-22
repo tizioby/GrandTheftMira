@@ -8,7 +8,7 @@ Scritto il 19/12/2026. **Polizia, banche e gioiellerie sono già nel gioco** (fa
 |---|---|---|
 | 1 | Polizia e stelle (**fatta**, da provare su iPhone) | c'è sempre, dall'inizio: tra una missione e l'altra si esplora e si fanno crimini |
 | 2 | Banche e gioiellerie (**fatta**, da provare su iPhone) | si appoggiano ai negozi appena rifatti |
-| 3 | Telefono | da qui arrivano le missioni |
+| 3 | Telefono (**fatto il primo gruppo**, da provare su iPhone) | da qui arrivano le missioni |
 | 4 | Motore delle missioni + missioni 1-3 | prima prova della storia |
 | 5 | Missioni 4-8 | compagni di squadra, pedinamento, primi colpi |
 | 6 | Missioni 9-13 | villa, banca, tradimento, barca |
@@ -80,7 +80,9 @@ Sempre attiva, dalla prima missione e fuori dalle missioni. Il codice è in `npc
 *File nuovi:* `npc/police.ts` (stelle, ricerca, agenti), `vehicle/chase.ts` (guida all'inseguimento sul percorso stradale). *Modifiche:* `people.ts`, `traffic.ts`, `models.ts` (pattuglia e furgone con livrea inventata), `hud.ts`, `minimap`, `garage.ts`, Cheat "togli le stelle".
 *Fatto quando:* ogni reato dà le stelle della tabella, si riesce sempre a seminarli, nessuna pattuglia resta incastrata per 10 minuti di prova, e i fotogrammi non peggiorano sul tuo telefono.
 
-## 3. Telefono
+## 3. Telefono (primo gruppo fatto)
+
+Fatti: messaggi, chiamate, lavori, concessionaria, immobiliare (5 case, 3 ville, 3 garage), banca con debito a rate. Le missioni si accettano e si segnano sulla mappa, ma partono solo col motore della fase 4. Restano da approvare Nicolò che porta l'auto, il passaggio di Ciodo e gli altri contatti.
 
 Si apre con un tasto su PC e con un'icona vicino alla minimappa su iPhone. Schermo grigio scuro e rosa neon, come il resto. Il gioco non si ferma, ma Santiago cammina soltanto.
 

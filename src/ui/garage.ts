@@ -17,6 +17,8 @@ export class Garage {
   onRegister?: (car: Car) => void;
   /** modifiche comprate (main salva se l'auto è di Santiago) */
   onBuy?: (car: Car) => void;
+  /** cosa succede registrando un'altra auto */
+  registerNote: () => string = () => 'Diventa la tua auto: resta salvata e la ritrovi sempre';
   private car: Car | null = null;
   private canRegister = false;
   private title = 'Officina Cozzi';
@@ -172,7 +174,7 @@ export class Garage {
     this.rows = [];
     if (this.registerRow) {
       const price = REGISTER_PRICE(car);
-      this.rows.push({ label: 'Registra veicolo', sub: 'Diventa la tua auto: resta salvata e la ritrovi sempre', price, act: () => {
+      this.rows.push({ label: 'Registra veicolo', sub: this.registerNote(), price, act: () => {
         if (!this.pay(price)) return;
         car.owned = true;
         this.onRegister?.(car);

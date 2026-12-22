@@ -18,9 +18,12 @@ import { WEAPONS, gunGeometry } from '../player/weapons';
 import type { LookId } from '../npc/people';
 import { ROOMS } from './rooms';
 import { RoomNav, type Deck } from './roomnav';
+import { WheelPool, type Car } from '../vehicle/car';
+import { estateById } from './estate';
+import { HOMES } from './homes';
 
 const WALL = 0.3;
-export type PointId = 'frigo' | 'armadio' | 'letto' | 'sigarette' | 'armi' | 'vestiti' | 'capelli' | 'trapano' | 'caveau' | 'gioielli' | 'centralina' | 'negozio';
+export type PointId = 'frigo' | 'armadio' | 'letto' | 'sigarette' | 'armi' | 'vestiti' | 'capelli' | 'trapano' | 'caveau' | 'gioielli' | 'centralina' | 'negozio' | 'auto';
 export type Rnd = () => number;
 type FloorKind = 'terrazzo' | 'parquet' | 'scacchi' | 'piastrelle' | 'cemento' | 'gres';
 /** colori di un negozio: pareti (low: fascia bassa di un altro colore), pavimento, insegna, luce */
@@ -128,6 +131,17 @@ export class Interior implements Collider {
   /** ostacoli che si vedono e si sparano attraverso (sbarre, ringhiere) */
   private see = new Set<number[]>();
   private nav: RoomNav | null = null;
+  /** garage comprato: le auto da mettere dentro, e quelle che ci sono */
+  nextCars: { car: Car; slot: number }[] = [];
+  private parkedCars: Car[] = [];
+  private wheels: WheelPool | null = null;
+  /** mette un'auto ferma nella stanza */
+  parkCar(c: Car, x: number, z: number, h: number) {
+    this.wheels ??= new WheelPool(); this.scene.add(this.wheels.root, c.root);
+    c.place(x, z, h); c.lights(false); this.parkedCars.push(c);
+    this.wheels.begin(); for (const q of this.parkedCars) q.drawWheels(this.wheels); this.wheels.end();
+    this.solids.push(c.rect); this.tops.set(c.rect, 1.4);
+  }
   /** cose che si muovono (scale mobili, porta della cella) */
   ticks: ((dt: number, s: { pos: THREE.Vector3; floor: number }) => void)[] = [];
   /** cella della caserma: aperta o chiusa, letto, davanti */
@@ -216,8 +230,9 @@ export class Interior implements Collider {
 
   /** prepara la stanza per il negozio indicato */
   build(shop: ShopDoor, name = '') {
+    const rnd = seeded(Math.floor(shop.x * 131) * 31 + Math.floor(shop.z * 71)), estate = estateById(shop.shop.e);
+    if (estate) { HOMES[estate.room](this, shop, rnd); this.bake(); return; }
     if (shop.shop.t === 'casa') return this.buildHome(shop);
-    const rnd = seeded(Math.floor(shop.x * 131) * 31 + Math.floor(shop.z * 71));
     const room = ROOMS[shop.shop.t === 'alimentari' && shop.big && shop.big !== 6 /* i negozietti della galleria */ ? 'supermercato' : shop.shop.t];
     if (room) {
       room(this, shop, name, rnd);
@@ -281,6 +296,8 @@ export class Interior implements Collider {
     this.content.clear();
     this.content.scale.x = 1;
     this.mirrored = false;
+    for (const c of this.parkedCars) c.dispose();
+    this.parkedCars = []; this.wheels?.root.removeFromParent();
     this.solids = []; this.tops.clear(); this.placed = []; this.taken = []; this.clear = []; this.boxes = []; this.stock.clear();
     this.points = []; this.register = null; this.spots = []; this.kind = 'shop';
     this.staff = []; this.crowd = 0; this.keeperLook = null; this.door2 = null; this.inside = []; this.exits = []; this.level = 0; this.density = 1; this.decks = []; this.levels.clear(); this.lintels = []; this.see.clear(); this.nav = null; this.ticks = []; this.cell = null;

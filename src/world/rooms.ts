@@ -471,7 +471,7 @@ export function rug(I: Interior, x: number, z: number, w: number, d: number, k: 
   I.level = l;
 }
 export function globe(I: Interior, x: number, z: number) { I.post(x, 0, z, 0.22, 0.05, 0x5a3a24); I.post(x, 0.05, z, 0.04, 0.7, 0x5a3a24); I.tint(new THREE.SphereGeometry(0.34, 18, 12).translate(x, 1.08, z), 0x7fa0a8); I.tint(new THREE.TorusGeometry(0.4, 0.02, 6, 28).rotateX(PI / 2).translate(x, 1.08, z), 0xb8893f); for (let i = 0; i < 6; i++) I.tint(new THREE.SphereGeometry(0.12, 7, 5).translate(x + Math.sin(i * 2.1) * 0.25, 1.08 + Math.cos(i * 3.3) * 0.16, z + Math.cos(i * 2.1) * 0.25), 0xc8b483); }
-function fireplace(I: Interior, x: number, z: number, r: number) {
+export function fireplace(I: Interior, x: number, z: number, r: number) {
   I.unit(x, z, r, () => {
     for (const s of [-1, 1]) I.box(s * 0.85, 0, 0.2, 0.32, 1.1, 0.4, 0xd8cfc2, false); I.box(0, 1.1, 0.22, 2.2, 0.14, 0.5, 0xe6dfd2, false); I.box(0, 0.8, 0.18, 1.4, 0.3, 0.36, 0xd8cfc2, false); I.box(0, 0, 0.04, 1.4, 0.82, 0.06, 0x1c1815, false); I.box(0, 0, 0.5, 2, 0.04, 0.5, 0x8c8478, false);
 

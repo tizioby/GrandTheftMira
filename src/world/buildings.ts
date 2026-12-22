@@ -7,7 +7,7 @@ import { TILE, tileUV, litUV } from './facade';
 import { BOXES } from './servicesdata';
 import { villaColor, frontWidth, type Villa } from './villas';
 
-export interface ShopData { t: string; n: string; x: number; z: number; /** campate in più della vetrina, prima e dopo la porta (shopfront.ts) */ l?: number; r?: number; /** porta proprio in quel punto, non a metà campata */ at?: 1 }
+export interface ShopData { t: string; n: string; x: number; z: number; /** campate in più della vetrina, prima e dopo la porta (shopfront.ts) */ l?: number; r?: number; /** porta proprio in quel punto, non a metà campata */ at?: 1; /** immobile in vendita (estate.ts) */ e?: string }
 export interface BuildingData { /** stile di un luogo speciale (landmarks.ts); 'no' = lo disegna il luogo stesso, qui resta solo l'ingombro */ st?: 'no' | 'fabbrica' | 'loculi' | 'villa' | 'forte' | 'box' | /** campagna e industria (country.ts) */ 'camp'; /** cosa disegna country.ts: tipo e misure */ cy?: (string | number)[]; /** supermercato o centro commerciale: indice in BOXES (servicesdata.ts) */ bx?: number; /** villa o luogo storico (villas.ts) */ v?: Villa; p: number[]; h: number; l: number; k: string; r: string; c: number; n?: string; s?: ShopData; /** altri negozi (centri commerciali) */ ss?: ShopData[] }
 
 /** ingresso del negozio: lato e campata del piano terra più vicini al punto OSM (stessa logica per mesh e interazione) */
@@ -48,7 +48,7 @@ const GREY = hex('#b9b6ae'), DARK = hex('#8f8a80'), GRASS = hex('#6f7a48');
 const hexNum = (n: number) => hex('#' + n.toString(16).padStart(6, '0'));
 function hex(s: string): [number, number, number] { const c = new THREE.Color(s); return [c.r, c.g, c.b]; }
 
-const PLAIN = new Set(['casa', 'officina', 'caserma', 'villa', 'capannone', 'galleria', 'municipio', 'chiesa', 'salute', 'fabbrica']); // ingressi senza vetrina
+const PLAIN = new Set(['casa', 'officina', 'caserma', 'villa', 'capannone', 'galleria', 'municipio', 'chiesa', 'salute', 'fabbrica', 'dimora', 'garage']); // ingressi senza vetrina
 const WALL_UV = 3; // metri per ripetizione dell'intonaco
 const ROOF_UV = 2.5;
 const OVERHANG = 0.45;
@@ -135,7 +135,7 @@ function* addWalls(b: BuildingData, ring: P2[], top: number, lod: 0 | 1, rand: (
         else if (isFront && !shopHere && (v!.t === 'B' && f < 2 || Math.abs(across!(A[0] + d[0] * (t0 + bw / 2), A[1] + d[1] * (t0 + bw / 2))) < frontWidth(v!) / 2 + 0.6)) mod = -1;
         else if (b.st === 'villa' && !shopHere) { mod = TILE.TALL; ow = Math.min(1.1, bw - 0.9); oh = f === 2 ? 0.95 : Math.min(f ? 2.2 : 1.9, fh - 0.9); oy = y0 + (f === 2 ? 1 : 0.95); }
         else if (b.st === 'loculi') { mod = TILE.NICHES; ow = bw - 0.35; oh = fh - 1; oy = 0.35; }
-        else if (shopHere && (industrial || shopHere.t === 'officina')) { mod = TILE.SHUTTER; ow = bw - 0.6; oh = Math.min(3.4, fh - 0.5); oy = y0; }
+        else if (shopHere && (industrial || shopHere.t === 'officina' || shopHere.t === 'garage')) { mod = TILE.SHUTTER; ow = bw - 0.6; oh = Math.min(3.4, fh - 0.5); oy = y0; }
         else if (shopHere?.t === 'casa' || shopHere?.t === 'caserma') { mod = TILE.DOOR; ow = Math.min(shopHere.t === 'casa' ? 1.3 : 1.7, bw - 0.8); oh = Math.min(2.5, fh - 0.4); oy = y0; }
         else if (industrial) { mod = TILE.IND; ow = bw - 1.2; oh = Math.min(2.2, fh * 0.4); oy = y0 + fh - oh - 1; }
         else if (b.k === 'school' && !(f === 0 && k === doorBay)) { mod = TILE.SCHOOL; ow = Math.min(2.4, bw - 0.5); oh = Math.min(2, fh - 0.9); oy = y0 + 0.75; }

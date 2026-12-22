@@ -6,7 +6,7 @@ import { icon } from './icons';
 import { newsHtml, newsRead, newsUnread } from './news';
 
 /** chiavi del salvataggio cancellate da Nuova partita (le impostazioni restano) */
-const SAVE_KEYS = ['gtm-trapano', 'gtm-disturbatore', 'gtm-money', 'gtm-items', 'gtm-armi', 'gtm-mycar', 'gtm-rapine', 'gtm-look'];
+const SAVE_KEYS = ['gtm-trapano', 'gtm-disturbatore', 'gtm-money', 'gtm-items', 'gtm-armi', 'gtm-mycar', 'gtm-auto', 'gtm-case', 'gtm-banca', 'gtm-telefono', 'gtm-rapine', 'gtm-look'];
 
 export interface SaveInfo { money: number; weapons: number; car: string | null }
 

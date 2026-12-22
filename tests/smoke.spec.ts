@@ -604,3 +604,31 @@ test('di nascosto: accovacciarsi, scavalcare, disturbatore e ronde fuori dal cer
   expect(r).toEqual({ counter: true, glass: false, off: true, alarm: false, stars: 0, armed: 2 });
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('telefono: messaggio, auto, garage, casa e rata comprati e ancora lì al riavvio', async ({ page, isMobile }) => {
+  test.setTimeout(150000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  // salvataggio vecchio: l'auto registrata con la versione di prima non si perde
+  await page.addInitScript(() => { if (!localStorage.getItem('gtm-auto')) localStorage.setItem('gtm-mycar', JSON.stringify({ id: 'doge', paint: 0xff0000, mods: null, x: 60, z: 60, h: 0 })); });
+  await page.goto('./?gioca');
+  const ready = () => page.waitForFunction(() => (window as any).__gtm?.frames > 20 && !(window as any).__gtm.three.world.pending);
+  await ready();
+  expect(await page.evaluate(() => (window as any).__gtm.three.fleet.street.map((c: any) => c.model.id))).toEqual(['doge']);
+  await page.waitForFunction(() => document.querySelector('.ph-note.on'), null, { timeout: 60000 });
+  await page.evaluate(() => (window as any).__gtm.three.santiago.addMoney(200000, 'Prova'));
+  const open = async () => { if (isMobile) await page.locator('.ph-btn').tap(); else await page.keyboard.press('KeyT'); };
+  await open();
+  await expect(page.locator('.ph-head b')).toHaveText('Nicolò'); // si apre sul messaggio appena arrivato
+  const app = async (n: string) => { await page.locator('.ph-home').click(); await page.locator('.ph-apps button', { hasText: n }).click(); };
+  const buy = async (t: string) => { await page.locator('.ph-go', { hasText: t }).first().click(); await page.locator('.ph-go', { hasText: 'Conferma' }).first().click(); };
+  await app('Case'); await page.locator('.ph-row', { hasText: 'Bilocale in centro' }).click(); await buy('Compra');
+  await app('Case'); await page.locator('.ph-tabs button', { hasText: 'Garage' }).click(); await page.locator('.ph-row', { hasText: 'Garage in centro' }).click(); await buy('Compra');
+  await app('Auto'); await page.locator('.ph-row', { hasText: 'Ardea Vento' }).click(); await buy('Consegna in garage');
+  await app('Banca'); await buy('€ 5.000');
+  await page.reload();
+  await ready();
+  const s = await page.evaluate(() => { const t = (window as any).__gtm.three; return { own: [...t.estates.own], garage: t.fleet.parked.map((c: any) => c.id), strada: t.fleet.street.map((c: any) => c.model.id), debt: t.bank.debt, money: t.santiago.money }; });
+  expect(s).toEqual({ own: ['centro', 'box2'], garage: ['vento'], strada: ['doge'], debt: 75000, money: 200000 - 18000 - 9000 - 4200 - 5000 });
+  expect(errors).toEqual([]);
+});

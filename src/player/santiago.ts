@@ -45,7 +45,9 @@ export class Santiago {
   private near: number[][] = [];
   /** soldi in tasca (restano salvati) */
   money = Number(localStorage.getItem('gtm-money')) || 0;
-  addMoney(n: number) { this.money += n; localStorage.setItem('gtm-money', String(this.money)); }
+  addMoney(n: number, why = 'Contanti') { this.money += n; localStorage.setItem('gtm-money', String(this.money)); this.onMoney(n, why); }
+  /** movimento di soldi (li annota la banca) */
+  onMoney: (n: number, why: string) => void = () => {};
   /** in mira: direzione in cui punta l'arma (null = braccia libere) */
   aimDir: THREE.Vector3 | null = null;
   /** mano destra alla bocca (0..1: mangiare, bere, fumare) */

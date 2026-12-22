@@ -11,6 +11,19 @@ const bar = (v: number, [lo, hi]: number[], invert = false) => {
   return 0.12 + 0.88 * (invert ? 1 - k : k);
 };
 
+/** barre con le statistiche del modello (scheda in auto e concessionaria) */
+export function carBars(m: CarModel) {
+  const s = carSpecs(m);
+  const rows: [string, number, string][] = [
+    ['Velocità', bar(s.top, R.top), `${s.top} km/h`],
+    ['0-100', bar(s.t100 ?? 30, R.t100, true), s.t100 ? `${s.t100.toFixed(1).replace('.', ',')} s` : '—'],
+    ['Tenuta', bar(s.handling, R.handling), ''],
+    ['Frenata', bar(s.stop, R.stop, true), `${s.stop} m`],
+    ['Peso', bar(s.mass, R.mass), `${s.mass.toLocaleString('it-IT')} kg`],
+  ];
+  return rows.map(([n, v, t]) => `<div class="bar"><span>${n}</span><i><u style="width:${Math.round(v * 100)}%"></u></i><em>${t}</em></div>`).join('');
+}
+
 export class CarCard {
   private el: HTMLElement;
   private timer = 0;
@@ -20,15 +33,7 @@ export class CarCard {
     hud.appendChild(this.el);
   }
   show(m: CarModel) {
-    const s = carSpecs(m);
-    const rows: [string, number, string][] = [
-      ['Velocità', bar(s.top, R.top), `${s.top} km/h`],
-      ['0-100', bar(s.t100 ?? 30, R.t100, true), s.t100 ? `${s.t100.toFixed(1).replace('.', ',')} s` : '—'],
-      ['Tenuta', bar(s.handling, R.handling), ''],
-      ['Frenata', bar(s.stop, R.stop, true), `${s.stop} m`],
-      ['Peso', bar(s.mass, R.mass), `${s.mass.toLocaleString('it-IT')} kg`],
-    ];
-    this.el.innerHTML = `<b>${m.name}</b>` + rows.map(([n, v, t]) => `<div class="bar"><span>${n}</span><i><u style="width:${Math.round(v * 100)}%"></u></i><em>${t}</em></div>`).join('');
+    this.el.innerHTML = `<b>${m.name}</b>` + carBars(m);
     this.el.classList.add('on');
     clearTimeout(this.timer);
     this.timer = window.setTimeout(() => this.el.classList.remove('on'), 4500);

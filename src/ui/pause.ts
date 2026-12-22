@@ -17,6 +17,7 @@ export function controlsHtml(touch: boolean) {
     ['Mira', 'tieni premuto per mirare; punta un negoziante per rapinarlo'],
     ['Arma in alto a destra', 'apre la ruota: tocca o trascina su armi e oggetti, le frecce ai lati cambiano arma'],
     ['In auto', 'volante a sinistra, acceleratore e freno a destra (tieni il freno per la retro), freno a mano per derapare; Esci in corsa per buttarti fuori'],
+    ['Telefono', 'l\'icona accanto alla minimappa: messaggi, lavori, auto, case e banca; mentre lo usi puoi camminare'],
     ['Minimappa', 'toccala per la mappa intera; tocca un punto per il segnalino'],
   ] : [
     ['W A S D / frecce', 'muoviti, guida'],
@@ -29,6 +30,7 @@ export function controlsHtml(touch: boolean) {
     ['Clic destro', 'mira; punta un negoziante per rapinarlo'],
     ['1-6 / 0 / Q, R', 'armi (0 mani nude e coltello), ricarica'],
     ['Tab (tieni premuto)', 'ruota di armi e oggetti: mouse per scegliere, rotella per cambiare'],
+    ['T', 'telefono: messaggi, lavori, auto, case e banca (frecce, Invio, Esc, o col mouse); mentre lo usi puoi camminare'],
     ['M', 'mappa intera; clic su un punto per il segnalino'],
     ['Esc / P', 'pausa'],
   ];

@@ -3,12 +3,13 @@
 // e una panoramica di tutta Mira per quando la mappa è rimpicciolita.
 
 import { ICONS, drawIcon, icon, type IconName } from './icons';
+import { ESTATES } from '../world/estate';
 import { HOME, GARAGE, STATION, VILLA, WAREHOUSE, MALL, HALL, NICOLO, CLINIC, FACTORY } from '../world/places';
 import { findRoute, routeLength } from '../world/route';
 
 const BASE = import.meta.env.BASE_URL;
 
-export interface Marker { kind: 'shop' | 'mission' | 'car' | 'player' | 'place' | 'waypoint'; x: number; z: number; label?: string; sub?: string; icon?: string }
+export interface Marker { kind: 'shop' | 'mission' | 'car' | 'player' | 'place' | 'waypoint' | 'sale'; x: number; z: number; label?: string; sub?: string; icon?: string; estate?: boolean }
 
 const SHOP_ICON: Record<string, [string, string]> = {
   bar: ['cup', 'Bar'], ristorante: ['fork', 'Ristorante'], alimentari: ['cart', 'Alimentari'],
@@ -16,7 +17,7 @@ const SHOP_ICON: Record<string, [string, string]> = {
   vestiti: ['shirt', 'Abbigliamento'], parrucchiere: ['scissors', 'Parrucchiere'], armeria: ['target', 'Armeria'], officina: ['wrench', 'Officina'],
   banca: ['bank', 'Banca'], gioielleria: ['gem', 'Gioielleria'],
 };
-const KIND_COLOR: Record<Marker['kind'], string> = { waypoint: '#ff2d95', place: '#ff8ac4', shop: '#dcdce2', mission: '#ffc23d', car: '#ff2d95', player: '#ffffff' };
+const KIND_COLOR: Record<Marker['kind'], string> = { sale: '#49e58f', waypoint: '#ff2d95', place: '#ff8ac4', shop: '#dcdce2', mission: '#ffc23d', car: '#ff2d95', player: '#ffffff' };
 
 /** immagini e punti d'interesse della mappa, condivisi da minimappa e mappa intera */
 export class MapData {
@@ -25,6 +26,15 @@ export class MapData {
   /** larghezza e altezza della panoramica in metri */
   om: [number, number] = [1, 1];
   markers: Marker[] = [];
+  /** elenco delle missioni (public/missions/index.json) */
+  missions: { id: string; numero: number; titolo: string; inizio: { x: number; z: number; luogo: string } }[] = [];
+  /** immobili: comprati (dove si vive: Casa) e in vendita */
+  setEstates(own: (id: string) => boolean, live: string) {
+    this.markers = this.markers.filter((m) => !m.estate);
+    const home = this.markers.find((m) => m.x === HOME.x && m.z === HOME.z);
+    if (home) home.label = live ? 'Da Nicolò' : 'Casa';
+    for (const e of ESTATES) this.markers.push({ estate: true, kind: own(e.id) ? 'place' : 'sale', x: e.x, z: e.z, label: live === e.id ? `Casa: ${e.n}` : e.n, sub: own(e.id) ? 'Tua' : `In vendita, € ${e.price.toLocaleString('it-IT')}`, icon: e.spots ? 'car' : 'home' });
+  }
   private tiles = new Map<string, HTMLImageElement | null>();
   /** segnalino scelto dal giocatore e percorso (coppie x, z) fin lì */
   waypoint: { x: number; z: number; label: string } | null = null;
@@ -99,6 +109,7 @@ export class MapData {
     this.markers.push({ kind: 'place', x: GARAGE.x, z: GARAGE.z, label: 'Officina Cozzi', sub: 'Modifiche e registrazione', icon: 'wrench' });
     this.markers.push({ kind: 'place', x: VILLA.x, z: VILLA.z, label: VILLA.n, sub: 'Villa visitabile', icon: 'home' }, { kind: 'place', x: WAREHOUSE.x, z: WAREHOUSE.z, label: WAREHOUSE.n, sub: 'Capannone di Marghera', icon: 'home' }, { kind: 'place', x: MALL[0].x, z: MALL[0].z, label: MALL[0].n, sub: 'Centro commerciale', icon: 'home' });
     for (const [p, sub] of [[HALL, 'Uffici e sala del consiglio'], [NICOLO, 'Chiesa visitabile'], [CLINIC, 'Ambulatori'], [FACTORY, 'Fabbrica di detersivi']] as const) this.markers.push({ kind: 'place', x: p.x, z: p.z, label: p.n, sub, icon: 'home' });
+    this.missions = mis.missioni;
     for (const m of mis.missioni) this.markers.push({ kind: 'mission', x: m.inizio.x, z: m.inizio.z, label: `${m.numero}. ${m.titolo}`, sub: m.inizio.luogo, icon: String(m.numero) });
   }
 
@@ -144,7 +155,7 @@ function glyph(g: CanvasRenderingContext2D, m: Marker, x: number, y: number, r: 
     g.fillStyle = '#1a1206';
   } else {
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-    g.fillStyle = m.kind === 'shop' ? '#1a1b20' : m.kind === 'place' ? '#2a0f1f' : '#fff';
+    g.fillStyle = m.kind === 'shop' || m.kind === 'sale' ? '#1a1b20' : m.kind === 'place' ? '#2a0f1f' : '#fff';
   }
   g.font = `700 ${Math.round(r * 1.15)}px system-ui, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -198,7 +209,7 @@ export class Minimap {
     this.st.classList.toggle('tired', tired);
   }
 
-  update(dt: number, px: number, pz: number, viewYaw: number, heading: number, speed: number, car: { x: number; z: number } | null) {
+  update(dt: number, px: number, pz: number, viewYaw: number, heading: number, speed: number, cars: { x: number; z: number }[]) {
     const size = this.el.clientWidth, dpr = Math.min(2, devicePixelRatio);
     const W = Math.round(size * dpr);
     if (this.cv.width !== W) { this.cv.width = this.cv.height = W; }
@@ -231,7 +242,7 @@ export class Minimap {
     g.rotate(-rot);
     // segnalini: dentro il cerchio, le missioni restano sul bordo anche se lontane
     const cos = Math.cos(rot), sin = Math.sin(rot);
-    const all = car ? [...this.data.markers, { kind: 'car', x: car.x, z: car.z, icon: 'car' } as Marker] : [...this.data.markers];
+    const all = [...this.data.markers.filter((m) => m.kind !== 'sale'), ...cars.map((c) => ({ kind: 'car', x: c.x, z: c.z, icon: 'car' }) as Marker)];
     if (this.data.waypoint) all.push({ kind: 'waypoint', x: this.data.waypoint.x, z: this.data.waypoint.z, icon: 'pin' });
     for (const m of all) {
       const dx = (m.x - px) * s, dz = (m.z - pz) * s;
@@ -259,8 +270,8 @@ export class FullMap {
   private g = this.cv.getContext('2d')!;
   private cx = 0; private cz = 0; private s = 0.25;
   private player = { x: 0, z: 0, heading: 0 };
-  private car: { x: number; z: number } | null = null;
-  private show = { shop: true, mission: true, car: true, place: true };
+  private cars: { x: number; z: number }[] = [];
+  private show = { shop: true, mission: true, car: true, place: true, sale: true };
   private selected: Marker | null = null;
   private tip = document.createElement('div');
   private raf = 0;
@@ -277,6 +288,7 @@ export class FullMap {
           <button data-k="mission" class="chip on"><i style="background:${KIND_COLOR.mission}"></i>Missioni</button>
           <button data-k="shop" class="chip on"><i style="background:${KIND_COLOR.shop}"></i>Negozi</button>
           <button data-k="car" class="chip on"><i style="background:${KIND_COLOR.car}"></i>Auto</button>
+          <button data-k="sale" class="chip on"><i style="background:${KIND_COLOR.sale}"></i>In vendita</button>
         </div>
         <button class="fm-close" aria-label="Chiudi">${icon('close')}</button>
       </div>
@@ -296,8 +308,8 @@ export class FullMap {
     addEventListener('keydown', (e) => { if (this.open && (e.code === 'Escape' || e.code === 'KeyM')) { e.stopImmediatePropagation(); this.close(); } }, true);
   }
 
-  show_(px: number, pz: number, heading: number, car: { x: number; z: number } | null) {
-    this.player = { x: px, z: pz, heading }; this.car = car;
+  show_(px: number, pz: number, heading: number, cars: { x: number; z: number }[]) {
+    this.player = { x: px, z: pz, heading }; this.cars = cars;
     this.cx = px; this.cz = pz; this.s = 0.45;
     this.open = true; this.el.hidden = false; this.selected = null; this.tip.hidden = true;
     const loop = () => { if (!this.open) return; this.draw(); this.raf = requestAnimationFrame(loop); };
@@ -318,8 +330,8 @@ export class FullMap {
   }
 
   private visible() {
-    const list = this.data.markers.filter((m) => this.show[m.kind as 'shop' | 'mission' | 'place']);
-    if (this.car && this.show.car) list.push({ kind: 'car', x: this.car.x, z: this.car.z, label: 'La tua auto', icon: 'car' });
+    const list = this.data.markers.filter((m) => this.show[m.kind as 'shop' | 'mission' | 'place' | 'sale']);
+    if (this.show.car) for (const c of this.cars) list.push({ kind: 'car', x: c.x, z: c.z, label: 'La tua auto', icon: 'car' });
     return list;
   }
 

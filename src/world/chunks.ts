@@ -404,7 +404,7 @@ export class ChunkManager {
 
   /** punto su una strada carrabile vicino a (x, z), con la direzione della strada (per posare un'auto) */
   findRoadSpot(x: number, z: number, minDist = 6) {
-    let best: { x: number; z: number; heading: number; d: number } | null = null;
+    let best: { x: number; z: number; heading: number; d: number; w: number } | null = null;
     const tmp: number[][] = [];
     for (const c of this.loaded.values()) for (const r of c.data.roads) {
       if (r.w < 5 || !c.based) continue;
@@ -415,7 +415,7 @@ export class ChunkManager {
         if (d < minDist || (best && d >= best.d) || this.isWaterRaw(mx, mz)) continue;
         // libero da auto parcheggiate, pali e alberi
         if (this.obstaclesNear(mx, mz, 4, tmp).length > this.buildingsNear(mx, mz, 4, tmp).length) continue;
-        best = { x: mx, z: mz, heading: Math.atan2(p[i + 2] - p[i], p[i + 3] - p[i + 1]), d };
+        best = { x: mx, z: mz, heading: Math.atan2(p[i + 2] - p[i], p[i + 3] - p[i + 1]), d, w: r.w };
       }
     }
     return best;
