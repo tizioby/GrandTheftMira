@@ -1,3 +1,4 @@
+import './update';
 import * as THREE from 'three';
 import { Wardrobe } from './player/outfit';
 import { settings, onSettingsChange } from './settings';

@@ -6,7 +6,7 @@ Rispondi sempre in italiano.
 ## Tecnologia
 - three.js + Vite + TypeScript (Node 26, `node file.ts` esegue TS direttamente)
 - Modelli GLB compressi con gltf-transform (Meshopt, texture max 1024 px, KTX2 se serve memoria)
-- PWA offline (vite-plugin-pwa), pubblicata su GitHub Pages: https://tizioby.github.io/GrandTheftMira/ (repo pubblico tizioby/GrandTheftMira, si aggiorna a ogni push su main)
+- PWA offline (vite-plugin-pwa; `src/update.ts` confronta il codice con `version.json` e, se il sito è più nuovo, butta la copia offline e ricarica), pubblicata su GitHub Pages: https://tizioby.github.io/GrandTheftMira/ (repo pubblico tizioby/GrandTheftMira, si aggiorna a ogni push su main)
 
 ## Comandi
 - `npm run dev` → server di sviluppo (http://localhost:5173, anche in rete locale per l'iPhone)

@@ -4,6 +4,9 @@ import fs from 'node:fs';
 
 /** cambia a ogni modifica del codice e a ogni riavvio: il telefono la confronta e si ricarica */
 let rev = String(Date.now());
+/** versione pubblicata: scritta nel codice e in version.json, che il gioco confronta (src/update.ts) */
+const BUILD = new Date().toISOString();
+const versionFile = { name: 'gtm-version', apply: 'build' as const, generateBundle(this: { emitFile: (f: { type: 'asset'; fileName: string; source: string }) => void }) { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ v: BUILD }) }); } };
 /** solo in sviluppo: riceve i numeri di ?prof dal telefono e li salva in .prof/log.jsonl (src/ui/prof.ts) */
 const profLog = {
   name: 'gtm-prof-log',
@@ -34,11 +37,13 @@ const profLog = {
 // base relativo: funziona sia in locale sia su GitHub Pages (/GrandTheftMira/)
 export default defineConfig({
   base: './',
+  define: { __BUILD__: JSON.stringify(BUILD) },
   build: { target: 'es2022', chunkSizeWarningLimit: 1500 },
   // le misure del telefono e i risultati dei test non sono codice: non devono far ricaricare le pagine
   server: { port: 5173, watch: { ignored: ['**/.prof/**', '**/test-results/**', '**/dist/**'] } },
   plugins: [
     profLog,
+    versionFile,
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
@@ -63,6 +68,7 @@ export default defineConfig({
       workbox: {
         // tutto in cache per giocare offline: codice, mappa a blocchi, modelli, texture
         globPatterns: ['**/*.{js,css,html,png,jpg,webp,json,glb,ktx2,webmanifest}'],
+        globIgnores: ['**/version.json'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
       },
     }),
