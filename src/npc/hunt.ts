@@ -12,7 +12,6 @@ import { hidden } from './sight';
 interface Hunter extends Pursuer { seeT: number; lost: number }
 
 export class Hunt implements Pack {
-  readonly stars = 3;
   readonly units: Hunter[];
   readonly trail: { x: number; z: number }[] = [];
   readonly last = new THREE.Vector2();
@@ -25,7 +24,7 @@ export class Hunt implements Pack {
   /** 0..1: quanto manca a seminarli */
   get hidden() { return Math.min(1, this.hideT / (HIDE[this.stars] * (1 - 0.55 * this.calm))); }
 
-  constructor(readonly world: ChunkManager, readonly vehicles: Vehicles, cars: Car[], prey: Car) {
+  constructor(readonly world: ChunkManager, readonly vehicles: Vehicles, cars: Car[], prey: Car, /** quanto insistono, in stelle della polizia */ readonly stars = 3) {
     this.s = { pos: prey.pos, speed: 0, car: prey, off: false };
     this.last.set(prey.pos.x, prey.pos.z);
     this.units = cars.map((car, i) => ({ car, pilot: new Pilot(), path: [], pathT: 0, goal: null, roam: false, block: false, trail: -1, ram: 2 + i, sees: true, direct: true, seeT: i * 0.12, lost: 0,
@@ -40,7 +39,8 @@ export class Hunt implements Pack {
     track(this);
     for (const u of this.units) {
       const c = u.car, d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z);
-      if ((u.seeT -= dt) <= 0) { u.seeT = 0.25; u.sees = d < 70 * (1 - 0.4 * this.calm) && !hidden(this.world, c.pos.x, c.pos.z, p.x, p.z, 0, false, c.rect); u.direct = straight(this, u, d); }
+      // da calmi tengono 34 m: sotto le tre stelle non vedono fin lì, così chi continua a correre li semina anche su un rettilineo
+      if ((u.seeT -= dt) <= 0) { u.seeT = 0.25; u.sees = d < 70 * (1 - (this.stars < 3 ? 0.62 : 0.4) * this.calm) && !hidden(this.world, c.pos.x, c.pos.z, p.x, p.z, 0, false, c.rect); u.direct = straight(this, u, d); }
       hit += pursue(this, u, dt, d, fleeing);
       u.lost = !u.sees && d > 75 && this.unseenT < 5 && this.calm < 0.5 ? u.lost + dt : Math.max(0, u.lost - dt);
       if (u.lost > 0.7) this.rejoin(u);

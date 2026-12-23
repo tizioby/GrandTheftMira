@@ -1,0 +1,542 @@
+{
+ "id": "s08",
+ "numero": 8,
+ "titolo": "Paparazzo",
+ "da": "ines",
+ "stops": {
+  "stazione": {
+   "x": 1191,
+   "z": 629.3,
+   "h": -2.344
+  },
+  "villa": {
+   "x": 1791.15,
+   "z": -938.56,
+   "h": -1.06
+  },
+  "fontana": {
+   "x": 1771.6,
+   "z": -997,
+   "h": 0
+  },
+  "leoni": {
+   "x": 503.6,
+   "z": -84.8,
+   "h": -1.435
+  }
+ },
+ "cast": {
+  "ines": {
+   "n": "Ines",
+   "f": true,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_Long",
+    "hairColor": "#7a2f1c",
+    "beard": false,
+    "top": "jacket",
+    "topColor": "#6b7a3a",
+    "legs": "jeans",
+    "legsColor": "#22324d",
+    "shoes": "boots",
+    "shoesColor": "#4a2e1c"
+   }
+  },
+  "bragaglia": {
+   "n": "L'onorevole Bragaglia",
+   "f": false,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_SimpleParted",
+    "hairColor": "#5a4a3a",
+    "beard": false,
+    "top": "shirt",
+    "topColor": "#f2f2f2",
+    "legs": "chino",
+    "legsColor": "#1d2a3c",
+    "shoes": "dress",
+    "shoesColor": "#151515"
+   }
+  },
+  "mantoan": {
+   "n": "Mantoan",
+   "f": false,
+   "skin": 2,
+   "look": {
+    "hair": "none",
+    "hairColor": "#1a1a1a",
+    "beard": true,
+    "top": "leather",
+    "topColor": "#4a2e1c",
+    "legs": "jeans",
+    "legsColor": "#1b1b1d",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  },
+  "gorilla1": {
+   "n": "Gorilla",
+   "f": false,
+   "skin": 2,
+   "look": {
+    "hair": "Hair_Buzzed",
+    "hairColor": "#1a1a1a",
+    "beard": false,
+    "top": "jacket",
+    "topColor": "#151517",
+    "legs": "cargo",
+    "legsColor": "#1b1b1d",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  },
+  "gorilla2": {
+   "n": "Gorilla",
+   "f": false,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_Buzzed",
+    "hairColor": "#1a1a1a",
+    "beard": false,
+    "top": "jacket",
+    "topColor": "#151517",
+    "legs": "cargo",
+    "legsColor": "#1b1b1d",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  }
+ },
+ "cars": {
+  "gemma": {
+   "model": "gemma",
+   "paint": 2050613
+  },
+  "doge": {
+   "model": "doge",
+   "paint": 7019042
+  }
+ },
+ "start": {
+  "at": "stazione",
+  "car": "gemma",
+  "put": [
+   2.6,
+   1.2,
+   1.571
+  ]
+ },
+ "steps": [
+  {
+   "t": "scene",
+   "at": "stazione",
+   "hour": 16.5,
+   "cp": {
+    "at": "stazione"
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "car",
+       "gemma",
+       0,
+       0,
+       0
+      ],
+      [
+       "put",
+       "ines",
+       2.5,
+       0.4,
+       -1.571
+      ],
+      [
+       "put",
+       "santiago",
+       4.3,
+       0.4,
+       1.571
+      ]
+     ],
+     "c": [
+      8.5,
+      2.5,
+      8
+     ],
+     "c2": [
+      7.2,
+      2.1,
+      6.4
+     ],
+     "l": [
+      2.4,
+      1.1,
+      0
+     ],
+     "lines": [
+      [
+       "ines",
+       "Ines, fotografa. Lavoro per La Voce del Brenta, quando La Voce del Brenta mi paga."
+      ]
+     ]
+    },
+    {
+     "c": [
+      4.9,
+      1.65,
+      1.5
+     ],
+     "l": "ines",
+     "lines": [
+      [
+       "ines",
+       "L'onorevole Bragaglia ha fatto chiudere il parco della villa. «Per restauri»."
+      ],
+      [
+       "ines",
+       "I restauri oggi arrivano su una berlina rossa e si chiamano Mantoan. Rifiuti, camion, appalti."
+      ]
+     ]
+    },
+    {
+     "c": [
+      1.6,
+      1.7,
+      1.7
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "ines",
+       "Me mi conoscono. Te no. Prendi la macchina fotografica: tre foto, e che si vedano le facce."
+      ],
+      [
+       "ines",
+       "Accovacciati, stai dietro alle siepi. E non dire niente. Ecco, così."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "enter",
+   "car": "gemma",
+   "own": true,
+   "text": "Prendi l'auto di Ines (o una tua)",
+   "cp": {
+    "at": "stazione"
+   }
+  },
+  {
+   "t": "drive",
+   "to": "villa",
+   "text": "Vai alla villa, sulla Riviera",
+   "cp": {
+    "at": "stazione",
+    "car": "gemma"
+   },
+   "say": [
+    [
+     "ines",
+     "Tre foto. Loro due insieme, quello che si danno, e la targa di Mantoan."
+    ],
+    [
+     "ines",
+     "I gorilla sono due e girano attorno alla fontana. Non hanno il senso dell'arte."
+    ]
+   ]
+  },
+  {
+   "t": "photo",
+   "at": "fontana",
+   "cp": {
+    "at": "villa",
+    "car": "gemma",
+    "hour": 17.3
+   },
+   "text": "Entra nel parco senza farti vedere",
+   "sight": 19,
+   "seen": "I gorilla ti hanno visto. L'onorevole ha scoperto di avere un impegno.",
+   "say": [
+    [
+     "ines",
+     "Sono alla fontana. Usa la fotocamera quando li vedi bene."
+    ]
+   ],
+   "stage": [
+    [
+     "put",
+     "bragaglia",
+     -5.6,
+     13.4,
+     1.571
+    ],
+    [
+     "put",
+     "mantoan",
+     -6.8,
+     13.4,
+     -1.571
+    ],
+    [
+     "car",
+     "doge",
+     -14.9,
+     19,
+     2.4
+    ],
+    [
+     "put",
+     "gorilla1",
+     9.6,
+     -7,
+     0
+    ],
+    [
+     "put",
+     "gorilla2",
+     -11.4,
+     7,
+     0
+    ]
+   ],
+   "guards": [
+    {
+     "who": "gorilla1",
+     "path": [
+      [
+       10.1,
+       -3
+      ],
+      [
+       8.6,
+       9
+      ],
+      [
+       0.6,
+       11.5
+      ],
+      [
+       8.6,
+       9
+      ]
+     ]
+    },
+    {
+     "who": "gorilla2",
+     "path": [
+      [
+       -10.9,
+       -3
+      ],
+      [
+       -11.4,
+       9
+      ],
+      [
+       -17.4,
+       29
+      ],
+      [
+       -11.4,
+       9
+      ]
+     ]
+    }
+   ],
+   "pics": [
+    {
+     "who": [
+      "bragaglia",
+      "mantoan"
+     ],
+     "text": "Fotografa l'onorevole insieme a Mantoan",
+     "near": 25,
+     "label": "Bragaglia e Mantoan"
+    },
+    {
+     "who": [
+      "bragaglia",
+      "mantoan"
+     ],
+     "text": "Aspetta che si passino la busta",
+     "near": 18,
+     "label": "La busta",
+     "swap": {
+      "da": "mantoan",
+      "every": 9,
+      "hold": 4
+     },
+     "save": true
+    },
+    {
+     "who": [
+      "doge"
+     ],
+     "text": "Fotografa l'auto di Mantoan",
+     "near": 12,
+     "label": "L'auto di Mantoan"
+    }
+   ]
+  },
+  {
+   "t": "enter",
+   "car": "gemma",
+   "text": "Torna all'auto",
+   "cp": {
+    "at": "villa",
+    "car": "gemma"
+   },
+   "say": [
+    [
+     "ines",
+     "Le hai? Allora vattene. Il flash. Dimmi che hai spento il flash."
+    ]
+   ]
+  },
+  {
+   "t": "drive",
+   "to": "leoni",
+   "text": "Porta le foto a Ines, a Villa dei Leoni",
+   "cp": {
+    "at": "villa",
+    "car": "gemma"
+   },
+   "say": [
+    [
+     "ines",
+     "Come sarebbe, il flash?"
+    ]
+   ],
+   "chase": {
+    "after": 110,
+    "cops": true,
+    "stars": 1,
+    "must": true,
+    "max": 28,
+    "cars": [
+     {
+      "id": "g",
+      "model": "orso",
+      "paint": 1513499
+     }
+    ],
+    "text": "I gorilla ti seguono: seminali",
+    "caught": "Si sono ripresi la macchina fotografica. E le foto.",
+    "lost": [
+     [
+      "ines",
+      "Seminati? Bene. Ti aspetto sotto i leoni. Quelli di pietra non parlano."
+     ]
+    ]
+   }
+  },
+  {
+   "t": "scene",
+   "at": "leoni",
+   "hour": 19,
+   "keep": true,
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "ines",
+       6.4,
+       2.4,
+       1.571
+      ],
+      [
+       "walk",
+       "ines",
+       4.4,
+       0.6,
+       1.7,
+       1.571
+      ],
+      [
+       "put",
+       "santiago",
+       2.7,
+       0.6,
+       -1.571
+      ]
+     ],
+     "c": [
+      7.6,
+      2.2,
+      -3.6
+     ],
+     "c2": [
+      6.8,
+      2,
+      -2.8
+     ],
+     "l": [
+      3.4,
+      1.1,
+      0.6
+     ],
+     "s": 3.2
+    },
+    {
+     "do": [
+      [
+       "put",
+       "ines",
+       4.4,
+       0.6,
+       1.571
+      ]
+     ],
+     "c": [
+      2.5,
+      1.65,
+      2.2
+     ],
+     "l": "ines",
+     "lines": [
+      [
+       "ines",
+       "Fammi vedere. Lui. Lui e l'altro. E la busta."
+      ],
+      [
+       "ines",
+       "È anche a fuoco. Al giornale non sono abituati."
+      ]
+     ]
+    },
+    {
+     "c": [
+      5.2,
+      1.65,
+      2.4
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "ines",
+       "Una busta però può essere una ricetta della nonna. Mi serve sapere cosa sta comprando."
+      ],
+      [
+       "ines",
+       "I camion di Mantoan. Appena so da dove partono, ti cerco io."
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "pay": {
+  "why": "Foto",
+  "base": 700
+ },
+ "gift": {
+  "k": "nota",
+  "text": "La tua foto è nel cassetto di Ines"
+ },
+ "end": {
+  "sempre": "Tre scatti"
+ }
+}

@@ -1,0 +1,506 @@
+{
+ "id": "s09",
+ "numero": 9,
+ "titolo": "Rifiuti",
+ "da": "ines",
+ "dopo": "s08",
+ "stops": {
+  "scarico": {
+   "x": -664,
+   "z": -118,
+   "h": 0
+  },
+  "leoni": {
+   "x": 503.6,
+   "z": -84.8,
+   "h": -1.435
+  },
+  "molinella": {
+   "x": -637.16,
+   "z": -103.26,
+   "h": 0.08
+  }
+ },
+ "cast": {
+  "ines": {
+   "n": "Ines",
+   "f": true,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_Long",
+    "hairColor": "#7a2f1c",
+    "beard": false,
+    "top": "jacket",
+    "topColor": "#6b7a3a",
+    "legs": "jeans",
+    "legsColor": "#22324d",
+    "shoes": "boots",
+    "shoesColor": "#4a2e1c"
+   }
+  },
+  "autista": {
+   "n": "Autista",
+   "f": false,
+   "skin": 2,
+   "look": {
+    "hair": "Hair_Buzzed",
+    "hairColor": "#3b2a1c",
+    "beard": true,
+    "top": "polo",
+    "topColor": "#e08a2a",
+    "legs": "cargo",
+    "legsColor": "#2d4766",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  },
+  "aiuto": {
+   "n": "Aiutante",
+   "f": false,
+   "skin": 0,
+   "look": {
+    "hair": "Hair_SimpleParted",
+    "hairColor": "#d9b26a",
+    "beard": false,
+    "top": "tshirt",
+    "topColor": "#e08a2a",
+    "legs": "cargo",
+    "legsColor": "#2d4766",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  }
+ },
+ "cars": {
+  "gemma": {
+   "model": "gemma",
+   "paint": 2050613
+  },
+  "camion": {
+   "model": "mulo",
+   "paint": 15921904
+  }
+ },
+ "start": {
+  "at": "leoni",
+  "car": "gemma",
+  "put": [
+   2.6,
+   1.2,
+   1.571
+  ]
+ },
+ "steps": [
+  {
+   "t": "scene",
+   "at": "leoni",
+   "hour": 14.5,
+   "cp": {
+    "at": "leoni"
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "car",
+       "gemma",
+       0,
+       0,
+       0
+      ],
+      [
+       "car",
+       "camion",
+       0,
+       34,
+       0
+      ],
+      [
+       "put",
+       "ines",
+       2.5,
+       0.4,
+       -1.571
+      ],
+      [
+       "put",
+       "santiago",
+       4.3,
+       0.4,
+       1.571
+      ]
+     ],
+     "c": [
+      8.5,
+      2.5,
+      8
+     ],
+     "c2": [
+      7.2,
+      2.1,
+      6.4
+     ],
+     "l": [
+      2.4,
+      1.1,
+      0
+     ],
+     "lines": [
+      [
+       "ines",
+       "Eccolo. Furgone bianco, «Linda Ambiente». Il titolare è Mantoan."
+      ]
+     ]
+    },
+    {
+     "c": [
+      2.6,
+      1.7,
+      20
+     ],
+     "c2": [
+      2,
+      1.6,
+      22
+     ],
+     "l": "camion",
+     "s": 3,
+     "big": [
+      "Linda Ambiente",
+      "rifiuti trattati bene"
+     ]
+    },
+    {
+     "c": [
+      4.9,
+      1.65,
+      1.5
+     ],
+     "l": "ines",
+     "lines": [
+      [
+       "ines",
+       "Ufficialmente raccoglie le foglie del parco. Le foglie, però, non fanno abbassare le sospensioni."
+      ],
+      [
+       "ines",
+       "Esce pieno di fusti e torna vuoto. O i fusti evaporano, o qualcuno ha un campo con una brutta sorpresa."
+      ]
+     ]
+    },
+    {
+     "c": [
+      1.6,
+      1.7,
+      1.7
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "ines",
+       "Stagli dietro. Non attaccato: se ti vede nello specchietto, torna indietro."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "enter",
+   "car": "gemma",
+   "own": true,
+   "text": "Prendi l'auto di Ines (o una tua)",
+   "cp": {
+    "at": "leoni"
+   }
+  },
+  {
+   "t": "tail",
+   "car": "camion",
+   "from": [
+    "leoni",
+    0,
+    34
+   ],
+   "to": "scarico",
+   "path": [
+    [
+     -640,
+     -112
+    ],
+    [
+     -652,
+     -116
+    ],
+    [
+     -670,
+     -118
+    ]
+   ],
+   "max": 12.5,
+   "near": 20,
+   "far": 150,
+   "cp": {
+    "at": "leoni",
+    "car": "gemma",
+    "hour": 15
+   },
+   "text": "Segui il furgone senza farti notare",
+   "seen": "L'autista ti ha visto nello specchietto e ha cambiato strada.",
+   "lost": "Hai perso il furgone.",
+   "say": [
+    [
+     "ines",
+     "Tieni qualche auto in mezzo. Venti metri, almeno."
+    ],
+    [
+     "ines",
+     "La strada per l'inceneritore era dall'altra parte. Lo sapevo."
+    ],
+    [
+     "ines",
+     "Se si ferma, non fermarti dietro. Passa oltre, e torna a piedi."
+    ]
+   ]
+  },
+  {
+   "t": "photo",
+   "at": "scarico",
+   "cp": {
+    "at": "molinella",
+    "car": "gemma",
+    "hour": 17
+   },
+   "text": "Fotografa lo scarico",
+   "sight": 17,
+   "seen": "Ti hanno visto. Quando torni, il campo sarà pulito.",
+   "stage": [
+    [
+     "car",
+     "camion",
+     4,
+     0,
+     -1.571
+    ],
+    [
+     "prop",
+     "fusti",
+     "fusti",
+     -2.5,
+     2.5,
+     0.4
+    ],
+    [
+     "put",
+     "autista",
+     -0.4,
+     -1.6,
+     1.2
+    ],
+    [
+     "put",
+     "aiuto",
+     -1.6,
+     4.8,
+     2.4
+    ]
+   ],
+   "guards": [
+    {
+     "who": "autista",
+     "path": [
+      [
+       -0.4,
+       -1.8
+      ],
+      [
+       8,
+       -3.5
+      ],
+      [
+       -0.4,
+       -1.8
+      ],
+      [
+       -7,
+       -3
+      ]
+     ]
+    },
+    {
+     "who": "aiuto",
+     "path": [
+      [
+       -2.2,
+       5.2
+      ]
+     ]
+    }
+   ],
+   "say": [
+    [
+     "ines",
+     "In un campo. In mezzo alle balle di fieno. Scendi e fotografa tutto."
+    ]
+   ],
+   "pics": [
+    {
+     "who": [
+      "camion",
+      "fusti"
+     ],
+     "text": "Fotografa il furgone insieme ai fusti",
+     "near": 42,
+     "label": "Linda Ambiente"
+    },
+    {
+     "who": [
+      "autista"
+     ],
+     "face": "autista",
+     "text": "Fotografa l'autista in faccia",
+     "near": 30,
+     "label": "L'autista"
+    },
+    {
+     "who": [
+      "fusti"
+     ],
+     "text": "Avvicinati: serve l'etichetta dei fusti",
+     "near": 12,
+     "label": "Tossico"
+    }
+   ]
+  },
+  {
+   "t": "enter",
+   "car": "gemma",
+   "text": "Torna all'auto",
+   "cp": {
+    "at": "molinella",
+    "car": "gemma"
+   },
+   "say": [
+    [
+     "ines",
+     "Etichetta gialla? Vattene da lì. E lavati le mani."
+    ]
+   ]
+  },
+  {
+   "t": "drive",
+   "to": "leoni",
+   "text": "Porta le foto a Ines, a Villa dei Leoni",
+   "cp": {
+    "at": "molinella",
+    "car": "gemma"
+   },
+   "chase": {
+    "after": 120,
+    "cops": true,
+    "stars": 1,
+    "must": true,
+    "max": 28,
+    "cars": [
+     {
+      "id": "l",
+      "model": "lince",
+      "paint": 2763824
+     }
+    ],
+    "text": "Gli uomini di Mantoan: seminali",
+    "caught": "Mantoan ha avuto indietro le foto. Tu una multa per divieto di sosta.",
+    "lost": [
+     [
+      "ines",
+      "Mantoan ha chiamato il giornale. Voleva comprare uno spazio pubblicitario. Tutto."
+     ]
+    ]
+   }
+  },
+  {
+   "t": "scene",
+   "at": "leoni",
+   "hour": 21,
+   "keep": true,
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "ines",
+       4.4,
+       0.6,
+       1.571
+      ],
+      [
+       "put",
+       "santiago",
+       2.7,
+       0.6,
+       -1.571
+      ]
+     ],
+     "c": [
+      7.6,
+      2.2,
+      -3.6
+     ],
+     "c2": [
+      6.8,
+      2,
+      -2.8
+     ],
+     "l": [
+      3.4,
+      1.1,
+      0.6
+     ],
+     "s": 2.6
+    },
+    {
+     "c": [
+      2.5,
+      1.65,
+      2.2
+     ],
+     "l": "ines",
+     "lines": [
+      [
+       "ines",
+       "Fusti tossici sotto il fieno. Ecco cosa c'era nella busta: il silenzio."
+      ],
+      [
+       "ines",
+       "Con la foto dell'onorevole e queste, è una prima pagina. La mia prima prima pagina."
+      ]
+     ]
+    },
+    {
+     "c": [
+      5.2,
+      1.65,
+      2.4
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "ines",
+       "Domani la bonifica la fanno loro. A mano, spero."
+      ],
+      [
+       "ines",
+       "Tieni il telefono acceso. Adesso arriva la parte in cui provano a comprarci."
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "pay": {
+  "why": "Foto",
+  "base": 900
+ },
+ "end": {
+  "sempre": "Etichetta gialla"
+ }
+}

@@ -235,6 +235,20 @@ export class ChunkManager {
     return out;
   }
 
+  /** un cespuglio copre la vista fra due punti (x, quota, z)? Non ferma chi cammina, ma in foto si vede solo lui */
+  leafy(ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
+    const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, S = this.index?.chunk ?? 100;
+    for (const c of this.loaded.values()) {
+      if (!c.props || Math.max(ax, bx) < c.x0 - 2 || Math.min(ax, bx) > c.x0 + S + 2 || Math.max(az, bz) < c.z0 - 2 || Math.min(az, bz) > c.z0 + S + 2) continue;
+      const b = c.props.bushes;
+      for (let i = 0; i < b.length; i += 4) {
+        const u = Math.max(0, Math.min(1, ((b[i] - ax) * dx + (b[i + 1] - az) * dz) / L)), s = b[i + 3];
+        if (Math.hypot(ax + dx * u - b[i], az + dz * u - b[i + 1]) < 0.9 * s && ay + (by - ay) * u < 1.3 * s) return true;
+      }
+    }
+    return false;
+  }
+
   private unload(c: Chunk) {
     this.version++;
     this.root.remove(c.group);

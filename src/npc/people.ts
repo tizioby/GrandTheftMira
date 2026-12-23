@@ -184,6 +184,10 @@ export class Person {
   spot = 0;
   /** agente: dove va (v = velocità, 0 = fermo e girato da quella parte), se vede Santiago, prossima occhiata */
   goal: { x: number; z: number; /** quota di chi insegue (interni a più piani) */ y?: number; v: number; /** dove guardare una volta arrivato */ h?: number } | null = null;
+  /** rissa di una missione: incassa i pugni senza scappare, e si arrende quando ne ha abbastanza */
+  fists = false; beaten = false;
+  /** secondi che restano del pugno; braccio teso a porgere qualcosa (0..1) */
+  jab = 0; offer = 0;
   /** secondi che restano del colpo di racchetta */
   swing = 0;
   sees = false;
@@ -234,6 +238,12 @@ export class Person {
   }
 
   place(x: number, z: number, heading: number, y = 0) { this.pos.set(x, y, z); this.heading = heading; this.sync(); }
+  /** braccio destro teso in avanti (pugno, busta che passa di mano) */
+  private reach(w: number, up: number) {
+    this.root.updateMatrixWorld(true);
+    const d = new THREE.Vector3(Math.sin(this.heading), up, Math.cos(this.heading)).normalize(), [, , , ur, lr, hr] = this.arms;
+    pointBone(ur, lr, d, w); pointBone(lr, hr, d, w);
+  }
   /** mani avanti, sui polsi di chi ha davanti (arresto) */
   reachOut(w: number) {
     this.root.updateMatrixWorld(true);
@@ -348,6 +358,12 @@ export class Person {
   /** colpito da un proiettile (dir: direzione del colpo). Vero se muore. */
   hit(damage: number, dir: THREE.Vector3) {
     if (!this.alive) { this.spinV += (Math.random() - 0.5) * 2; return false; }
+    if (this.beaten && damage <= 45) return false; // si è già arreso: un pugno di troppo non lo ammazza
+    if (this.fists && damage <= 45) {
+      this.hp = Math.max(1, this.hp - damage); this.flinch = 0.3; this.flinchDir.set(dir.x, dir.z).normalize(); this.jab = 0;
+      if (this.hp <= 1) { this.fists = false; this.beaten = true; this.goal = null; this.speed = 0; this.surrender(this.pos.x - dir.x, this.pos.z - dir.z); }
+      return false;
+    }
     this.hp -= damage;
     if (this.hp <= 0) { this.die(dir.x, dir.z, 1.2 + damage / 60); return true; }
     if (this.state === 'armed' || this.cop || this.guard) { this.flinch = 0.3; this.flinchDir.set(dir.x, dir.z).normalize(); if (!this.guard) this.shotT = Math.max(this.shotT, 0.35); return false; }
@@ -527,6 +543,8 @@ export class Person {
     else if (this.state === 'hands' || this.state === 'kneel') this.handsUp();
     else if (this.state === 'armed') this.aimPose();
     else if (this.state === 'down') this.deathPose();
+    else if (this.jab > 0) { this.jab -= dt; this.reach(Math.sin(Math.min(1, Math.max(0, this.jab) / 0.4) * Math.PI), 0.1); }
+    else if (this.offer > 0.02) this.reach(this.offer, -0.12);
     else if (this.swing > 0) { this.swing -= dt; racketSwing(this.arms[3], this.arms[4], this.arms[5], this.heading, 1 - Math.max(0, this.swing) / 0.45); }
     if (this.gun) this.gun.mesh.visible = this.state === 'armed' && this.armT > DRAW * 0.45;
     if (this.headless) { this.neck[1].scale.setScalar(0.001); this.neck[1].updateMatrixWorld(true); }

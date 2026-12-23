@@ -47,8 +47,14 @@ export class MissionUi {
     m.querySelector('small')!.textContent = name; const u = m.querySelector('u')!; u.style.width = `${Math.max(0, v)}%`; u.className = v < 30 ? 'low' : v < 60 ? 'mid' : '';
   }
   say(who: string, text: string) { this.sub.innerHTML = text ? `<span>${who ? `<b>${who}</b>` : ''}${text}</span>` : ''; }
-  scene(on: boolean) { this.cine.classList.toggle('on', on); this.sub.classList.toggle('low', on); if (!on) this.big(null); }
+  scene(on: boolean) { this.cine.classList.toggle('on', on); this.sub.classList.toggle('low', on); if (!on) { this.big(null); this.page(null); } }
   big(t: [string, string] | null) { const b = this.cine.querySelector<HTMLElement>('.mi-big')!; b.classList.toggle('on', !!t); if (t) { b.querySelector('b')!.textContent = t[0]; b.querySelector('small')!.textContent = t[1]; } }
+  /** prima pagina del giornale */
+  page(p: { title: string; sub: string; img: string } | null) {
+    let e = this.cine.querySelector<HTMLElement>('.mi-page'); if (!p) { e?.remove(); return; }
+    if (!e) { e = el('mi-page'); this.cine.append(e); }
+    e.innerHTML = '<h1>La Voce del Brenta</h1><h2></h2><img alt=""><p></p>'; e.querySelector('h2')!.textContent = p.title; e.querySelector('p')!.textContent = p.sub; e.querySelector('img')!.src = p.img;
+  }
   private free() { if (document.pointerLockElement) document.exitPointerLock(); }
   choose(ask: string, options: Option[], money: number): Promise<Option> {
     this.free(); this.modal = true;

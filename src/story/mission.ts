@@ -1,7 +1,7 @@
 // Formato delle missioni (public/missions/<id>.json): fermate sulla strada, attori, auto e una lista di passi.
 // Le posizioni delle scene sono relative a una fermata: [verso il marciapiede, altezza, avanti lungo la strada].
 import type { Look } from '../player/outfit';
-import type { Clue } from './things';
+import type { Clue, Prop } from './things';
 
 /** auto accostata (x, z, h): il marciapiede è alla sua destra */
 export interface Stop { x: number; z: number; h: number }
@@ -16,17 +16,24 @@ export type Act =
   | ['sit', string, string, 'davanti' | 'dietro'] // chi, auto
   | ['off', string]
   | ['car', string, number, number, number] // auto, lato, avanti, a
-  | ['uncar', string];
-export interface Shot { c: V3; c2?: V3; l: V3 | string; lines?: LineOf[]; s?: number; big?: [string, string]; do?: Act[] }
+  | ['uncar', string]
+  | ['prop', string, Prop, number, number, number]; // nome, oggetto, lato, avanti, a
+export interface Shot { c: V3; c2?: V3; l: V3 | string; lines?: LineOf[]; s?: number; big?: [string, string]; do?: Act[]; /** prima pagina del giornale, con la foto fatta dal giocatore */ page?: { title: string; sub: string } }
 export interface Option { label: string; sub?: string; set: string; /** soldi che servono per sceglierla */ min?: number; /** soldi che si pagano subito */ pay?: number }
 export interface Point { at: string; car?: string; riders?: [string, 'davanti' | 'dietro'][]; hour?: number }
 export interface Base {
+  /** oggetto portato: in braccio se si va a piedi, sul tetto in auto */
+  cargo?: Prop;
   /** solo se è vera (o falsa, con !) la scelta fatta prima */
   if?: string;
   /** punto da cui si riprende dopo un fallimento */
   cp?: Point;
 }
-export interface Chase { cars: { id: string; model: string; paint: number }[]; /** m/s */ max: number; ram?: boolean; /** inseguono come la polizia a tre stelle (npc/hunt.ts): si seminano nascondendosi; max e ram non contano */ cops?: boolean; /** posti relativi alla fermata di partenza; se no arrivano da dietro */ from?: { at: string; put: [number, number, number][] }; /** metri da fare prima che arrivino */ after?: number; text: string; lost?: LineOf[]; caught?: string; /** non si arriva con loro addosso */ must?: boolean }
+export interface Chase { cars: { id: string; model: string; paint: number }[]; /** m/s */ max: number; ram?: boolean; /** inseguono come la polizia a tre stelle (npc/hunt.ts): si seminano nascondendosi; max e ram non contano */ cops?: boolean; /** con cops: quanto insistono, in stelle della polizia (3 se manca) */ stars?: number; /** posti relativi alla fermata di partenza; se no arrivano da dietro */ from?: { at: string; put: [number, number, number][] }; /** metri da fare prima che arrivino */ after?: number; text: string; lost?: LineOf[]; caught?: string; /** non si arriva con loro addosso */ must?: boolean }
+/** foto da fare: chi o cosa dev'esserci (attori, auto, oggetti), entro quanti metri */
+export interface Pic { who: string[]; text: string; near: number; label: string; /** solo mentre `da` porge qualcosa a chi ha davanti */ swap?: { da: string; every: number; hold: number }; /** attore che si deve vedere in faccia */ face?: string; /** va in prima pagina */ save?: boolean }
+/** passo a piedi con una scena già pronta attorno a una fermata, e qualcuno che non deve vedere Santiago */
+interface Staged { at: string; stage: Act[]; text: string; say?: LineOf[]; /** giri di guardia: punti [lato, avanti] attorno alla fermata */ guards?: { who: string; path: [number, number][] }[]; /** fin dove vedono */ sight?: number; seen?: string }
 export type Step = Base & (
   | { t: 'scene'; at: string; shots: Shot[]; choice?: { ask: string; options: Option[] }; hour?: number; /** scena finale: l'auto della missione resta dov'è */ keep?: boolean }
   | { t: 'enter'; car: string; text: string; /** va bene anche l'auto di Santiago, se è qui vicino */ own?: boolean }
@@ -38,6 +45,16 @@ export type Step = Base & (
   | { t: 'find'; text: string; thing: Clue; at: [number, number, number]; zone: [number, number, number]; found?: LineOf[]; say?: LineOf[] }
   /** riporta le oche nel recinto (x, z, verso dell'apertura) prima che scada il tempo */
   | { t: 'geese'; text: string; at: [number, number][]; pen: [number, number, number]; time: number; /** quante se ne possono perdere */ spare: number; late: string; say?: LineOf[] }
+  /** foto di nascosto, una dopo l'altra */
+  | (Staged & { t: 'photo'; pics: Pic[] })
+  /** ascoltare di nascosto: le battute vanno avanti solo da vicino */
+  | (Staged & { t: 'spy'; near: number; who: string; lines: LineOf[] })
+  /** prendere una cosa di nascosto (nome di un oggetto della scena) */
+  | (Staged & { t: 'take'; prop: string; label: string })
+  /** a pugni: si arrendono quando ne hanno abbastanza */
+  | (Staged & { t: 'brawl'; who: string[] })
+  /** pedinamento: né troppo vicino né troppo lontano */
+  | { t: 'tail'; car: string; from: [string, number, number]; to: string; /** ultimo tratto, fuori strada (x, z) */ path?: [number, number][]; max: number; near: number; far: number; text: string; say?: LineOf[]; seen: string; lost: string }
   | { t: 'cops'; stars: number; text: string; say?: LineOf[] }
 );
 export interface Mission {
@@ -52,7 +69,7 @@ export interface Mission {
   /** auto già ferme dove aspetta chi dà la missione, e dove sta lui */
   start: { at: string; car?: string; put: [number, number, number] };
   /** barra in alto: calma della passeggera, o carrozzeria */
-  meter?: { k: 'calma' | 'auto'; n: string; fail: string; /** attore che deve essere a bordo */ who?: string; car?: string };
+  meter?: { k: 'calma' | 'auto'; n: string; fail: string; /** attore che deve essere a bordo */ who?: string; car?: string; /** conta solo col carico sul tetto */ cargo?: boolean };
   steps: Step[];
   /** paga: base, e aggiunte secondo le scelte o la barra */
   pay: { why: string; base: number; if?: Record<string, number>; /** la paga scende con la barra */ byMeter?: number; perfect?: number };

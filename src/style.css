@@ -653,3 +653,21 @@ body.paused .mi-sub, body.map-open .mi-sub { opacity: 0; }
   .speedo { width: 88px; right: calc(204px + var(--sr)); bottom: calc(92px + var(--sb)); }
   .speedo b { font-size: 26px; } .speedo small { font-size: 9px; }
 }
+
+/* macchina fotografica delle missioni */
+.lens { position: fixed; inset: 0; z-index: 9; display: none; pointer-events: none; box-shadow: inset 0 0 120px rgba(0,0,0,.75); }
+.lens.on { display: block; }
+.lens i { position: absolute; width: 9%; height: 13%; border: 3px solid rgba(255,255,255,.85); } .lens.ok i { border-color: #6ee7a0; }
+.lens i:nth-child(1) { left: 22%; top: 20%; border-width: 3px 0 0 3px; } .lens i:nth-child(2) { right: 22%; top: 20%; border-width: 3px 3px 0 0; }
+.lens i:nth-child(3) { left: 22%; bottom: 20%; border-width: 0 0 3px 3px; } .lens i:nth-child(4) { right: 22%; bottom: 20%; border-width: 0 3px 3px 0; }
+.lens u { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border: 2px solid rgba(255,255,255,.85); border-radius: 50%; }
+.lens p { position: absolute; left: 24%; right: 40%; top: 23%; margin: 0; text-align: left; font: 700 15px system-ui, sans-serif; color: #fff; text-shadow: 0 1px 4px #000; } .lens.ok p { color: #6ee7a0; }
+.lens button { position: absolute; right: 23%; top: 22%; padding: 9px 13px; border: 1px solid var(--line); border-radius: 10px; background: rgba(14,14,17,.72); color: #fff; font: 700 13px system-ui, sans-serif; pointer-events: auto; }
+.lens::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; } .lens.shot::after { animation: lens .35s ease-out; } @keyframes lens { 0% { opacity: .95; } }
+body.paused .lens, body.map-open .lens, body.cine-on .lens { display: none; }
+.lens-out { position: fixed; z-index: 10; left: calc(20px + var(--sl, 0px)); bottom: calc(34% + var(--sb)); width: 190px; padding: 7px 7px 5px; background: #f6f3ea; box-shadow: 0 6px 22px rgba(0,0,0,.5); transform: rotate(-4deg) translateX(-140%); opacity: 0; transition: transform .35s, opacity .35s; pointer-events: none; }
+.lens-out.on { transform: rotate(-4deg); opacity: 1; } .lens-out img { display: block; width: 100%; } .lens-out b { display: block; padding-top: 4px; text-align: center; font: 700 12px system-ui, sans-serif; color: #222; }
+.mi-page { position: absolute; left: 50%; top: 50%; width: min(56vw, 78vh); max-height: 74%; overflow: hidden; padding: 14px 20px; background: #efe9da; color: #1b1a17; box-shadow: 0 14px 50px #000; transform: translate(-50%, -54%) rotate(-2deg); animation: page .7s cubic-bezier(.2,.9,.3,1); font-family: Georgia, serif; text-align: center; }
+@keyframes page { 0% { transform: translate(-50%, -54%) rotate(-380deg) scale(.1); } }
+.mi-page h1 { margin: 0; padding-bottom: 4px; border-bottom: 3px double #1b1a17; font-size: clamp(16px, 3.4vh, 30px); } .mi-page h2 { margin: 8px 0; font-size: clamp(18px, 5vh, 42px); line-height: 1; }
+.mi-page img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; filter: grayscale(1) contrast(1.15); } .mi-page p { margin: 7px 0 0; font-size: clamp(11px, 2.4vh, 16px); }

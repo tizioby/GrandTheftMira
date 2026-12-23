@@ -196,7 +196,7 @@ const jammer = new THREE.Group(), jammerLed = new THREE.MeshBasicMaterial({ colo
 let stab: Weapon | null = null;
 /** a piedi: arma in mano, mira, spari; i passanti reagiscono */
 function combat(dt: number, collider: Collider, list: Person[], rects: number[][]) {
-  const onFoot = !phone.open && !car && !santiago.swimming && !busy && !santiago.dead && !play.riding && !play.hands && !santiago.isVaulting && !heist.jamming && !missions.cine;
+  const onFoot = !phone.open && !car && !santiago.swimming && !busy && !santiago.dead && !play.riding && !play.hands && !santiago.isVaulting && !heist.jamming && !missions.cine && !missions.zooming;
   if (!inside && (play.hands || (play.canFire && !weapons.armed)) && weapons.takeFire()) play.fire();
   weapons.blocked = wheel.open;
   wheel.enabled = onFoot;
@@ -257,10 +257,10 @@ function combat(dt: number, collider: Collider, list: Person[], rects: number[][
 }
 /** prima di muovere Santiago: in mira guarda dove punta la telecamera */
 function aimSetup() {
-  follow.aim = weapons.aiming;
-  follow.aimSens = 0.55 / weapons.weapon.zoom;
+  follow.aim = weapons.aiming || missions.zooming;
+  follow.aimSens = missions.zooming ? 0.3 : 0.55 / weapons.weapon.zoom;
   santiago.aimDir = weapons.aiming ? camera.getWorldDirection(new THREE.Vector3()) : null;
-  return weapons.aiming ? follow.yaw + Math.PI : null;
+  return follow.aim ? follow.yaw + Math.PI : null;
 }
 vehicles.onDriverOut = (c) => {
   const p = c.exitPoint(1);
@@ -771,6 +771,13 @@ async function veil(change: () => void) {
   do await new Promise((r) => setTimeout(r, 120)); while (world.pending && performance.now() - t0 < 8000);
   rushing = false; follow.snap(); fade.classList.remove('on'); busy = false;
 }
+/** foto della missione: copia ridotta del fotogramma appena disegnato */
+let shutter: ((img: string) => void) | null = null;
+function develop() {
+  const f = shutter!, c = document.createElement('canvas'), s = renderer.domElement, k = Math.min(s.width, (s.height * 16) / 9) * 0.6; shutter = null;
+  c.width = 640; c.height = 360; c.getContext('2d')!.drawImage(s, (s.width - k) / 2, (s.height - (k * 9) / 16) / 2, k, (k * 9) / 16, 0, 0, 640, 360);
+  f(c.toDataURL('image/jpeg', 0.8));
+}
 // missioni secondarie (story/engine.ts)
 const missions = new Missions(hud, input.touch, {
   world, vehicles, people, me: santiago, env, map: mapData, story, police,
@@ -795,6 +802,10 @@ const missions = new Missions(hud, input.touch, {
     const o = Math.max(0, s.w / 2 - 1.2); fleet.buyStreet(m, paint, s.x - Math.cos(s.heading) * o, s.z + Math.sin(s.heading) * o, s.heading);
     return true;
   },
+  lookAt: (x, z) => { follow.yaw = Math.atan2(x - santiago.pos.x, z - santiago.pos.z) + Math.PI; follow.pitch = 0.03; },
+  view: () => follow,
+  shoot: (done) => { shutter = done; },
+  hurt: (n) => { santiago.damage(n); hurtEl.classList.remove('on'); void hurtEl.offsetWidth; hurtEl.classList.add('on'); },
   cine: (on) => { document.body.classList.toggle('cine-on', on); if (on) { phone.close(); if (wheel.open) wheel.hide(false); weapons.select(0); items.equip(null); syncItem(); if (santiago.crouching) santiago.toggleCrouch(); } else { follow.yaw = (car ? car.heading : santiago.heading) + Math.PI; follow.snap(); } },
 });
 scene.add(missions.root);
@@ -990,14 +1001,14 @@ function frame() {
   people.foe.ok = !car && !santiago.dead && !busy && !santiago.swimming;
   // la polizia prima di passanti e auto: decide dove vanno agenti e pattuglie in questo fotogramma
   const look_ = santiago.wardrobe.look, here_ = car ? car.pos : santiago.pos;
-  police.truce = missions.racing;
+  police.truce = missions.racing || missions.brawling;
   police.update(dt, { pos: here_, speed: car ? Math.abs(car.speed) : santiago.speed, car, inside: inside ? interior : null, off: santiago.dead || busy || missions.cine, armed: weapons.armed, swimming: santiago.swimming, outfit: look_.top + look_.topColor + look_.legs + look_.legsColor + look_.hair, camera, low });
   phone.update(dt, !missions.active && !police.stars && !santiago.dead && !busy && !arrest.on && !weapons.armed && !play.riding && !(inside && interior.panel));
   if (snap) { snap(); snap = null; }
   wanted.update(police);
   speedo.update(car && car !== cab && !missions.cine ? car : null);
   records.update(dt, here_, inside || cab || busy || santiago.dead || play.riding ? null : car ? 'drive' : 'walk', car ? car.speed : 0, police.stars);
-  eye.update(dt, low, Math.max(police.notice, inside ? heist.notice : 0), low && police.stars > 0 && police.seen);
+  eye.update(dt, low, Math.max(police.notice, missions.notice, inside ? heist.notice : 0), low && police.stars > 0 && police.seen);
   missions.update(dt, inside);
   minimap.police = { blips: inside ? [] : [...police.blips(), ...missions.blips], area: police.stars && !inside ? { x: police.last.x, z: police.last.y, r: police.radius, hot: !police.seen } : inside ? null : missions.area };
   if (inside) {
@@ -1098,7 +1109,7 @@ function frame() {
     env.follow(focus);
     waterNormals.offset.x += dt * 0.02; waterNormals.offset.y += dt * 0.013;
     arrest.update(dt, camera); missions.camera(camera);
-    renderer.render(scene, camera);
+    renderer.render(scene, camera); if (shutter) develop();
   }
   // minimappa: la direzione della telecamera è in alto
   camera.getWorldDirection(camDir);

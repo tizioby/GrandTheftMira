@@ -81,6 +81,54 @@
       "luogo": "Tullio, a Oriago"
     },
     {
+      "id": "s08",
+      "numero": 8,
+      "titolo": "Paparazzo",
+      "da": "ines",
+      "x": 1191,
+      "z": 629.3,
+      "luogo": "Ines, alla stazione di Mira"
+    },
+    {
+      "id": "s09",
+      "numero": 9,
+      "titolo": "Rifiuti",
+      "da": "ines",
+      "dopo": "s08",
+      "x": 503.6,
+      "z": -84.8,
+      "luogo": "Ines, a Villa dei Leoni"
+    },
+    {
+      "id": "s10",
+      "numero": 10,
+      "titolo": "Prima pagina",
+      "da": "ines",
+      "dopo": "s09",
+      "x": 503.6,
+      "z": -84.8,
+      "luogo": "Ines, a Villa dei Leoni"
+    },
+    {
+      "id": "s11",
+      "numero": 11,
+      "titolo": "La statua rubata",
+      "da": "eugenio",
+      "x": 1315.96,
+      "z": -691.9,
+      "luogo": "Don Eugenio, alla chiesa di Porte"
+    },
+    {
+      "id": "s12",
+      "numero": 12,
+      "titolo": "Notte al cimitero",
+      "da": "eugenio",
+      "dopo": "s11",
+      "x": 1315.96,
+      "z": -691.9,
+      "luogo": "Don Eugenio, alla chiesa di Porte"
+    },
+    {
       "id": "s14",
       "numero": 14,
       "titolo": "Trattore contro trattore",

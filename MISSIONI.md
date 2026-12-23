@@ -8,7 +8,7 @@ Piano approvato il 22/12/2026: 34 missioni in 10 filoni, 14 con cutscene (🎬).
 |---|---|---|---|
 | 1 | 1, 2, 4, 5 | motore, dialoghi, cutscene, gare | fatto, da provare dall'utente |
 | 2 | 3, 6, 7, 14, 16 | indizi, oche, gara nei campi | fatto, da provare dall'utente |
-| 3 | 8, 9, 10, 11, 12 | macchina fotografica, pedinamento | |
+| 3 | 8, 9, 10, 11, 12 | macchina fotografica, pedinamento, guardie, pugni | fatto, da provare dall'utente |
 | 4 | 13, 15, 17, 18, 19, 20 | furti silenziosi, interni nuovi | |
 | 5 | 21-28 | set del film, scorta, interrogatori | |
 | 6 | 29-34 | ambulanza, barche da guidare (servono anche alla storia), pesca, immersione | |
@@ -37,6 +37,7 @@ Piano approvato il 22/12/2026: 34 missioni in 10 filoni, 14 con cutscene (🎬).
 Libere da ostacoli, con spazio sul marciapiede (sempre verso il lato destro dell'auto):
 piazza di Mira 28.5, 0, -1.476 · casa di Elvira 288.7, -175, 3.041 · Villa dei Leoni 503.6, -84.8, -1.435 · fabbrica Brentol 512, 124.5, 1.65 · San Nicolò 700.7, -109.6, -1.451 · stazione 1191, 629.3, -2.344 · Riviera (via della gara) 426.3, -169.1, 2.338 · Oriago 3012.9, -1688, -1.172 · caserma 84.12, -6.08, -1.46 · accanto all'autostrada -222.36, -2451.05, 1.72
 Fuori strada: campo libero di 240 m attorno a -664, 496 (tracciato dei trattori in s14) · torre dell'acqua 468.5, 67 · silos 1251, -960 · fienile di mattoni 853.7, -1617.5 (verso 2.739, si apre sul campo)
+Gruppo 3: Villa Widmann, dalla Riviera 1791.15, -938.56, -1.06 (nel parco si fotografa bene da 1764.6, -975 e 1776.6, -976) · scarico nel campo -664, -118, dalla strada -637.16, -103.26, 0.08 · chiesa di Porte 1315.96, -691.9, 1.16 · piazzale di Gualtiero 866, 930, ingresso 832, 944, -1.3 (la gru e il container stanno a 876, 917) · cimitero 939.64, -392.03, -0.04, tombe 905, -392
 s16 viene `dopo` s14 finché non c'è la 15
 
 ## Decisioni dell'utente

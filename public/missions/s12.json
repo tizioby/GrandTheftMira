@@ -1,0 +1,619 @@
+{
+ "id": "s12",
+ "numero": 12,
+ "titolo": "Notte al cimitero",
+ "da": "eugenio",
+ "dopo": "s11",
+ "stops": {
+  "porte": {
+   "x": 1315.96,
+   "z": -691.9,
+   "h": 1.16
+  },
+  "cimitero": {
+   "x": 939.64,
+   "z": -392.03,
+   "h": -0.04
+  },
+  "tombe": {
+   "x": 905,
+   "z": -392,
+   "h": 0
+  },
+  "stazione": {
+   "x": 1191,
+   "z": 629.3,
+   "h": -2.344
+  }
+ },
+ "cast": {
+  "eugenio": {
+   "n": "Don Eugenio",
+   "f": false,
+   "skin": 0,
+   "look": {
+    "hair": "Hair_SimpleParted",
+    "hairColor": "#d7d7d7",
+    "beard": true,
+    "top": "shirt",
+    "topColor": "#151517",
+    "legs": "chino",
+    "legsColor": "#1b1b1d",
+    "shoes": "dress",
+    "shoesColor": "#151515"
+   }
+  },
+  "nella": {
+   "n": "Nella",
+   "f": true,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_Buns",
+    "hairColor": "#8a5a3a",
+    "beard": false,
+    "top": "hoodie",
+    "topColor": "#5a2a5a",
+    "legs": "jeans",
+    "legsColor": "#22324d",
+    "shoes": "boots",
+    "shoesColor": "#4a2e1c"
+   }
+  },
+  "bortolo": {
+   "n": "Bortolo",
+   "f": false,
+   "skin": 0,
+   "look": {
+    "hair": "Hair_Buzzed",
+    "hairColor": "#8a5a3a",
+    "beard": true,
+    "top": "shirt",
+    "topColor": "#b03a2e",
+    "legs": "cargo",
+    "legsColor": "#4a3b2a",
+    "shoes": "boots",
+    "shoesColor": "#4a2e1c"
+   }
+  },
+  "ottorino": {
+   "n": "Ottorino, sacrestano",
+   "f": false,
+   "skin": 1,
+   "k": 0.94,
+   "look": {
+    "hair": "none",
+    "hairColor": "#d7d7d7",
+    "beard": false,
+    "top": "jacket",
+    "topColor": "#2c5fb0",
+    "legs": "chino",
+    "legsColor": "#6b6f75",
+    "shoes": "dress",
+    "shoesColor": "#4a2e1c"
+   }
+  }
+ },
+ "cars": {
+  "nido": {
+   "model": "nido",
+   "paint": 4161420
+  }
+ },
+ "start": {
+  "at": "porte",
+  "car": "nido",
+  "put": [
+   2.6,
+   1.2,
+   1.571
+  ]
+ },
+ "steps": [
+  {
+   "t": "scene",
+   "at": "porte",
+   "hour": 22,
+   "cp": {
+    "at": "porte",
+    "hour": 22
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "car",
+       "nido",
+       0,
+       0,
+       0
+      ],
+      [
+       "put",
+       "eugenio",
+       2.5,
+       0.4,
+       -1.571
+      ],
+      [
+       "put",
+       "santiago",
+       4.3,
+       0.4,
+       1.571
+      ]
+     ],
+     "c": [
+      8.4,
+      2.3,
+      -3.6
+     ],
+     "c2": [
+      7.4,
+      2,
+      -2.4
+     ],
+     "l": [
+      2.6,
+      1.1,
+      0.4
+     ],
+     "lines": [
+      [
+       "eugenio",
+       "Di notte, al cimitero di Mira, qualcuno scava. Le signore del rosario dicono: spiriti."
+      ]
+     ]
+    },
+    {
+     "c": [
+      4.9,
+      1.65,
+      1.5
+     ],
+     "l": "eugenio",
+     "lines": [
+      [
+       "eugenio",
+       "Io agli spiriti ci credo per contratto. Ma non usano il badile."
+      ],
+      [
+       "eugenio",
+       "Appostati tra le tombe e senti cosa cercano. Non farti vedere, che al cimitero ci si spaventa facile."
+      ]
+     ]
+    },
+    {
+     "c": [
+      1.6,
+      1.7,
+      1.7
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "eugenio",
+       "Io verrei anche. Ma ho la messa presto, e un po' paura."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "enter",
+   "car": "nido",
+   "own": true,
+   "text": "Prendi l'auto della parrocchia (o una tua)",
+   "cp": {
+    "at": "porte",
+    "hour": 22
+   }
+  },
+  {
+   "t": "drive",
+   "to": "cimitero",
+   "text": "Vai al cimitero di Mira",
+   "cp": {
+    "at": "porte",
+    "car": "nido",
+    "hour": 22
+   },
+   "say": [
+    [
+     "eugenio",
+     "Il cancello lo lascio aperto. Tanto chi è dentro non esce, e chi è fuori non ha fretta."
+    ]
+   ]
+  },
+  {
+   "t": "spy",
+   "at": "tombe",
+   "near": 9,
+   "who": "bortolo",
+   "cp": {
+    "at": "cimitero",
+    "car": "nido",
+    "hour": 23.3
+   },
+   "text": "Avvicinati tra le tombe, accovacciato, e ascolta",
+   "sight": 13,
+   "seen": "Ti hanno visto e sono scappati. Domani al bar diranno che era un fantasma.",
+   "stage": [
+    [
+     "prop",
+     "buca",
+     "buca",
+     -1.8,
+     -1.9,
+     1.571
+    ],
+    [
+     "put",
+     "bortolo",
+     -0.4,
+     -2,
+     1.7
+    ],
+    [
+     "put",
+     "nella",
+     -1.4,
+     -0.7,
+     2.9
+    ]
+   ],
+   "guards": [
+    {
+     "who": "bortolo",
+     "path": [
+      [
+       -0.4,
+       -2
+      ]
+     ]
+    },
+    {
+     "who": "nella",
+     "path": [
+      [
+       -1.4,
+       -0.7
+      ]
+     ]
+    }
+   ],
+   "say": [
+    [
+     "eugenio",
+     "Lapidi alte un metro. Accovacciati e nessuno ti vede. Lo so per esperienza. Non chiedere."
+    ]
+   ],
+   "lines": [
+    [
+     "nella",
+     "Scava, Bortolo. Lo zio Alvise non si offende."
+    ],
+    [
+     "bortolo",
+     "Lo zio Alvise si offendeva sempre."
+    ],
+    [
+     "nella",
+     "Il biglietto della lotteria era nella giacca blu. La giacca della domenica. L'ha detto la zia."
+    ],
+    [
+     "bortolo",
+     "E la zia non poteva guardare in tasca prima del funerale?"
+    ],
+    [
+     "nella",
+     "Cinquanta milioni, Bortolo. Per cinquanta milioni si scava anche in silenzio."
+    ],
+    [
+     "bortolo",
+     "Nella. Questo qui ha la giacca marrone."
+    ]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "tombe",
+   "hour": 4.4,
+   "cp": {
+    "at": "cimitero",
+    "car": "nido",
+    "hour": 4.4
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "prop",
+       "buca",
+       "buca",
+       -1.8,
+       -1.9,
+       1.571
+      ],
+      [
+       "put",
+       "bortolo",
+       -0.4,
+       -2,
+       1.7
+      ],
+      [
+       "put",
+       "nella",
+       -1.4,
+       -0.7,
+       2.9
+      ],
+      [
+       "put",
+       "santiago",
+       1.6,
+       2.4,
+       2.6
+      ]
+     ],
+     "c": [
+      4.4,
+      1.9,
+      3.6
+     ],
+     "l": [
+      -1,
+      0.9,
+      -1.4
+     ],
+     "s": 2.4,
+     "lines": [
+      [
+       "nella",
+       "Chi è là?! Un fantasma!"
+      ],
+      [
+       "bortolo",
+       "I fantasmi non hanno le scarpe da ginnastica, Nella."
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "put",
+       "bortolo",
+       -0.4,
+       0,
+       -0.7
+      ],
+      [
+       "put",
+       "nella",
+       -1.8,
+       0.4,
+       -0.9
+      ],
+      [
+       "put",
+       "santiago",
+       1.4,
+       2.2,
+       2.5
+      ]
+     ],
+     "c": [
+      2.4,
+      1.65,
+      3.1
+     ],
+     "l": "nella",
+     "lines": [
+      [
+       "nella",
+       "È una tomba di famiglia! Quasi. È di uno zio."
+      ],
+      [
+       "nella",
+       "La giacca blu non c'è. Se non l'ha lui addosso, l'avrà data via la zia. Alla parrocchia."
+      ]
+     ]
+    }
+   ],
+   "choice": {
+    "ask": "Che fai con Nella e Bortolo?",
+    "options": [
+     {
+      "label": "Aiutali a cercare la giacca",
+      "sub": "Si divide in tre",
+      "set": "aiuta"
+     },
+     {
+      "label": "Mandali a casa",
+      "sub": "Il biglietto è della parrocchia",
+      "set": "caccia"
+     }
+    ]
+   }
+  },
+  {
+   "t": "enter",
+   "car": "nido",
+   "own": true,
+   "text": "Torna all'auto",
+   "cp": {
+    "at": "cimitero",
+    "car": "nido",
+    "hour": 4.6
+   },
+   "say": [
+    [
+     "eugenio",
+     "La giacca blu dell'Alvise? Era bella. L'ho regalata a Ottorino, il sacrestano."
+    ],
+    [
+     "eugenio",
+     "Che adesso la porta in vacanza! Prende il primo treno!"
+    ]
+   ]
+  },
+  {
+   "t": "drive",
+   "to": "stazione",
+   "time": 200,
+   "late": "Il treno è partito. La giacca blu va al mare.",
+   "text": "Raggiungi Ottorino in stazione prima del treno",
+   "cp": {
+    "at": "cimitero",
+    "car": "nido",
+    "hour": 4.8
+   },
+   "say": [
+    [
+     "eugenio",
+     "Ottorino, la giacca, la tasca interna! Corri!"
+    ]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "stazione",
+   "hour": 5.9,
+   "keep": true,
+   "cp": {
+    "at": "stazione",
+    "car": "nido",
+    "hour": 5.9
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "ottorino",
+       4.6,
+       0.8,
+       1.571
+      ],
+      [
+       "put",
+       "santiago",
+       2.7,
+       0.8,
+       -1.571
+      ],
+      [
+       "put",
+       "eugenio",
+       7.5,
+       3.6,
+       2.2
+      ],
+      [
+       "walk",
+       "eugenio",
+       5,
+       2.4,
+       1.9,
+       2.2
+      ]
+     ],
+     "c": [
+      7.8,
+      2.2,
+      -3.4
+     ],
+     "c2": [
+      7,
+      2,
+      -2.6
+     ],
+     "l": [
+      3.6,
+      1.1,
+      1
+     ],
+     "s": 3.4,
+     "big": [
+      "Ottorino",
+      "giacca blu, valigia piccola"
+     ]
+    },
+    {
+     "do": [
+      [
+       "put",
+       "eugenio",
+       5,
+       2.4,
+       2.2
+      ]
+     ],
+     "c": [
+      2.6,
+      1.65,
+      2.6
+     ],
+     "l": "ottorino",
+     "lines": [
+      [
+       "ottorino",
+       "Nella tasca? C'è un biglietto, sì. Lo uso per tenere il segno sul messale."
+      ]
+     ]
+    },
+    {
+     "c": [
+      3,
+      1.65,
+      0
+     ],
+     "l": "eugenio",
+     "lines": [
+      [
+       "eugenio",
+       "Cinquanta milioni! Il campanile! L'organo! Un'auto senza bozzi!"
+      ],
+      [
+       "eugenio",
+       "Cinquanta milioni. Di lire. Da ritirare entro il millenovecentonovantotto."
+      ]
+     ]
+    },
+    {
+     "c": [
+      5.6,
+      1.65,
+      -0.8
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "eugenio",
+       "Lo incornicio e lo metto alla pesca di beneficenza. Primo premio: la speranza."
+      ],
+      [
+       "ottorino",
+       "Allora io il treno lo prendo?"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "pay": {
+  "why": "Notte al cimitero",
+  "base": 900,
+  "if": {
+   "aiuta": 250,
+   "caccia": 100
+  }
+ },
+ "gift": {
+  "k": "nota",
+  "text": "Un biglietto da cinquanta milioni, scaduto"
+ },
+ "end": {
+  "sempre": "Riposi in pace"
+ }
+}

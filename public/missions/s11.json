@@ -1,0 +1,690 @@
+{
+ "id": "s11",
+ "numero": 11,
+ "titolo": "La statua rubata",
+ "da": "eugenio",
+ "stops": {
+  "porte": {
+   "x": 1315.96,
+   "z": -691.9,
+   "h": 1.16
+  },
+  "deposito": {
+   "x": 866,
+   "z": 930,
+   "h": 0
+  },
+  "cancello": {
+   "x": 832,
+   "z": 944,
+   "h": -1.3
+  }
+ },
+ "cast": {
+  "eugenio": {
+   "n": "Don Eugenio",
+   "f": false,
+   "skin": 0,
+   "look": {
+    "hair": "Hair_SimpleParted",
+    "hairColor": "#d7d7d7",
+    "beard": true,
+    "top": "shirt",
+    "topColor": "#151517",
+    "legs": "chino",
+    "legsColor": "#1b1b1d",
+    "shoes": "dress",
+    "shoesColor": "#151515"
+   }
+  },
+  "gualtiero": {
+   "n": "Gualtiero, rigattiere",
+   "f": false,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_Long",
+    "hairColor": "#6b6f75",
+    "beard": true,
+    "top": "leather",
+    "topColor": "#6b4a30",
+    "legs": "cargo",
+    "legsColor": "#4a3b2a",
+    "shoes": "boots",
+    "shoesColor": "#4a2e1c"
+   }
+  },
+  "dino": {
+   "n": "Dino",
+   "f": false,
+   "skin": 2,
+   "look": {
+    "hair": "Hair_Buzzed",
+    "hairColor": "#1a1a1a",
+    "beard": false,
+    "top": "tank",
+    "topColor": "#f2f2f2",
+    "legs": "cargo",
+    "legsColor": "#3b3f45",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  },
+  "walter": {
+   "n": "Walter",
+   "f": false,
+   "skin": 0,
+   "look": {
+    "hair": "none",
+    "hairColor": "#1a1a1a",
+    "beard": true,
+    "top": "tracktop",
+    "topColor": "#7a1f2b",
+    "legs": "track",
+    "legsColor": "#1b1b1d",
+    "shoes": "sneakers",
+    "shoesColor": "#f4f4f4"
+   }
+  }
+ },
+ "cars": {
+  "nido": {
+   "model": "nido",
+   "paint": 4161420
+  }
+ },
+ "start": {
+  "at": "porte",
+  "car": "nido",
+  "put": [
+   2.6,
+   1.2,
+   1.571
+  ]
+ },
+ "meter": {
+  "k": "auto",
+  "n": "Santa Eurosia",
+  "car": "nido",
+  "cargo": true,
+  "fail": "Santa Eurosia ha perso la testa. Don Eugenio sta perdendo la sua."
+ },
+ "steps": [
+  {
+   "t": "scene",
+   "at": "porte",
+   "hour": 10,
+   "cp": {
+    "at": "porte"
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "car",
+       "nido",
+       0,
+       0,
+       0
+      ],
+      [
+       "put",
+       "eugenio",
+       2.5,
+       0.4,
+       -1.571
+      ],
+      [
+       "put",
+       "santiago",
+       4.3,
+       0.4,
+       1.571
+      ]
+     ],
+     "c": [
+      8.4,
+      2.3,
+      -3.6
+     ],
+     "c2": [
+      7.4,
+      2,
+      -2.4
+     ],
+     "l": [
+      2.6,
+      1.1,
+      0.4
+     ],
+     "lines": [
+      [
+       "eugenio",
+       "Mi hanno rubato Santa Eurosia. Legno del Settecento, un metro e venti, guarda severa."
+      ]
+     ]
+    },
+    {
+     "c": [
+      4.9,
+      1.65,
+      1.5
+     ],
+     "l": "eugenio",
+     "lines": [
+      [
+       "eugenio",
+       "Protegge dalla grandine. Da quando non c'è, ha grandinato tre volte. Sulla mia auto."
+      ],
+      [
+       "eugenio",
+       "So chi ce l'ha: Gualtiero, un rigattiere che compra tutto e non chiede niente."
+      ]
+     ]
+    },
+    {
+     "c": [
+      1.6,
+      1.7,
+      1.7
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "eugenio",
+       "Comprala, prendila, convincilo. Il come non lo voglio sapere, se no poi me lo devo confessare da solo."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "enter",
+   "car": "nido",
+   "text": "Sali sull'auto della parrocchia",
+   "cp": {
+    "at": "porte"
+   }
+  },
+  {
+   "t": "drive",
+   "to": "deposito",
+   "text": "Vai al deposito di Gualtiero, a sud di Mira",
+   "cp": {
+    "at": "porte",
+    "car": "nido"
+   },
+   "say": [
+    [
+     "eugenio",
+     "L'auto è della parrocchia. Se la righi, è peccato. Veniale, ma peccato."
+    ]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "deposito",
+   "hour": 11.5,
+   "cp": {
+    "at": "deposito",
+    "car": "nido"
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "prop",
+       "statua",
+       "statua",
+       -13.6,
+       -5.6,
+       0
+      ],
+      [
+       "put",
+       "gualtiero",
+       -11.6,
+       -4.6,
+       0
+      ],
+      [
+       "put",
+       "santiago",
+       -7.4,
+       -0.4,
+       2.6
+      ],
+      [
+       "put",
+       "dino",
+       -16.6,
+       -6,
+       0
+      ],
+      [
+       "put",
+       "walter",
+       -8.6,
+       -7.4,
+       0.6
+      ]
+     ],
+     "c": [
+      -3,
+      2.4,
+      4.5
+     ],
+     "l": [
+      -12.4,
+      0.9,
+      -5.4
+     ],
+     "s": 3.4,
+     "big": [
+      "Gualtiero",
+      "compra tutto, non chiede niente"
+     ]
+    },
+    {
+     "do": [
+      [
+       "walk",
+       "santiago",
+       -10.6,
+       -2.6,
+       1.7,
+       2.6
+      ]
+     ],
+     "c": [
+      -11.6,
+      1.65,
+      -0.8
+     ],
+     "l": "gualtiero",
+     "s": 2.5,
+     "lines": [
+      [
+       "gualtiero",
+       "La santa? Bella, eh? Me l'hanno portata in un tappeto. I tappeti non parlano."
+      ],
+      [
+       "gualtiero",
+       "Mille euro e te la carico. Se no quella è l'uscita, e loro sono Dino e Walter."
+      ]
+     ]
+    }
+   ],
+   "choice": {
+    "ask": "Come ti riprendi Santa Eurosia?",
+    "options": [
+     {
+      "label": "Comprala",
+      "sub": "€ 1.000. Don Eugenio ne rimborsa una parte",
+      "set": "compra",
+      "min": 1000,
+      "pay": 1000
+     },
+     {
+      "label": "Torna stanotte e portala via",
+      "sub": "Senza farti vedere",
+      "set": "ruba"
+     },
+     {
+      "label": "Maniere forti",
+      "sub": "Dino e Walter non sono d'accordo",
+      "set": "forti"
+     }
+    ]
+   }
+  },
+  {
+   "t": "scene",
+   "if": "ruba",
+   "at": "deposito",
+   "hour": 23,
+   "cp": {
+    "at": "cancello",
+    "car": "nido",
+    "hour": 23
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "off",
+       "gualtiero"
+      ],
+      [
+       "car",
+       "nido",
+       34,
+       14,
+       -1.3
+      ],
+      [
+       "put",
+       "santiago",
+       30,
+       11.5,
+       2.2
+      ],
+      [
+       "put",
+       "dino",
+       -18,
+       0,
+       0
+      ],
+      [
+       "put",
+       "walter",
+       -6,
+       -10,
+       0
+      ]
+     ],
+     "c": [
+      35,
+      3.4,
+      17.5
+     ],
+     "l": [
+      -4,
+      0.5,
+      -4
+     ],
+     "s": 3.4,
+     "big": [
+      "Dopo cena",
+      "Dino e Walter fanno la guardia"
+     ]
+    }
+   ]
+  },
+  {
+   "t": "take",
+   "if": "ruba",
+   "at": "deposito",
+   "prop": "statua",
+   "label": "Prendi",
+   "text": "Prendi la statua senza farti vedere",
+   "sight": 15,
+   "cp": {
+    "at": "cancello",
+    "car": "nido",
+    "hour": 23
+   },
+   "seen": "Dino e Walter ti hanno visto. La santa ha cambiato nascondiglio.",
+   "stage": [
+    [
+     "prop",
+     "statua",
+     "statua",
+     -13.6,
+     -5.6,
+     0
+    ],
+    [
+     "put",
+     "dino",
+     -18,
+     0,
+     0
+    ],
+    [
+     "put",
+     "walter",
+     -6,
+     -10,
+     0
+    ]
+   ],
+   "guards": [
+    {
+     "who": "dino",
+     "path": [
+      [
+       -17,
+       -1
+      ],
+      [
+       -22,
+       -12
+      ],
+      [
+       -17,
+       -1
+      ],
+      [
+       -8,
+       1
+      ]
+     ]
+    },
+    {
+     "who": "walter",
+     "path": [
+      [
+       -6.5,
+       -9
+      ],
+      [
+       0,
+       1
+      ],
+      [
+       8,
+       -5
+      ],
+      [
+       0,
+       1
+      ]
+     ]
+    }
+   ],
+   "say": [
+    [
+     "eugenio",
+     "Se ti trovi al buio, prega. Se ti vedono, corri. In quest'ordine."
+    ]
+   ]
+  },
+  {
+   "t": "brawl",
+   "if": "forti",
+   "at": "deposito",
+   "who": [
+    "dino",
+    "walter"
+   ],
+   "text": "Fai cambiare idea a Dino e Walter",
+   "cp": {
+    "at": "deposito",
+    "car": "nido"
+   },
+   "stage": [
+    [
+     "prop",
+     "statua",
+     "statua",
+     -13.6,
+     -5.6,
+     0
+    ],
+    [
+     "put",
+     "gualtiero",
+     -11.6,
+     -4.6,
+     0
+    ],
+    [
+     "put",
+     "dino",
+     -14.6,
+     -3.4,
+     0
+    ],
+    [
+     "put",
+     "walter",
+     -9.2,
+     -5.6,
+     0.4
+    ]
+   ],
+   "say": [
+    [
+     "gualtiero",
+     "Dino! Walter! Il signore vuole lo sconto!"
+    ]
+   ]
+  },
+  {
+   "t": "enter",
+   "car": "nido",
+   "cargo": "statua",
+   "text": "Carica Santa Eurosia sul tetto dell'auto"
+  },
+  {
+   "t": "drive",
+   "to": "porte",
+   "cargo": "statua",
+   "text": "Riporta Santa Eurosia in chiesa, senza scossoni",
+   "cp": {
+    "at": "deposito",
+    "car": "nido"
+   },
+   "say": [
+    [
+     "eugenio",
+     "Sul tetto? Santa Eurosia sul tetto?"
+    ],
+    [
+     "eugenio",
+     "Va bene. Almeno, se grandina, è al suo posto."
+    ]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "porte",
+   "hour": 18,
+   "keep": true,
+   "shots": [
+    {
+     "do": [
+      [
+       "prop",
+       "statua",
+       "statua",
+       5.2,
+       3.1,
+       -1.2
+      ],
+      [
+       "put",
+       "eugenio",
+       6,
+       2,
+       1.571
+      ],
+      [
+       "walk",
+       "eugenio",
+       4.6,
+       1.4,
+       1.4,
+       1.2
+      ],
+      [
+       "put",
+       "santiago",
+       2.6,
+       0.6,
+       -1.2
+      ]
+     ],
+     "c": [
+      8.6,
+      2.2,
+      -2.6
+     ],
+     "c2": [
+      7.6,
+      1.9,
+      -1.6
+     ],
+     "l": [
+      3.6,
+      0.9,
+      1.8
+     ],
+     "s": 3.2
+    },
+    {
+     "do": [
+      [
+       "put",
+       "eugenio",
+       4.6,
+       1.4,
+       1.2
+      ],
+      [
+       "face",
+       "santiago",
+       "eugenio"
+      ]
+     ],
+     "c": [
+      2.6,
+      1.6,
+      3
+     ],
+     "l": "eugenio",
+     "lines": [
+      [
+       "eugenio",
+       "Eccola. Severa come prima. Dio ti benedica, e se non può lui ci penso io."
+      ],
+      [
+       "eugenio",
+       "Adesso ti devo dire una cosa. Non proprio rubata, ecco."
+      ]
+     ]
+    },
+    {
+     "c": [
+      5.4,
+      1.6,
+      -0.6
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "eugenio",
+       "Gliel'avevo data in pegno io. Per rifare il tetto. Poi lui non la voleva più ridare."
+      ],
+      [
+       "eugenio",
+       "Il tetto però è venuto bene. Guarda che cielo: neanche una nuvola."
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "pay": {
+  "why": "Santa Eurosia",
+  "base": 700,
+  "byMeter": 400,
+  "if": {
+   "compra": 900
+  }
+ },
+ "end": {
+  "sempre": "Fine della grandine"
+ }
+}

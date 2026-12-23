@@ -5,12 +5,15 @@ import { Car } from '../vehicle/car';
 import { modelById } from '../vehicle/models';
 import { Hunt } from '../npc/hunt';
 import { Geese } from '../npc/geese';
-import { Bales, thing } from './things';
+import { Watch } from '../npc/watch';
+import { hidden } from '../npc/sight';
+import { Lens } from '../ui/lens';
+import { Bales, thing, type Prop } from './things';
 import { Chaser, Line, Racer, smooth, type P2 } from '../vehicle/racer';
 import { taxiSign } from '../npc/rides';
 import { findDrive } from '../world/route';
 import { MissionUi, eur, readTime } from '../ui/mission';
-import { local, type Act, type Chase, type Entry, type LineOf, type Mission, type Point, type Shot, type Step, type Stop } from './mission';
+import { local, type Act, type Chase, type Entry, type LineOf, type Mission, type Pic, type Point, type Shot, type Step, type Stop } from './mission';
 import type { Vehicles } from '../vehicle/traffic';
 import type { People, Person } from '../npc/people';
 import type { ChunkManager } from '../world/chunks';
@@ -39,9 +42,23 @@ export interface MissionHost {
   give(model: string, paint: number, at: Stop): boolean;
   /** comincia o finisce una scena: interfaccia spenta, armi via */
   cine(on: boolean): void;
+  /** gira la visuale verso (x, z) */
+  lookAt(x: number, z: number): void;
+  /** direzione della visuale */
+  view(): { yaw: number; pitch: number };
+  /** copia (ridotta) del prossimo fotogramma disegnato */
+  shoot(done: (img: string) => void): void;
+  /** pugno preso da Santiago */
+  hurt(n: number): void;
 }
 const BASE = import.meta.env.BASE_URL, ME = 'santiago', CLEAR = 7;
 type Drive = Extract<Step, { t: 'drive' }>;
+type Of<K extends Step['t']> = Extract<Step, { t: K }>;
+/** passi a piedi con la scena pronta attorno */
+type OnFoot = Of<'photo' | 'spy' | 'take' | 'brawl'>;
+const staged = (s?: Step): s is OnFoot => !!s && 'stage' in s;
+/** foto da prima pagina, scattata dal giocatore */
+const FRONT = 'gtm-prima';
 
 /** colonna di luce sul punto da raggiungere */
 class Beacon {
@@ -77,13 +94,34 @@ export class Missions {
   /** auto di chi insegue o gareggia */
   private get foes() { return [...this.rivals.map((r) => r.car), ...this.chasers.map((r) => r.car), ...(this.hunt?.units.map((r) => r.car) ?? [])]; }
   /** inseguitori sulla minimappa */
-  get blips() { return this.hunt?.units.map((u) => ({ x: u.car.pos.x, z: u.car.pos.z, car: true, foe: true })) ?? []; }
+  get blips() {
+    const o = this.hunt?.units.map((u) => ({ x: u.car.pos.x, z: u.car.pos.z, car: true, foe: true })) ?? [];
+    if (this.tail) o.push({ x: this.tail.car.pos.x, z: this.tail.car.pos.z, car: true, foe: true });
+    if (this.m && !this.sc) for (const p of [...(this.watch?.people ?? []), ...this.thugs.map((t) => t.p)]) if (p.alive && !p.beaten) o.push({ x: p.pos.x, z: p.pos.z, car: false, foe: true });
+    return o;
+  }
   /** oggetto da trovare, oche e balle del passo in corso */
   private clue: THREE.Mesh | null = null;
   private geese: Geese | null = null;
   private bales: Bales | null = null;
   /** zona da frugare, sulla minimappa */
   get area() { const s = this.m?.steps[this.i]; return s?.t === 'find' && !this.sc ? { x: s.zone[0], z: s.zone[1], r: s.zone[2], hot: false } : null; }
+  // ---- foto, guardie, oggetti, rissa, pedinamento
+  private lens: Lens;
+  private watch: Watch | null = null;
+  private props = new Map<string, THREE.Mesh>();
+  private busta: THREE.Mesh | null = null;
+  private pack: { k: Prop; mesh: THREE.Mesh } | null = null;
+  private pic = 0; private shot = -1; private ear = 0; private lineT = 0;
+  private thugs: { p: Person; hp: number; cool: number; t: number }[] = [];
+  private tail: { car: Car; racer: Racer | null; line: Line; lost: number } | null = null;
+  private cover = 100;
+  /** quanto le guardie hanno notato Santiago (0..1) */
+  get notice() { return this.watch?.level ?? 0; }
+  /** occhio nel mirino: la visuale gira più piano */
+  get zooming() { return this.lens.open; }
+  /** a pugni con qualcuno della missione: la polizia non si mette in mezzo */
+  get brawling() { return !!this.thugs.length; }
   private trail: P2[] = [];
   private clock: number | null = null;
   private meter = 100;
@@ -106,6 +144,7 @@ export class Missions {
   constructor(hud: HTMLElement, touch: boolean, private h: MissionHost) {
     this.root.name = 'missioni'; this.root.add(this.beacon.root);
     this.ui = new MissionUi(hud, touch);
+    this.lens = new Lens(touch); this.lens.onShoot = () => this.shootPic(); this.lens.onClose = () => this.lower();
     this.ui.onNext = () => this.next(); this.ui.onSkip = () => this.skipAll();
   }
   async load() {
@@ -130,7 +169,7 @@ export class Missions {
     const g = this.giver;
     if (g) {
       const d = Math.hypot(g.e.x - px, g.e.z - pz);
-      if (d > 130) { this.dropGiver(true); return; }
+      if (d > 130 || (d > 60 && this.open.some((e) => e !== this.quiet && Math.hypot(e.x - px, e.z - pz) < d - 25))) { this.dropGiver(true); return; }
       if (!g.p) { if (d < 90 && !this.h.world.pending) this.placeGiver(); return; }
       if (!g.hurt && (!g.p.alive || g.p.hp < 100)) { g.hurt = true; if (g.p.alive) { g.p.actor = false; g.p.flee(px, pz, 14); } }
       if (!g.hurt && d < 14) g.p.heading += Math.atan2(Math.sin(Math.atan2(px - g.p.pos.x, pz - g.p.pos.z) - g.p.heading), Math.cos(Math.atan2(px - g.p.pos.x, pz - g.p.pos.z) - g.p.heading)) * 0.06;
@@ -162,11 +201,21 @@ export class Missions {
   get prompt() {
     const g = this.giver, p = this.h.me.pos, k = this.clue;
     if (k && !this.hold && !this.sc && Math.hypot(k.position.x - p.x, k.position.z - p.z) < (k.name === 'telo' ? 3.6 : 2.4)) return { label: 'Guarda', run: () => this.foundIt() };
+    const s = this.m?.steps[this.i];
+    if (staged(s) && !this.hold && !this.sc && !this.h.car()) {
+      if (s.t === 'photo') {
+        if (this.lens.open) return { label: 'Scatta', run: () => this.shootPic() };
+        const o = this.shot < 0 ? this.spotOf(s.pics[this.pic]?.who[0]) : null;
+        if (o && Math.hypot(o.x - p.x, o.z - p.z) < 70 && !this.h.vehicles.nearestCar(p.x, p.z, 2.2)) return { label: 'Fotocamera', run: () => { this.h.lookAt(o.x, o.z); this.lens.show(true); this.h.me.root.visible = false; } };
+      }
+      const k = s.t === 'take' ? this.props.get(s.prop) : null;
+      if (k && Math.hypot(k.position.x - p.x, k.position.z - p.z) < 2) return { label: s.t === 'take' ? s.label : '', run: () => this.advance() };
+    }
     if (this.m || !g?.p || g.hurt || Math.hypot(g.p.pos.x - p.x, g.p.pos.z - p.z) > 2.8) return null;
     return { label: 'Parla', run: () => { if (this.h.police.stars) this.h.toast('Prima semina la polizia'); else void this.start(g.e.id); } };
   }
   /** auto della missione: su rivali e inseguitori non si sale */
-  refuses(c: Car) { return this.foes.includes(c); }
+  refuses(c: Car) { return this.foes.includes(c) || c === this.tail?.car; }
 
   // ---------- inizio e fine ----------
   /** comincia una missione (teleport: portando Santiago dove parte) */
@@ -223,9 +272,15 @@ export class Missions {
     this.rivals = []; this.chasers = []; this.hunt = null; this.bales?.dispose(); this.bales = null; this.chaseOn = false; this.line = null;
   }
   private clearThings() { this.clue?.removeFromParent(); this.clue = null; this.geese?.dispose(); this.geese = null; }
+  /** mette giù la macchina fotografica */
+  private lower() { if (this.lens.open) { this.lens.show(false); this.h.me.root.visible = true; } }
+  private clearStage() { this.lower(); this.watch = null; this.thugs = []; this.busta?.removeFromParent(); this.busta = null; for (const p of this.cast.values()) { p.offer = 0; p.fists = false; } }
+  private clearProps() { for (const p of this.props.values()) p.removeFromParent(); this.props.clear(); this.pack?.mesh.removeFromParent(); this.pack = null; }
+  /** l'auto pedinata resta fra quelle della missione, ferma */
+  private endTail() { const t = this.tail; if (!t) return; this.tail = null; t.car.controlled = false; t.car.vel.set(0, 0); }
   private clearPen() { this.pens?.dispose(); this.pens = null; }
   private stop(gone: boolean) {
-    this.run++; this.hold = false; this.endScene(); this.clearFoes(gone); this.clearThings(); this.clearPen();
+    this.run++; this.hold = false; this.endScene(); this.clearFoes(gone); this.clearThings(); this.clearPen(); this.clearStage(); this.clearProps(); this.endTail();
     for (const k of [...this.cast.keys()]) this.offActor(k, gone || this.riders.has(k));
     for (const c of this.cars.values()) if (c !== this.h.car() && gone && !c.owned) this.h.vehicles.remove(c); else c.keep = false;
     this.cars.clear(); this.riders.clear(); this.m = null; this.talk = null; this.clock = null; this.wheel = '';
@@ -253,7 +308,7 @@ export class Missions {
   /** persa: si riprende dall'ultimo punto, o si lascia */
   fail(why: string) {
     const m = this.m; if (!m || this.failing) return;
-    this.failing = true; this.hold = true; this.talk = null; this.endScene(); this.ui.clear(); this.h.map.clearWaypoint(); this.beacon.at(null);
+    this.failing = true; this.hold = true; this.talk = null; this.lower(); this.watch = null; this.endScene(); this.ui.clear(); this.h.map.clearWaypoint(); this.beacon.at(null);
     const run = this.run;
     void (async () => {
       // morto o arrestato: prima finisce la sua scena
@@ -271,7 +326,7 @@ export class Missions {
   private failing = false;
   private async restore(k: number, cp: Point) {
     const run = this.run, m = this.m!, s = m.stops[cp.at];
-    this.hold = true; this.clearFoes(true); this.clearThings(); this.clearPen();
+    this.hold = true; this.clearFoes(true); this.clearThings(); this.clearPen(); this.clearStage(); this.clearProps(); this.endTail();
     await this.h.veil(() => {
       this.h.police.clear(); this.h.onFoot(s.x, s.z, s.h);
       for (const id of [...this.cast.keys()]) this.offActor(id);
@@ -292,7 +347,7 @@ export class Missions {
   /** a schermo nero, finita una scena: tutti di nuovo in auto, come vuole il passo dopo */
   private aboard() {
     const m = this.m!; let k = this.i + 1; while (k < m.steps.length && !this.ok(m.steps[k])) k++;
-    let s = m.steps[k]; if (!s || s.t === 'scene') return;
+    let s = m.steps[k]; if (!s || s.t === 'scene' || staged(s)) return;
     const walk = s.t === 'enter'; if (walk) s = m.steps[k + 1];
     const cp = s?.cp; if (!cp?.car || !this.cars.has(cp.car)) return;
     if (!walk && this.h.car() !== this.cars.get(cp.car)) { this.wheel = cp.car; this.h.drive(this.cars.get(cp.car)!); }
@@ -310,7 +365,7 @@ export class Missions {
     if (s.cp) this.meterCp = Math.max(m.meter?.k === 'calma' ? 60 : 0, this.meter);
     // le scene fermano l'orologio senza azzerarlo
     if (s.t !== 'scene' && !(s.t === 'drive' && s.sameTime)) this.clock = (s.t === 'drive' || s.t === 'geese') && s.time ? s.time : null;
-    this.clearThings();
+    this.clearThings(); this.clearStage(); this.endTail(); this.carry(s);
     if (s.cp) this.clockCp = this.clock;
     this.beacon.at(null); this.h.map.clearWaypoint(); this.ui.place(''); this.talk = null; this.ui.say('', '');
     if (s.t === 'scene') { void this.beginScene(s); return; }
@@ -326,6 +381,8 @@ export class Missions {
     if (s.t === 'cops') this.h.police.alarm(s.stars, 0);
     if (s.t === 'race') void this.beginRace(s);
     if (s.t === 'find') { const [x, z, h] = s.at; this.clue = thing(s.thing); this.clue.position.set(x, 0, z); this.clue.rotation.y = h; this.root.add(this.clue); const p = (c ?? this.h.me).pos; void this.h.map.setWaypoint(s.zone[0], s.zone[1], 'Zona', p.x, p.z); }
+    if (staged(s)) this.beginStage(s);
+    if (s.t === 'tail') void this.beginTail(s);
     if (s.t === 'geese') { const [x, z, h] = s.pen; this.geese = new Geese(s.at, { x, z }, h); this.root.add(this.geese.root); this.beacon.at({ x, z }, 4.4, 3.4); this.h.map.waypoint = { x, z, label: 'Recinto' }; }
   }
   private goal(q: Stop) { const p = (this.h.car() ?? this.h.me).pos; this.beacon.at(q, 3, 2.6); void this.h.map.setWaypoint(q.x, q.z, 'Missione', p.x, p.z); }
@@ -337,20 +394,26 @@ export class Missions {
     if (!this.m) { if (!inside && this.h.free()) this.wait(here.x, here.z); if (this.giver?.p && !this.giver.hurt && this.giver.p.alive) this.beacon.at(this.giver.p.pos, 0.8, 2.3); else this.beacon.at(null); return; }
     if (this.m.steps[this.i]?.t === 'geese') this.h.vehicles.maxTraffic = 7;
     if (this.m.steps[this.i]?.t === 'race') this.h.vehicles.maxTraffic = 2; // strada quasi vuota (police.ts lo rimette a posto da solo)
-    this.pens?.update(dt, null, []); this.bales?.update(dt, this.h.vehicles.cars);
+    this.lens.tick(dt); this.pens?.update(dt, null, []); this.bales?.update(dt, this.h.vehicles.cars);
     for (const [k] of this.riders) this.cast.get(k)?.ride(dt);
     if (this.sc) { this.scene(dt); return; }
     if (this.hold) return;
     if (this.h.dead()) { this.fail(this.h.me.health <= 0 ? 'Ci hai lasciato la pelle.' : 'Ti hanno arrestato.'); return; }
     // chi è rimasto indietro sparisce quando non lo si vede più
-    for (const [k, p] of this.cast) if (!this.riders.has(k) && Math.hypot(p.pos.x - here.x, p.pos.z - here.z) > 110) this.offActor(k);
-    for (const [k, p] of this.cast) if (!p.alive || p.hp < 100) { this.fail(`Così ${this.name(k)} non arriva da nessuna parte.`); return; }
+    const now = this.m.steps[this.i];
+    for (const [k, p] of this.cast) if (!this.riders.has(k) && Math.hypot(p.pos.x - here.x, p.pos.z - here.z) > (staged(now) ? 320 : 110)) this.offActor(k);
+    for (const [k, p] of this.cast) if (!p.alive || (p.hp < 100 && !p.fists && !p.beaten)) {
+      if (now.t === 'brawl') { this.fail('Bastavano i pugni.'); return; }
+      if (staged(now)) { this.fail('Dovevi passare inosservato.'); return; }
+      this.fail(`Così ${this.name(k)} non arriva da nessuna parte.`); return; }
     const s = this.m.steps[this.i]; this.stepT += dt;
     this.speak(dt);
-    if (this.clock !== null) { this.clock -= dt; this.ui.time(this.clock); if (this.clock <= 0) { this.fail((s.t === 'drive' || s.t === 'geese') && s.late ? s.late : 'Tempo scaduto.'); return; } } else this.ui.time(null);
+    // finché bisogna seminare qualcuno per forza, il tempo non corre
+    if (this.clock !== null) { if (!(this.chaseOn && s.t === 'drive' && s.chase?.must)) this.clock -= dt; this.ui.time(this.clock); if (this.clock <= 0) { this.fail((s.t === 'drive' || s.t === 'geese') && s.late ? s.late : 'Tempo scaduto.'); return; } } else this.ui.time(null);
     if (s.t === 'enter') { this.entering(s); return; }
     if (s.t === 'find') { if (!inside) this.seek(s, here); return; }
     if (s.t === 'geese') { this.herd(dt, s, here); return; }
+    if (staged(s)) { if (!inside) this.onFoot(dt, s); return; }
     if (inside || !this.driving(dt, s)) return;
     if (!this.measure(dt)) return;
     const c = this.h.car()!;
@@ -358,6 +421,7 @@ export class Missions {
     else if (s.t === 'pull') { if (Math.abs(c.speed) < 0.8 && this.stepT > 1) this.advance(); }
     else if (s.t === 'lose') { if (this.chase(dt, s.chase, c)) this.advance(); }
     else if (s.t === 'race') this.race(dt, c, s);
+    else if (s.t === 'tail') this.follows(dt, s, c);
     else if (s.t === 'cops' && this.stepT > 2 && !this.h.police.stars) this.advance();
   }
   private entering(s: Extract<Step, { t: 'enter' }>) {
@@ -405,7 +469,7 @@ export class Missions {
     // strisciare contro un muro è una botta sola, non una al fotogramma
     let hit = Math.max(0, c.hits - this.hits); this.hits = c.hits; this.bump -= dt; if (hit > 0.7) { if (this.bump > 0) hit = 0; else this.bump = 0.7; }
     const ax = Math.hypot(c.vel.x - this.vel.x, c.vel.y - this.vel.y) / Math.max(dt, 0.004); this.vel.copy(c.vel);
-    if (!M || (M.who && !this.riders.has(M.who)) || (M.car && M.car !== this.wheel)) { this.ui.meter(null); return true; }
+    if (!M || (M.who && !this.riders.has(M.who)) || (M.car && M.car !== this.wheel) || (M.cargo && !this.pack)) { this.ui.meter(null); return true; }
     if (M.k === 'calma') {
       const v = Math.abs(c.speed);
       if (hit > 0.8) this.meter -= Math.min(22, 4 + hit * 2);
@@ -436,6 +500,140 @@ export class Missions {
     this.meter -= 45; this.talk = { list: [[M.who, 'Ma che fa?! C\'era una persona!']], i: -1, t: 0 };
   }
 
+  // ---------- foto, ascolto, furti e risse, a piedi ----------
+  /** oggetto portato: in braccio a piedi, sul tetto in auto; nelle scene lo mette la scena */
+  private carry(s: Step) {
+    this.pack?.mesh.removeFromParent(); this.pack = null; if (!s.cargo || s.t === 'scene') return;
+    const mesh = thing(s.cargo), c = s.t === 'enter' ? null : this.car; this.pack = { k: s.cargo, mesh };
+    for (const [k, p] of this.props) if (p.name === s.cargo) { p.removeFromParent(); this.props.delete(k); }
+    if (c) { c.root.add(mesh); mesh.rotation.set(-Math.PI / 2, 0, 0); mesh.position.set(0, c.model.spec.H + 0.24, c.model.L / 2 - (c.model.roof[0] + c.model.roof[1]) / 2 + 0.6); }
+    else { this.h.me.root.add(mesh); mesh.rotation.set(0, 0, Math.PI / 2); mesh.position.set(0.6, 1.1, 0.42); }
+  }
+  private beginStage(s: OnFoot) {
+    const S = this.m!.stops[s.at];
+    for (const a of s.stage) this.act(a, S);
+    this.pic = 0; this.shot = -1; this.ear = 0; this.lineT = 0;
+    const g = (s.guards ?? []).flatMap((q) => { const p = this.actor(q.who); return p ? [{ p, path: q.path.map(([a, f]) => local(S, a, f)) }] : []; });
+    if (g.length) this.watch = new Watch(g, s.sight ?? 20);
+    if (s.t === 'brawl') this.thugs = s.who.flatMap((k, i) => { const p = this.actor(k); if (p) p.fists = true; return p ? [{ p, hp: p.hp, cool: 1 + i * 0.7, t: -1 }] : []; });
+    if (s.t === 'photo') for (const k of new Set(s.pics.flatMap((q) => q.who))) { const p = this.cast.get(k); if (p) p.pose = 'Idle_Talking_Loop'; }
+    this.goal({ x: S.x, z: S.z, h: 0 }); this.beacon.at(null);
+  }
+  private onFoot(dt: number, s: OnFoot) {
+    const me = this.h.me, c = this.h.car(), here = (c ?? me).pos;
+    if (c) this.lower();
+    if (this.shot < 0 && this.watch?.update(dt, this.h.world, here, { low: !c && me.crouching, speed: c ? 6 : me.speed })) { this.fail(s.seen ?? 'Ti hanno visto.'); return; }
+    if (s.t === 'photo') this.photo(dt, s);
+    else if (s.t === 'spy') this.listen(dt, s, here);
+    else if (s.t === 'take') { const k = this.props.get(s.prop); if (k) this.beacon.at(k.position, 0.7, 2.1); }
+    else this.brawl(dt, s);
+  }
+  /** centro di una cosa da fotografare */
+  private spotOf(k?: string) {
+    if (!k) return null; const p = this.cast.get(k), c = this.cars.get(k), o = this.props.get(k);
+    return p ? { x: p.pos.x, y: 1.25, z: p.pos.z, skip: undefined } : c ? { x: c.pos.x, y: 0.8, z: c.pos.z, skip: c.rect } : o ? { x: o.position.x, y: 0.5, z: o.position.z, skip: undefined } : null;
+  }
+  private eyeCam: THREE.PerspectiveCamera | null = null;
+  private ndc = new THREE.Vector3();
+  /** che cosa manca alla foto (vuoto: va bene) */
+  private judge(q: Pic) {
+    const cam = this.eyeCam, p = this.h.me.pos; if (!cam) return 'Un attimo';
+    for (const k of q.who) {
+      const o = this.spotOf(k); if (!o) return 'Non c\'è nessuno';
+      this.ndc.set(o.x, o.y, o.z).project(cam); if (this.ndc.z > 1 || Math.abs(this.ndc.x) > 0.62 || Math.abs(this.ndc.y) > 0.72) return q.text;
+      if (Math.hypot(o.x - p.x, o.z - p.z) > q.near) return 'Troppo lontano';
+      if (hidden(this.h.world, p.x, p.z, o.x, o.z, 0, false, o.skip) || this.h.world.leafy(p.x, cam.position.y, p.z, o.x, o.y, o.z)) return 'C\'è qualcosa in mezzo';
+    }
+    const f = q.face ? this.cast.get(q.face) : null;
+    if (f && (Math.sin(f.heading) * (p.x - f.pos.x) + Math.cos(f.heading) * (p.z - f.pos.z)) / (Math.hypot(p.x - f.pos.x, p.z - f.pos.z) || 1) < 0.1) return 'Di spalle non lo riconosce nessuno';
+    if (q.swap && !this.busta) return 'Aspetta il momento giusto';
+    return '';
+  }
+  private photo(dt: number, s: Of<'photo'>) {
+    if (this.shot >= 0) { // la foto è venuta: un attimo per guardarla
+      if ((this.shot += dt) < 1.5) return;
+      this.shot = -1; if (++this.pic >= s.pics.length) { this.advance(); return; }
+    }
+    const q = s.pics[this.pic], w = q.swap;
+    this.ui.objective(s.pics.length > 1 ? `${q.text} (${this.pic + 1}/${s.pics.length})` : q.text);
+    if (w) {
+      const p = this.cast.get(w.da), on = this.stepT % w.every > w.every - w.hold;
+      if (p) {
+        p.offer += ((on ? 1 : 0) - p.offer) * Math.min(1, dt * 7);
+        if (on && p.offer > 0.8 && !this.busta) this.root.add((this.busta = thing('busta')));
+        if (!on && this.busta) { this.busta.removeFromParent(); this.busta = null; }
+        if (this.busta) { p.hand.getWorldPosition(this.busta.position); this.busta.position.x += Math.sin(p.heading) * 0.12; this.busta.position.z += Math.cos(p.heading) * 0.12; this.busta.rotation.y = p.heading + Math.PI / 2; }
+      }
+    }
+    if (this.lens.open) { const no = this.judge(q); this.lens.hint(no || 'Adesso!', !no); }
+  }
+  private shootPic() {
+    const s = this.m?.steps[this.i]; if (s?.t !== 'photo' || !this.lens.open || this.shot >= 0 || this.hold) return;
+    const q = s.pics[this.pic]; this.lens.flash(); if (this.judge(q)) return;
+    this.shot = 0; this.h.shoot((img) => { this.lens.print(img, q.label); if (q.save) try { localStorage.setItem(FRONT, img); } catch { /* memoria piena */ } });
+  }
+  /** visuale dal mirino */
+  private through(cam: THREE.PerspectiveCamera) {
+    const { yaw, pitch } = this.h.view(), p = this.h.me.pos, y = (this.h.me.crouching ? 1.05 : 1.62), k = Math.cos(pitch);
+    cam.position.set(p.x, y, p.z); cam.lookAt(p.x - Math.sin(yaw) * k, y - Math.sin(pitch), p.z - Math.cos(yaw) * k);
+    cam.fov = 26; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); this.eyeCam = cam;
+  }
+  private listen(dt: number, s: Of<'spy'>, p: P2) {
+    const o = this.cast.get(s.who); if (!o) return;
+    const d = Math.hypot(o.pos.x - p.x, o.pos.z - p.z), ok = d < s.near;
+    this.ui.objective(ok ? 'Resta qui e ascolta' : s.text); this.ui.place(ok || d > 60 ? '' : `<small>${Math.round(d)} m: non si sente${d < s.near * 2 ? ' bene' : ''}</small>`);
+    if (!ok) { if (this.lineT > 0) { this.lineT = 0; this.ear = Math.max(0, this.ear - 1); this.ui.say('', ''); } return; }
+    this.talk = null; if ((this.lineT -= dt) > 0) return;
+    const l = s.lines[this.ear++]; if (!l) { this.ui.place(''); this.advance(); return; }
+    for (const [k, q] of this.cast) q.pose = k === l[0] ? 'Idle_Talking_Loop' : null;
+    this.ui.say(this.name(l[0]), l[1]); this.lineT = readTime(l[1]) + 0.4;
+  }
+  private brawl(dt: number, s: Of<'brawl'>) {
+    const me = this.h.me, up = this.thugs.filter((t) => !t.p.beaten);
+    this.ui.place(`${this.thugs.length - up.length}<small> / ${this.thugs.length}</small>`);
+    if (!up.length) { this.ui.place(''); this.thugs = []; this.advance(); return; }
+    if (this.h.car()) { this.ui.objective('Scendi: a mani nude'); return; }
+    this.ui.objective(s.text);
+    up.forEach((t, i) => {
+      const p = t.p, dx = me.pos.x - p.pos.x, dz = me.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 0.01, h = Math.atan2(dx, dz);
+      if (p.hp < t.hp) { t.hp = p.hp; t.cool = Math.max(t.cool, 0.7); t.t = -1; }
+      t.cool -= dt;
+      // ognuno arriva da un lato suo, così non si pestano i piedi
+      const a = h + Math.PI + (i % 2 ? 0.75 : -0.75) * Math.min(1, d / 4) * (up.length > 1 ? 1 : 0), q = { x: me.pos.x + Math.sin(a) * 0.95, z: me.pos.z + Math.cos(a) * 0.95 };
+      p.goal = d > 1.25 ? { ...q, v: d > 5 ? 4 : 2.6 } : { x: p.pos.x, z: p.pos.z, v: 0, h };
+      if (t.t >= 0) { t.t += dt; if (t.t > 0.2) { t.t = -1; if (d < 1.6) this.h.hurt(7); } }
+      else if (d < 1.35 && t.cool <= 0) { p.jab = 0.4; t.t = 0; t.cool = 1.3 + Math.random() * 0.9; }
+    });
+  }
+
+  // ---------- pedinamento ----------
+  private async beginTail(s: Of<'tail'>) {
+    const m = this.m!, run = this.run, S = m.stops[s.from[0]], q = local(S, s.from[1], s.from[2]), to = m.stops[s.to]; this.hold = true; this.cover = 100;
+    let c = this.cars.get(s.car); if (!c) this.cars.set(s.car, (c = this.spawnCar(m, s.car, q.x, q.z, S.h))); else c.place(q.x, q.z, S.h);
+    const r = await findDrive(q, to).catch(() => null);
+    if (run !== this.run) return;
+    this.hold = false; if (!r) { this.fail('Il percorso non si carica: riprova con la rete.'); return; }
+    const p = r.p.map(([x, z]) => ({ x, z })), a = Math.sin(S.h), b = Math.cos(S.h);
+    while (p.length > 2 && (p[0].x - q.x) * a + (p[0].z - q.z) * b < 12) p.shift();
+    if (s.path) while (p.length > 2 && Math.hypot(p[p.length - 1].x - s.path[0][0], p[p.length - 1].z - s.path[0][1]) < 8) p.pop();
+    const line = new Line(smooth([{ x: q.x, z: q.z }, { x: q.x + a * 8, z: q.z + b * 8 }, ...p, ...(s.path ?? []).map(([x, z]) => ({ x, z }))]));
+    c.controlled = c.keep = true; this.tail = { car: c, line, racer: new Racer(c, line, 1.7), lost: 0 }; this.stepT = 0;
+  }
+  private follows(dt: number, s: Of<'tail'>, me: Car) {
+    const T = this.tail; if (!T) return;
+    const c = T.car, d = Math.hypot(c.pos.x - me.pos.x, c.pos.z - me.pos.z), r = T.racer!, left = T.line.length - r.s;
+    // se Santiago resta indietro se la prende comoda; l'ultimo tratto (fuori strada) piano
+    r.step(dt, this.h.vehicles, this.stepT < 2 ? 0 : Math.min(s.max * (d > s.far * 0.65 ? 0.6 : 1), left < 45 ? 6 : 99), false);
+    const hit = d < (c.model.L + me.model.L) / 2 + 0.6;
+    this.cover = Math.max(0, Math.min(100, this.cover + (hit ? -90 : this.stepT < 6 ? 4 : d < s.near ? -14 - (s.near - d) * 1.6 : 7) * dt));
+    this.ui.meter('Copertura', this.cover);
+    T.lost = d > s.far ? T.lost + dt : 0;
+    this.ui.place(`${Math.round(d)}<small> m${d < s.near && this.stepT > 6 ? ': troppo vicino' : d > s.far * 0.75 ? ': lo stai perdendo' : ''}</small>`);
+    if (!this.cover) { this.fail(s.seen); return; }
+    if (T.lost > 5) { this.fail(s.lost); return; }
+    if (r.done && Math.abs(c.speed) < 1) { this.ui.place(''); this.ui.meter(null); this.advance(); }
+  }
+
   // ---------- inseguimenti ----------
   private follow(c: Car) { const l = this.trail[this.trail.length - 1]; if (!l || Math.hypot(l.x - c.pos.x, l.z - c.pos.z) > 3) this.trail.push({ x: c.pos.x, z: c.pos.z }); }
   private startChase(q: Chase) {
@@ -449,7 +647,7 @@ export class Missions {
       this.sweep(x, z, 5); c.controlled = c.keep = true; c.place(x, z, h); if (!q.from) c.vel.copy(me.vel).multiplyScalar(0.8);
       this.h.vehicles.add(c); if (q.cops) cops.push(c); else this.chasers.push(new Chaser(c, this.trail));
     });
-    if (q.cops) this.hunt = new Hunt(this.h.world, this.h.vehicles, cops, me);
+    if (q.cops) this.hunt = new Hunt(this.h.world, this.h.vehicles, cops, me, q.stars);
   }
   /** inseguitori come la polizia: vero quando li ha seminati */
   private hunted(dt: number, q: Chase, me: Car, H: Hunt) {
@@ -555,6 +753,7 @@ export class Missions {
     const run = this.run, me = this.h.car(); this.hold = true;
     await this.h.veil(() => {
       if (run !== this.run) return;
+      this.clearStage(); this.endTail(); this.carry(s);
       if (this.chasers.length || this.hunt) this.clearFoes(true); // arrivati con loro alle spalle: vale lo stesso
       if (s.hour !== undefined) this.h.env.hour = s.hour;
       let at: Stop;
@@ -573,14 +772,16 @@ export class Missions {
     const hit = (k: number) => { const q = local(at, 4 * k, 3); return Math.min(1, ...this.h.world.buildingsNear(at.x, at.z, 6).map((p) => segmentHitsPoly(at.x, at.z, q.x, q.z, p))); };
     return hit(1) >= hit(-1) ? 1 : -1;
   }
-  private act(a: Act) {
-    const S = this.sc!.at, me = this.h.me;
+  private act(a: Act, S: Stop = this.sc!.at) {
+    const me = this.h.me;
+    if (a[0] === 'prop') { const q = local(S, a[3], a[4]), m = thing(a[2]); this.props.get(a[1])?.removeFromParent(); m.position.set(q.x, 0, q.z); m.rotation.y = S.h + a[5]; this.props.set(a[1], m); this.root.add(m); return; }
     if (a[0] === 'off') { this.offActor(a[1]); return; }
     if (a[0] === 'sit') { this.seat(a[1], a[2], a[3]); return; }
     if (a[0] === 'uncar') { const c = this.cars.get(a[1]); if (c) { this.cars.delete(a[1]); this.h.vehicles.remove(c); } return; }
     if (a[0] === 'car') {
       const q = local(S, a[2], a[3]), c = this.cars.get(a[1]);
-      if (c) c.place(q.x, q.z, S.h + a[4]); else this.cars.set(a[1], this.spawnCar(this.m!, a[1], q.x, q.z, S.h + a[4]));
+      // già lì vicino (arrivata da sola): non salta di posto
+      if (c) { if (this.sc || Math.hypot(c.pos.x - q.x, c.pos.z - q.z) > 14) c.place(q.x, q.z, S.h + a[4]); } else this.cars.set(a[1], this.spawnCar(this.m!, a[1], q.x, q.z, S.h + a[4]));
       return;
     }
     if (a[1] === ME) {
@@ -604,7 +805,7 @@ export class Missions {
     if (!sh) { void this.closeScene(); return; }
     q.t = 0; q.line = -1; q.pan = 0; q.len = sh.lines?.length ? 0 : sh.s ?? 2.5;
     for (const a of sh.do ?? []) this.act(a);
-    this.ui.big(sh.big ?? null); this.nextLine();
+    this.ui.big(sh.big ?? null); this.ui.page(sh.page ? { ...sh.page, img: localStorage.getItem(FRONT) ?? `${BASE}missions/prima.jpg` } : null); this.nextLine();
   }
   private nextLine() {
     const q = this.sc!, sh = q.s.shots[q.k]; q.line++;
@@ -655,6 +856,7 @@ export class Missions {
   private to = new THREE.Vector3(); private cam = new THREE.Vector3();
   /** dopo la telecamera normale: durante una scena decide l'inquadratura */
   camera(cam: THREE.PerspectiveCamera) {
+    if (this.lens.open) this.through(cam);
     const q = this.sc; if (!q) return;
     const sh: Shot = q.s.shots[Math.max(0, Math.min(q.k, q.s.shots.length - 1))], k = sh.c2 ? 1 - Math.exp(-q.pan * 0.35) : 0, S = q.at, e = sh.c2 ?? sh.c;
     const v = (i: 0 | 1 | 2) => sh.c[i] + (e[i] - sh.c[i]) * k, p = local(S, v(0) * q.side, v(2));
