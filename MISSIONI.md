@@ -1,0 +1,38 @@
+# Missioni secondarie
+
+Piano approvato il 22/12/2026: 34 missioni in 10 filoni, 14 con cutscene (🎬). Si fanno un gruppo alla volta, solo quando l'utente lo chiede.
+
+## Stato
+
+| Gruppo | Missioni | Cosa va costruito | Stato |
+|---|---|---|---|
+| 1 | 1, 2, 4, 5 | motore, dialoghi, cutscene, gare | fatto, da provare dall'utente |
+| 2 | 3, 6, 7, 14, 16 | indizi, oche | |
+| 3 | 8, 9, 10, 11, 12 | macchina fotografica, pedinamento | |
+| 4 | 13, 15, 17, 18, 19, 20 | furti silenziosi, interni nuovi | |
+| 5 | 21-28 | set del film, scorta, interrogatori | |
+| 6 | 29-34 | ambulanza, barche da guidare (servono anche alla storia), pesca, immersione | |
+
+## Regole
+- Non toccano la storia, il debito, i Fusinati né i personaggi della trama (Nicolò, Furio, Ciodo, Elia, Guapo…). Nomi inventati. Santiago non parla mai
+- Facoltative: si ignorano, si rifiutano, si abbandonano. Personaggio che aspetta sul posto, segnalino azzurro; alcune dal telefono. Dentro un filone si sbloccano in ordine (`dopo`)
+- 4-8 minuti, con un imprevisto o una scelta; si riprende dall'ultimo punto (`cp`). Cutscene di 15-40 s con sottotitoli, saltabili. Niente audio
+- Premio: soldi e qualcosa di unico
+- Personaggi = corpi dei passanti con aspetto fisso (nel `cast` del JSON: riusare quello di Wanda e Tullio). Ogni missione nuova va anche in `secondarie` di `public/missions/index.json`: così compare in Cheat → Missioni
+- Il tempo del gioco corre (5 minuti = 6 ore): si fissa `hour` nelle scene e non si dicono orari nei dialoghi
+
+## I filoni
+**Wanda, tassista in pensione:** 1 🎬 L'ultima corsa · 2 Sposo in fuga · 3 Il cliente sbagliato: sale un uomo con una borsa, la polizia cerca lui; lo aiuti o lo consegni?
+**Tullio, meccanico fissato con le corse:** 4 🎬 Riviera di notte · 5 Senza un graffio · 6 Il fienile: auto d'epoca da trovare con tre indizi in campagna · 7 🎬 La rivincita: contro il campione, chi perde lascia l'auto
+**Ines, fotoreporter:** 8 Paparazzo: di nascosto in villa a fotografare un politico inventato · 9 Rifiuti: seguire un camion fino allo scarico abusivo senza farsi notare · 10 🎬 Prima pagina: soldi per far sparire le foto; li prendi o fai pubblicare?
+**Don Eugenio, parroco poco ortodosso:** 11 La statua rubata: da un ricettatore, la compri, la rubi o maniere forti · 12 🎬 Notte al cimitero: qualcuno scava tra le tombe, ti apposti · 13 La partita: calcio allo stadio contro la parrocchia rivale
+**Bepi, contadino che vede complotti:** 14 Trattore contro trattore: corsa nei campi col vicino · 15 🎬 Luci nel campo: è sicuro che siano alieni; non sono alieni · 16 Oche in autostrada: recuperarle prima che le investano
+**Vera, ladra di classe:** 17 Mano leggera: svuotare una villa di notte senza svegliare nessuno · 18 Il quadro falso: scambiarne uno in un museo, senza armi · 19 🎬 La cena: vestito elegante, distrai gli ospiti mentre lei lavora · 20 🎬 Due ladri: l'ultimo colpo, si divide o uno frega l'altro
+**Amedeo, regista senza soldi:** 21 🎬 Controfigura: ti butti da un'auto in corsa davanti alla cinepresa, nel punto sbagliato si rigira · 22 Buona la prima: inseguimento con poliziotti finti, poi arrivano quelli veri · 23 Oggetti di scena: un'auto precisa, un vestito e un trattore entro sera · 24 🎬 La prima: proiezione in piazza con le scene girate, errori compresi
+**Nives, investigatrice privata:** 25 Il marito: pedinamento per tutta Mira, il segreto non è un'amante · 26 Scomparso: un ragazzo da trovare fra stazione, skatepark e campagna; decidi se dire dov'è · 27 🎬 Il testimone: portarlo in municipio mentre cercano di fermarvi · 28 🎬 Chi è stato?: furto a una festa in villa, quattro sospettati; si può accusare la persona sbagliata, e il finale cambia
+**Livia, dottoressa di turno:** 29 Codice rosso: ambulanza contro il tempo, con le botte il paziente peggiora · 30 La medicina: l'ultima scatola è su un furgone; la compri, la rubi o convinci l'autista · 31 🎬 Non c'è tempo: donna che sta per partorire nel traffico, il bambino può nascere in auto
+**Gino, pescatore del Naviglio:** 32 Il pesce più grosso: gara con un rivale che bara; lo smascheri o bari anche tu? · 33 Regata: in barca sotto i ponti · 34 🎬 Cosa c'è sul fondo: cassaforte affondata, non sei l'unico a volerla
+
+## Fermate già controllate (x, z, h)
+Libere da ostacoli, con spazio sul marciapiede (sempre verso il lato destro dell'auto):
+piazza di Mira 28.5, 0, -1.476 · casa di Elvira 288.7, -175, 3.041 · Villa dei Leoni 503.6, -84.8, -1.435 · fabbrica Brentol 512, 124.5, 1.65 · San Nicolò 700.7, -109.6, -1.451 · stazione 1191, 629.3, -2.344 · Riviera (via della gara) 426.3, -169.1, 2.338 · Oriago 3012.9, -1688, -1.172

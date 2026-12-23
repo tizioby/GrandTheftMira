@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
     "map": "node tools/build-map.ts && node tools/build-minimap.ts",
-    "test": "playwright test"
+    "test": "playwright test",
+    "prova": "tsc --noEmit && vite build --logLevel warn && playwright test -c playwright.gpu.config.ts --reporter=dot"
   },
   "dependencies": {
     "meshoptimizer": "^1.1.1",
