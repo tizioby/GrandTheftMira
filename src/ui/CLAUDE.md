@@ -10,3 +10,4 @@ Percorsi relativi a `src/`.
 - `ui/store.ts` menu dei negozi, `ui/shops.ts` armeria, abbigliamento e parrucchiere (prova prima di comprare)
 - Debug: `window.__gtm` (fps, draw call, triangoli; `__gtm.three` per i test); `?prof` nell'indirizzo mostra il costo per parte a ogni fotogramma, gli scatti e il lavoro della scheda grafica (`ui/prof.ts`); col server di sviluppo aperto da un altro dispositivo (iPhone in rete locale) le misure arrivano da sole al PC in `.prof/log.jsonl` (e le richieste in `.prof/access.log`); la prova automatica (`ui/bench.ts`, solo sviluppo; parte solo da `/prova`) fa un giro in auto sempre uguale nelle strade più lente (riassunto `GIRO` nel log); con `?bench` la scena è ferma e spegne una cosa alla volta
 - il codice cambiato sul PC fa ricaricare da sole le pagine aperte sul telefono (versione nella risposta di `/__prof`)
+- `ui/speedo.ts` tachimetro in km/h, solo mentre si guida; col touch sta a sinistra del freno a mano, sopra i sottotitoli

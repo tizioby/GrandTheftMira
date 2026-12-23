@@ -454,9 +454,12 @@ export class Missions {
     }
     const L = this.line!; this.myS = Math.max(this.myS - 40, L.project(c.pos.x, c.pos.z, this.myS, 60, 120).s);
     this.rivals.forEach((r, i) => {
-      // chi è troppo avanti alza un po' il piede, chi è indietro spinge
-      const gap = r.s - this.myS, k = gap > 0 ? 1 - Math.min(0.24, gap / 420) : 1 + Math.min(0.2, -gap / 500);
-      const was = r.done; r.step(dt, this.h.vehicles, s.rivals[i].max * k, Math.abs(gap) > 90); if (r.done && !was) this.won++;
+      // restano nel vivo della gara: chi è indietro spinge forte, chi scappa alza il piede; ognuno punta a una distanza diversa,
+      // che va e viene (così ci si sorpassa più volte). Nell'ultimo tratto chi guida bene può staccarli
+      const gap = r.s - this.myS, end = this.myS / L.length, aim = Math.sin(this.stepT / (7 + i * 2.6) + i * 2.1) * 17 - i * 5 + (end > 0.75 ? (0.75 - end) * 150 : 4), off = aim - gap;
+      const k = THREE.MathUtils.clamp(1 + off / 90, 0.5, 1.4), was = r.done;
+      r.car.boost = THREE.MathUtils.clamp(k, 0.85, 1.4);
+      r.step(dt, this.h.vehicles, s.rivals[i].max * k, Math.abs(gap) > 90, this.stepT > 5 ? { car: c, s: this.myS } : null); if (r.done && !was) this.won++;
     });
     const pos = this.won + 1 + this.rivals.filter((r) => !r.done && r.s > this.myS).length;
     this.ui.place(`${pos}°<small> / ${this.rivals.length + 1}</small>`);

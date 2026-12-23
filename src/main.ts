@@ -18,6 +18,7 @@ import { MODELS } from './vehicle/models';
 import { Police } from './npc/police';
 import { Play } from './world/play';
 import { Eye } from './ui/eye';
+import { Speedo } from './ui/speedo';
 import { CLOSED_MIN, Heist, buyDrill, giveJammer, isSecure } from './npc/heist';
 import { WantedHud } from './ui/wanted';
 import { pickModel } from './world/props';
@@ -127,6 +128,7 @@ Object.defineProperty(debug, 'three', { value: { camera, env, get follow() { ret
 // auto: quella guidata (car), l'ultima guidata (myCar, segnata sulla minimappa), traffico e parcheggiate
 const vehicles = new Vehicles(world, props);
 scene.add(vehicles.root);
+vehicles.eye = camera;
 props.loadCars();
 // passanti
 const people = new People(world);
@@ -136,6 +138,7 @@ scene.add(people.root);
 const police = new Police(world, vehicles, people);
 const wanted = new WantedHud(hud);
 const eye = new Eye(hud);
+const speedo = new Speedo(hud);
 people.onDeath = (p) => { if (car) missions.shock(); heist.provoke(); police.crime(p.cop || p.officer ? 'agente ucciso' : 'omicidio', p.pos.x, p.pos.z); };
 people.onHurt = (p) => { if (car) missions.shock(); heist.provoke(); police.crime(p.cop || p.officer ? 'agente' : 'aggressione', p.pos.x, p.pos.z, p); };
 police.onClear = () => { showToast('Li hai seminati'); records.add('escapes'); };
@@ -991,6 +994,7 @@ function frame() {
   phone.update(dt, !missions.active && !police.stars && !santiago.dead && !busy && !arrest.on && !weapons.armed && !play.riding && !(inside && interior.panel));
   if (snap) { snap(); snap = null; }
   wanted.update(police);
+  speedo.update(car && car !== cab && !missions.cine ? car : null);
   records.update(dt, here_, inside || cab || busy || santiago.dead || play.riding ? null : car ? 'drive' : 'walk', car ? car.speed : 0, police.stars);
   eye.update(dt, low, Math.max(police.notice, inside ? heist.notice : 0), low && police.stars > 0 && police.seen);
   missions.update(dt, inside);

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Car } from './car';
 import type { Vehicles } from './traffic';
+import { Pilot, bump } from './pilot';
 
 export type P2 = { x: number; z: number };
 const turn = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -60,12 +61,15 @@ function dodge(c: Car, cars: Car[]) {
   return 0;
 }
 
-/** rivale: segue la linea il più in fretta possibile, frenando prima delle curve */
+/** rivale: segue la linea il più in fretta possibile, frenando prima delle curve; con `foe` lotta: sorpassa, affianca e tampona */
 export class Racer {
   s = 0;
   done = false;
   private stuck = 0;
   private side: number;
+  private pilot = new Pilot();
+  /** secondi al prossimo colpo */
+  private cool = 3 + Math.random() * 3;
   constructor(readonly car: Car, private line: Line, side: number) { this.side = side; this.s = line.project(car.pos.x, car.pos.z, 0, 60, 120).s; }
   /** velocità giusta qui, guardando le curve che arrivano */
   static limit(line: Line, s: number, grip: number, max: number) {
@@ -76,16 +80,29 @@ export class Racer {
     }
     return v;
   }
-  step(dt: number, vehicles: Vehicles, max: number, far: boolean) {
+  /** foe: l'auto del giocatore e a che metro della linea sta. Restituisce la forza del colpo che gli ha dato (0: nessuno) */
+  step(dt: number, vehicles: Vehicles, max: number, far: boolean, foe: { car: Car; s: number } | null = null) {
     const c = this.car, v = c.speed;
     this.s = Math.max(this.s, this.line.project(c.pos.x, c.pos.z, this.s).s);
     if (this.s > this.line.length - 3) this.done = true;
-    const side = THREE.MathUtils.clamp(this.side + dodge(c, vehicles.cars), -3.6, 3.6), q = this.line.point(this.s + 5 + v * 0.45, side);
-    const want = this.done ? 0 : Racer.limit(this.line, this.s, c.model.grip, max);
-    c.update(dt, steerTo(c, q.x, q.z, want), vehicles.soft);
+    this.cool -= dt;
+    let side = THREE.MathUtils.clamp(this.side + dodge(c, vehicles.cars), -3.6, 3.6), want = this.done ? 0 : Racer.limit(this.line, this.s, c.model.grip * c.boost, max), prey: Car | null = null;
+    if (foe && !this.done) {
+      const gap = foe.s - this.s, q = this.line.point(foe.s), fs = -(foe.car.pos.x - q.x) * Math.cos(q.h) + (foe.car.pos.z - q.z) * Math.sin(q.h);
+      const mad = this.cool < 0 && foe.car.speed > 7;
+      if (mad && gap > -3 && gap < 13) { side = fs; prey = foe.car; want = Math.min(want + 3, foe.car.speed + 7); } // addosso
+      else if (gap > 0 && gap < 22) side = THREE.MathUtils.clamp(fs > 0.3 ? fs - 2.9 : fs + 2.9, -3.8, 3.8); // sorpassa dal lato più largo
+      if (this.cool < -5) this.cool = 3;
+    }
+    const q = this.line.point(this.s + 6 + v * 0.42, side);
+    // i pali e le panchine non lo fermano: su una gara intera ne toccherebbe sempre uno
+    this.pilot.go(dt, c, vehicles.soft, vehicles.cars, q.x, q.z, want, prey);
+    let hit = 0;
+    if (foe && this.cool <= 0 && !this.done) { hit = bump(c, foe.car, 3.6, 0.5); if (hit) this.cool = 7 + Math.random() * 5; }
     this.stuck = !this.done && Math.abs(c.speed) < 1.5 && want > 5 ? this.stuck + dt : 0;
     // incastrato: rimesso sulla linea, prima se nessuno lo vede
-    if (this.stuck > (far ? 1.5 : 4)) { this.stuck = 0; const p = this.line.point(this.s + 4, this.side); c.place(p.x, p.z, p.h); }
+    if (this.stuck > (far ? 1.2 : 3.5) || (far && this.pilot.back.fails >= 2)) { this.stuck = 0; this.pilot.back.fails = 0; const p = this.line.point(this.s + 4, this.side); c.place(p.x, p.z, p.h); c.vel.set(Math.sin(p.h) * 8, Math.cos(p.h) * 8); }
+    return hit;
   }
 }
 

@@ -638,3 +638,18 @@ body.paused .mi-sub, body.map-open .mi-sub { opacity: 0; }
 .mi-card.fail div { display: flex; gap: 10px; justify-content: center; } .mi-card button.dim { opacity: .75; }
 .p-item[hidden], .c-sub[hidden] { display: none; }
 .c-sub { display: flex; flex-direction: column; gap: 6px; margin: 0 0 4px 14px; padding-left: 12px; border-left: 2px solid var(--pink); }
+
+/* tachimetro: in basso a destra; col touch a sinistra di freno e freno a mano, sopra i sottotitoli */
+.speedo { position: fixed; right: calc(20px + var(--sr)); bottom: calc(26px + var(--sb)); width: 124px; aspect-ratio: 1.2; border-radius: 50% 50% 34% 34%; background: radial-gradient(circle at 50% 55%, rgba(14,14,17,.78) 40%, rgba(14,14,17,.35) 72%, transparent 73%); text-align: center; opacity: 0; pointer-events: none; }
+.speedo.on { opacity: 1; }
+.speedo svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.speedo path { fill: none; stroke-width: 6; stroke-linecap: butt; }
+.sp-bg { stroke: rgba(255,255,255,.2); }
+.sp-arc { stroke: var(--pink); }
+.speedo.fast .sp-arc { stroke: #ff6fb5; filter: drop-shadow(0 0 4px var(--pink)); }
+.speedo b { position: absolute; left: 0; right: 0; top: 33%; font: 900 36px/1 system-ui, sans-serif; font-style: italic; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 2px 6px #000; }
+.speedo small { position: absolute; left: 0; right: 0; top: 71%; font: 700 11px/1 system-ui, sans-serif; letter-spacing: 1px; color: rgba(255,255,255,.75); }
+@media (pointer: coarse) {
+  .speedo { width: 88px; right: calc(204px + var(--sr)); bottom: calc(92px + var(--sb)); }
+  .speedo b { font-size: 26px; } .speedo small { font-size: 9px; }
+}

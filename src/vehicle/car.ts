@@ -76,6 +76,9 @@ export class WheelPool {
 }
 
 export class Car {
+  private static last = 0;
+  /** numero progressivo: decide chi passa quando due si danno la precedenza a vicenda */
+  readonly id = ++Car.last;
   readonly root = new THREE.Group();
   readonly pos = new THREE.Vector3();
   heading = 0;
@@ -107,6 +110,8 @@ export class Car {
   controlled = false;
   /** auto di una missione: non sparisce da lontano */
   keep = false;
+  /** spinta e tenuta in più dei piloti (rivali, pattuglie) quando sono rimasti indietro */
+  boost = 1;
   /** livrea e lampeggianti delle auto di servizio */
   readonly kit: PoliceKit | null = null;
   /** auto di Santiago (registrata in officina) */
@@ -153,14 +158,14 @@ export class Car {
   update(dt: number, input: DriveInput | null, world: ChunkManager) {
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
     const rx = fz, rz = -fx; // lato sinistro (+x locale)
-    const grip = this.model.grip * this.tune.grip;
+    const grip = this.model.grip * this.tune.grip * (1 + (this.boost - 1) * 0.6);
     let vf = this.vel.x * fx + this.vel.y * fz;
     let vl = this.vel.x * rx + this.vel.y * rz;
     const th = input?.throttle ?? 0;
     const st = input?.steer ?? 0;
     if (this.coasting && Math.abs(this.speed) < 0.5) this.coasting = false;
     const hb = input?.handbrake ?? !(input || this.coasting);
-    const t = this.tune, vmax = MAX_FWD * this.model.vmax * t.vmax, acc = ACCEL * this.model.power * t.power;
+    const t = this.tune, vmax = MAX_FWD * this.model.vmax * t.vmax * this.boost, acc = ACCEL * this.model.power * t.power * this.boost;
 
     // motore, freno, retromarcia
     const brake = BRAKE * this.model.brake * t.brake;

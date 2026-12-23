@@ -10,3 +10,4 @@ Servono il server di sviluppo acceso (porta 5173) e la scheda grafica. Le foto f
 
 x = est, z = SUD; direzione 0 = sud, avanti = (sen h, cos h). `window.__gtm.three` espone gli oggetti del gioco; `three.pilot = (dt, auto) => …` guida al posto del giocatore.
 I test veri sono in `tests/` (`playwright.gpu.config.ts`; progetti `desktop` e `iphone`, sempre Chromium: WebKit non gira su questo Windows).
+- `guida.mjs traffico|polizia|gara [min=] [stelle=] [v=] [bravo=]` misura come guidano gli altri simulando in fretta, senza disegnare (meno di un minuto)

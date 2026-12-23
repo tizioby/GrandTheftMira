@@ -349,7 +349,7 @@ export class ChunkManager {
   }
 
   // ---------- interrogazioni per collisioni ----------
-  private chunkAt(x: number, z: number) {
+  chunkAt(x: number, z: number) {
     const S = this.index?.chunk ?? 100;
     return this.loaded.get(`${Math.floor((x + S / 2) / S)}_${Math.floor((z + S / 2) / S)}`);
   }
