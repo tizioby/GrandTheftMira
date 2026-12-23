@@ -47,11 +47,16 @@ test('missione «Riviera di notte»: gara, fallita, riprova e abbandona', async 
   await step(page, 2); await board(page);
   const racing = () => page.waitForFunction(() => { const M = (window as any).__gtm.three.missions; return M.i === 3 && M.rivals.length === 3 && !M.locked && M.rivals.every((r: any) => r.car.speed > 8); }, null, { timeout: 90000 });
   await racing();
+  // in gara si investe qualcuno: nessuno chiama e niente stelle
+  await page.evaluate(() => { const t = (window as any).__gtm.three, P = t.police, c = t.driving.pos; P.raise(2, c.x, c.z); for (const k of ['aggressione', 'omicidio', 'agente']) P.crime(k, c.x, c.z); });
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => { const P = (window as any).__gtm.three.police; return [P.truce, P.stars, P.call]; })).toEqual([true, 0, null]);
   await page.evaluate(() => (window as any).__gtm.three.missions.fail('Prova.'));
   await page.locator('.mi-card.fail button').first().click();
   await racing();
   await page.keyboard.press('Escape');
   await page.locator('[data-go=quit]').click();
+  expect(await page.evaluate(() => (window as any).__gtm.three.missions.racing)).toBe(false);
   expect(await page.evaluate(() => { const t = (window as any).__gtm.three; return [t.missions.active, t.missions.rivals.length, t.vehicles.cars.filter((c: any) => c.controlled).length, t.story.has('s04')]; })).toEqual([false, 0, 0, false]);
   expect(errors).toEqual([]);
 });

@@ -26,12 +26,14 @@ const CALL_TIME = 4;
 /** rapina: probabilità che un ostaggio telefoni, dopo quanti secondi (da, a), quanto dura la chiamata (il tempo di accorgersene) */
 const PHONES = 0.4, PHONE_AFTER = [4, 14], PHONE_TIME = 7;
 /** per numero di stelle: pattuglie, secondi tra un arrivo e l'altro, raggio della ricerca, secondi nascosto per far perdere le tracce */
-const UNITS = [0, 1, 2, 3, 4, 4], EVERY = [0, 5, 3, 2.5, 2, 1.5], SEARCH = [0, 80, 110, 140, 175, 210], HIDE = [0, 18, 26, 36, 48, 60];
-/** pattuglie di ronda fuori dal cerchio quando lo cercano (da due stelle): quante, fin dove riconoscono Santiago, secondi per riconoscerlo, velocità */
+const UNITS = [0, 1, 2, 2, 3, 3], EVERY = [0, 8, 7, 6, 5, 4], SEARCH = [0, 80, 110, 140, 175, 210], HIDE = [0, 18, 26, 36, 48, 60];
 /** dove compaiono le pattuglie (metri da Santiago, mai in vista), e oltre quanti metri una rimasta indietro cede il posto a una più vicina */
-const NEAR = 38, FAR = 115, LEFT = 140;
+const NEAR = 55, FAR = 130, LEFT = 150;
+/** secondi di caccia prima che comincino a calmarsi, per numero di stelle, e quanti ne servono per calmarsi del tutto */
+const CALM = [0, 20, 35, 50, 70, 90], CALMING = 20;
 /** tamponamenti per numero di stelle: forza massima, secondi fra un colpo e l'altro, quanto arrivano più veloci di lui (m/s) */
-const RAM = [0, 3, 4, 5.5, 6.5, 7], RAM_EVERY = [0, 3.5, 2.6, 1.9, 1.5, 1.3], RAM_V = [0, 3.5, 5, 7, 8.5, 9];
+const RAM = [0, 2, 2.4, 3, 3.6, 4.2], RAM_EVERY = [0, 9, 7.5, 6, 5, 4], RAM_V = [0, 2, 2.5, 3.5, 4.5, 5.5];
+/** pattuglie di ronda fuori dal cerchio quando lo cercano (da due stelle): quante, fin dove riconoscono Santiago, secondi per riconoscerlo, velocità */
 const ROAM = [0, 0, 1, 2, 3, 3], ROAM_SEE = 35, ROAM_TIME = 1, ROAM_V = 8.5;
 /** agenti a piedi tutti insieme (vincolo dell'iPhone), secondi addosso per l'arresto */
 const MAX_OUT = matchMedia('(pointer: coarse)').matches ? 4 : 6, ARREST = 3;
@@ -64,7 +66,15 @@ export class Police {
   /** piano dell'ultimo avvistamento (interni) */
   private lastY = 0;
   /** 0..1: quanto manca a far perdere le tracce, e all'arresto */
-  get hidden() { return this.stars ? Math.min(1, this.hideT / HIDE[this.stars]) : 0; }
+  get hidden() { return this.stars ? Math.min(1, this.hideT / this.need) : 0; }
+  /** secondi nascosto per far perdere le tracce: da calmi ne bastano meno della metà */
+  private get need() { return HIDE[this.stars] * (1 - 0.55 * this.calm); }
+  /** secondi di caccia dall'ultima stella guadagnata */
+  private heat = 0;
+  /** 0: caccia piena, 1: si sono calmati (meno pattuglie, più lente, vedono meno lontano, non tamponano) */
+  get calm() { return this.stars ? THREE.MathUtils.clamp((this.heat - CALM[this.stars]) / CALMING, 0, 1) : 0; }
+  /** gara clandestina: nessuno chiama e nessuno insegue */
+  truce = false;
   get arresting() { return this.arrestT / ARREST; }
   get radius() { return SEARCH[this.stars]; }
   /** 0..1: quanto chi lo cerca lo ha notato */
@@ -122,6 +132,7 @@ export class Police {
   // ---------- reati ----------
   /** c'è stato un reato in (x, z): lo vede un agente (subito) o un testimone (che chiama); senza testimoni non succede niente */
   crime(kind: Crime, x: number, z: number, victim: Person | null = null) {
+    if (this.truce) return;
     const C = CRIMES[kind];
     let stars = C.stars;
     if (kind === 'omicidio' && this.kills + 1 >= 5) stars = 5; // strage
@@ -183,6 +194,8 @@ export class Police {
   /** stelle subito (allarme, agente presente) */
   raise(stars: number, x: number, z: number) {
     if (!this.stars) { this.spawnT = Math.min(3, EVERY[stars]); this.enterT = 9; this.blockT = 12; }
+    // una stella in più riaccende la caccia; un altro reato la allunga soltanto
+    this.heat = stars > this.stars ? 0 : Math.max(0, this.heat - 8);
     this.stars = Math.min(5, Math.max(this.stars, stars));
     this.last.set(x, z); this.lastY = this.s.inside ? this.s.pos.y : 0;
     this.hideT = 0;
@@ -211,6 +224,8 @@ export class Police {
     this.s = s;
     this.time += dt; this.hot = Math.max(0, this.hot - dt);
     flashLights(this.time);
+    if (this.truce && (this.stars || this.call)) this.clear();
+    if (this.stars) this.heat += dt;
     this.updateCall(dt);
     this.notice = 0;
     this.vehicles.maxTraffic = this.stars >= 3 ? 7 : 14;
@@ -241,7 +256,7 @@ export class Police {
       if (s.outfit !== this.outfit && this.outfit) this.hideT += HIDE[this.stars] * 0.5;
       if (s.car && s.car !== this.lastCar && this.lastCar) this.hideT += HIDE[this.stars] * 0.35;
       if (this.alarmed) this.hideT = 0; // finché è dentro con l'allarme che suona sanno dov'è
-      if (this.hideT >= HIDE[this.stars]) { this.clear(); this.onClear?.(); }
+      if (this.hideT >= this.need) { this.clear(); this.onClear?.(); }
     }
     this.outfit = s.outfit; if (s.car) this.lastCar = s.car;
     // arresto: un agente addosso e Santiago fermo (con tre stelle o più sparano e basta)
@@ -256,7 +271,7 @@ export class Police {
 
   /** stelle a zero: gli agenti tornano in auto e le pattuglie si mescolano al traffico */
   clear() {
-    this.alarmed = false; this.stars = 0; this.hideT = this.arrestT = 0; this.seen = false; this.kills = this.copKills = 0; this.hot = 0; this.pending = 0; this.endCall();
+    this.alarmed = false; this.stars = 0; this.hideT = this.arrestT = 0; this.seen = false; this.kills = this.copKills = 0; this.hot = this.heat = 0; this.pending = 0; this.endCall();
   }
   /** una stella in meno (l'avvocato); all'ultima non lo cercano più */
   soften() { if (this.stars > 1) { this.stars--; this.hideT = this.arrestT = 0; } else this.clear(); }
@@ -370,7 +385,7 @@ export class Police {
     this.patrols(dt);
     const active = this.units.filter((u) => !u.block && !u.roam && u.crew + u.out.filter((p) => p.alive).length > 0).length;
     this.spawnT -= dt;
-    if (active < UNITS[this.stars] && this.spawnT <= 0) this.spawnT = this.deploy() ? EVERY[this.stars] : 0.2;
+    if (active < Math.max(1, UNITS[this.stars] - Math.round(this.calm)) && this.spawnT <= 0) this.spawnT = this.deploy() ? EVERY[this.stars] * (1 + 2 * this.calm) : 0.2;
     this.blockT -= dt;
     if (this.stars >= 4 && s.car && s.speed > 10 && this.blockT <= 0 && !this.units.some((u) => u.block)) this.blockT = this.roadblock() ? 25 : 1.5;
   }
@@ -433,7 +448,7 @@ export class Police {
     if (cruising) { this.vehicles.release(cruising); this.unit(cruising, false, 2); return true; }
     const E = this.vehicles.edges;
     if (!E.length) return false;
-    const van = this.stars >= 5 && !this.units.some((u) => u.van), hunt = this.unseenT < 4, v = s.car?.vel;
+    const van = this.stars >= 5 && !this.units.some((u) => u.van), hunt = this.unseenT < 4 && this.calm < 0.5, v = s.car?.vel;
     // posti possibili: strade attorno a lui, dove non guarda; meglio vicini, e davanti se sta scappando
     const spots: { x: number; z: number; q: number }[] = [];
     for (const [a, b, w] of E) {
@@ -593,7 +608,7 @@ export class Police {
   private watch(u: Unit, d: number) {
     const s = this.s, c = u.car, low = s.low && !s.car;
     if (!u.crew || s.off) { u.sees = false; u.spot = 0; return; }
-    if (!u.roam && (!low || u.sees || this.unseenT < 0.6)) { u.spot = 0; u.sees = d < (low ? 35 : 70) && clearLine(this.world, c.pos.x, c.pos.z, s.pos.x, s.pos.z, 0, low, c.rect); return; }
+    if (!u.roam && (!low || u.sees || this.unseenT < 0.6)) { u.spot = 0; u.sees = d < (low ? 35 : 70) * (1 - 0.4 * this.calm) && clearLine(this.world, c.pos.x, c.pos.z, s.pos.x, s.pos.z, 0, low, c.rect); return; }
     const k = noticing(this.world, c.pos.x, c.pos.z, c.heading, s.pos.x, s.pos.z, { low, speed: 0 }, u.roam ? ROAM_SEE : 50, 0, 0, c.rect);
     u.spot = k > 0 ? u.spot + (0.25 * k) / ROAM_TIME : Math.max(0, u.spot - 0.1);
     u.sees = u.spot >= 1;
@@ -618,9 +633,10 @@ export class Police {
     const fresh = this.unseenT < 4 && !u.roam;
     u.ram -= dt;
     // rimasta indietro spinge di più, da vicino guida come tutti
-    c.boost = fleeing && fresh ? THREE.MathUtils.clamp(1 + (d - 12) / 110, 1, 1.35) : 1;
+    const calm = u.roam ? 0 : this.calm;
+    c.boost = fleeing && fresh ? THREE.MathUtils.clamp(1 + (d - 20) / 160, 1, 1.2) - 0.25 * calm : 1;
     // la scia: il punto più vicino, senza tornare indietro
-    if (!u.roam && this.unseenT < 10 && (fleeing || !fresh) && T.length > 1) {
+    if (!u.roam && this.unseenT < 6 * (1 - calm) + 1 && (fleeing || !fresh) && T.length > 1) {
       let k = -1, bd = u.trail < 0 ? 14 : 22;
       for (let i = Math.max(0, u.trail); i < T.length; i++) { const q = Math.hypot(T[i].x - c.pos.x, T[i].z - c.pos.z); if (q <= bd) { bd = q; k = i; } }
       u.trail = !fresh && k > T.length - 4 ? -1 : k; // finita la scia senza vederlo: lo cercano
@@ -638,13 +654,15 @@ export class Police {
           const k = side >= 0 ? 1 : -1, off = along > 1 && u.ram < 0 ? 0 : 2.5; // superato: gli va addosso
           tx = s.pos.x + fx * (along + 9 + v * 0.25) - fz * off * k; tz = s.pos.z + fz * (along + 9 + v * 0.25) + fx * off * k;
         }
-        want = me + (along > 5 ? -2 : u.ram < 0.4 || d > 12 ? RAM_V[this.stars] + Math.max(0, d - 14) * 0.4 : d > 8 ? 2 : -1.5);
+        // fra un colpo e l'altro resta a distanza; da calma segue e basta, sempre più indietro
+        const keep = 11 + 22 * calm;
+        want = me + (along > 5 ? -3 : u.ram < 0.4 && calm < 0.3 ? RAM_V[this.stars] + Math.max(0, d - 14) * 0.25 : THREE.MathUtils.clamp((d - keep) * 0.35, -4, 7 - 5 * calm));
       } else want = Math.max(4, (d - 7) * 1.3);
     } else if (u.trail >= 0) {
       u.path = []; u.pathT = 0;
       const look = 7 + v * 0.45;
       let k = u.trail, l = Math.hypot(T[k].x - c.pos.x, T[k].z - c.pos.z), ang = c.heading, run = 0;
-      want = Math.min(48, me + 14);
+      want = Math.min(42, me + 9 - 8 * calm);
       while (k + 1 < T.length && l < look) { l += Math.hypot(T[k + 1].x - T[k].x, T[k + 1].z - T[k].z); k++; }
       tx = T[k].x; tz = T[k].z;
       // frena in tempo per le curve che ha fatto lui
@@ -672,7 +690,7 @@ export class Police {
       else {
         // punto da seguire un po' avanti, e velocità giusta per le curve in arrivo
         const look = 6 + Math.abs(v) * 0.38;
-        want = u.roam ? ROAM_V : fresh ? 36 : 15;
+        want = u.roam ? ROAM_V : fresh ? 32 - 10 * calm : 14;
         tx = P[0].x; tz = P[0].z;
         let px = c.pos.x, pz = c.pos.z, run = 0, ang = c.heading, found = false;
         for (const q of P) {
@@ -688,7 +706,7 @@ export class Police {
     // dopo due manovre a vuoto passa sopra pali e panchine
     u.pilot.go(dt, c, u.pilot.back.fails >= 2 ? this.vehicles.soft : this.world, this.vehicles.cars, tx, tz, want, prey);
     // tamponamento
-    if (s.car && !s.off && fleeing && u.ram <= 0 && bump(c, s.car, RAM[this.stars])) u.ram = RAM_EVERY[this.stars] * (0.8 + Math.random() * 0.5);
+    if (s.car && !s.off && fleeing && calm < 0.3 && u.ram <= 0 && bump(c, s.car, RAM[this.stars])) u.ram = RAM_EVERY[this.stars] * (0.8 + Math.random() * 0.5);
   }
 
   /** percorso sul grafo del traffico (A*), coppie di punti senza la partenza; null se non c'è strada */

@@ -45,7 +45,7 @@ try {
         const p = (await W.findDrive({ x: a[0], z: a[1] }, { x: b[0], z: b[1] })).p.map(([x, z]) => ({ x, z })), L = new R.Line(R.smooth(p)), g = L.point(3, 1.4);
         P.reset(); for (const c of [...V.cars]) V.remove(c);
         const c = V.add(new C.Car(M.MODELS[0], 0x336699)); c.place(g.x, g.z, g.h); const pilot = new R.Racer(c, L, 1.4), base = P.s;
-        const o = { sec: 0, vicine: 0, viste: 0, seminata: 0, urtiPol: 0, tampona: 0, fermePol: 0, perPol: 0, comparse: [], contro: {}, bloccate: {} }; let was = 0, nota = new Set();
+        const o = { sec: 0, vicine: 0, viste: 0, seminata: 0, urtiPol: 0, tampona: 0, fermePol: 0, perPol: 0, comparse: [], contro: {}, bloccate: {}, nel: [] }; let was = 0, nota = new Set();
         const sh = c.shove.bind(c); c.shove = (...q) => { o.tampona++; sh(...q); };
         o.sec = await sim(S, (dt, s) => {
           t.world.update(c.pos.x, c.pos.z, 300, 12); t.camera.position.set(c.pos.x - Math.sin(c.heading) * 7, 3, c.pos.z - Math.cos(c.heading) * 7); t.camera.lookAt(c.pos); t.camera.updateMatrixWorld();
@@ -55,12 +55,13 @@ try {
           P.update(dt, { ...base, pos: c.pos, speed: Math.abs(c.speed), car: c, inside: null, off: false, armed: false, swimming: false, outfit: 'x', camera: t.camera, low: false });
           t.people.update(dt, c.pos.x, c.pos.z, null); V.update(dt, c.pos.x, c.pos.z, c, []);
           if (was && !P.stars) { o.seminata ||= Math.round(s); return false; }
+          const m = Math.floor(s / 30), b = (o.nel[m] ??= [0, 0, 0]); b[0] += dt; if (P.seen) b[1] += dt; b[2] = o.tampona;
           let v = 99; for (const u of P.units) { if (!nota.has(u)) { nota.add(u); o.comparse.push(Math.round(Math.hypot(u.car.pos.x - c.pos.x, u.car.pos.z - c.pos.z))); }
             if (!u.crew || u.block) continue; v = Math.min(v, Math.hypot(u.car.pos.x - c.pos.x, u.car.pos.z - c.pos.z)); o.perPol += dt; if (Math.abs(u.car.speed) < 1) { o.fermePol += dt; const k = [u.car.pos.x, u.car.pos.z].map((n) => Math.round(n / 5) * 5).join(); o.bloccate[k] = (o.bloccate[k] ?? 0) + dt; }
             if (u.car.hits - (pr.get(u) ?? 1e9) > 4) { o.urtiPol++; const e = u.car, fx = Math.sin(e.heading), fz = Math.cos(e.heading), tocca = (l) => e.circles.some((k) => K.resolveCircle(e.pos.x + fx * k, e.pos.z + fz * k, e.radius + 0.25, l).hit), k = tocca([c.rect]) ? 'giocatore' : tocca(t.world.buildingsNear(e.pos.x, e.pos.z, 5).slice()) ? 'edificio' : tocca(V.cars.filter((q) => q !== e).map((q) => q.rect)) ? 'auto' : 'piccolo'; o.contro[k] = (o.contro[k] ?? 0) + 1; } }
           if (s > 13) { if (v < 25) o.vicine += dt; if (P.seen) o.viste += dt; }
         });
-        const n = Math.max(1, o.sec - 13); return { secondi: Math.round(o.sec), 'entro 25 m %': Math.round(o.vicine / n * 100), 'visto %': Math.round(o.viste / n * 100), seminataDopo: o.seminata, colpiAlGiocatore: o.tampona, 'urti forti/min per auto': +(o.urtiPol / (o.perPol / 60 || 1)).toFixed(1), 'ferme %': Math.round(o.fermePol / (o.perPol || 1) * 100), comparseA: o.comparse.join(' '), contro: o.contro, bloccate: Object.entries(o.bloccate).filter((e) => e[1] > 2).map(([k, n]) => k + ' ' + Math.round(n) + 's') };
+        const n = Math.max(1, o.sec - 13); return { secondi: Math.round(o.sec), 'entro 25 m %': Math.round(o.vicine / n * 100), 'visto %': Math.round(o.viste / n * 100), seminataDopo: o.seminata, colpiAlGiocatore: o.tampona, 'urti forti/min per auto': +(o.urtiPol / (o.perPol / 60 || 1)).toFixed(1), 'ferme %': Math.round(o.fermePol / (o.perPol || 1) * 100), comparseA: o.comparse.join(' '), 'ogni 30 s: visto %/colpi': o.nel.map((b, i) => Math.round(b[1] / b[0] * 100) + '/' + (b[2] - (o.nel[i - 1]?.[2] ?? 0))).join(' '), contro: o.contro, bloccate: Object.entries(o.bloccate).filter((e) => e[1] > 2).map(([k, n]) => k + ' ' + Math.round(n) + 's') };
       }, [a, b, +(A.min ?? 1.5) * 60, +(A.stelle ?? 3), +(A.v ?? 26)])));
     }
   } else {

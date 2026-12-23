@@ -31,6 +31,9 @@ test('guida: tachimetro, traffico che non si pianta, pattuglia che compare vicin
   await page.evaluate(() => { const t = (window as any).__gtm.three, c = t.driving; t.pilot = (dt: number, c: any) => c.update(dt, { throttle: 0, steer: 0, handbrake: true }, t.world); t.police.raise(2, c.pos.x, c.pos.z); });
   await page.waitForFunction(() => (window as any).__gtm.three.police.units.length > 0, null, { timeout: 40_000 });
   const d = await page.evaluate(() => { const t = (window as any).__gtm.three, u = t.police.units[0].car, c = t.driving; return Math.hypot(u.pos.x - c.pos.x, u.pos.z - c.pos.z); });
-  expect(d).toBeLessThan(130);
+  expect(d).toBeLessThan(150);
+  // col tempo si calmano, e più stelle ci sono più ci vuole
+  const calm = await page.evaluate(() => { const P = (window as any).__gtm.three.police, at = (stars: number, heat: number) => { P.stars = stars; P.heat = heat; return P.calm; }; const r = [at(1, 10), at(1, 45), at(5, 45), at(5, 115)]; P.clear(); return r; });
+  expect(calm).toEqual([0, 1, 0, 1]);
   expect(errors).toEqual([]);
 });

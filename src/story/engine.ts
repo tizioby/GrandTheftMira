@@ -442,6 +442,8 @@ export class Missions {
   private go = 0;
   /** partenza bloccata: gas e sterzo non rispondono */
   get locked() { return !!this.m && (this.m.steps[this.i]?.t === 'race' && (this.hold || this.go > 0)); }
+  /** fra la griglia e il traguardo: la polizia non si mette in mezzo */
+  get racing() { return !!this.m && this.m.steps[this.i]?.t === 'race'; }
   private get gates() { return Math.max(2, Math.round(this.line!.length / 380)); }
   private gateAt(k: number) { return this.line!.point((this.line!.length * k) / this.gates - (k >= this.gates ? 4 : 0)); }
   private showGate() { if (this.line) this.beacon.at(this.gateAt(this.gate), 4.6, this.gate >= this.gates ? 9 : 5); }

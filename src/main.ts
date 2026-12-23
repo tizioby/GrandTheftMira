@@ -990,6 +990,7 @@ function frame() {
   people.foe.ok = !car && !santiago.dead && !busy && !santiago.swimming;
   // la polizia prima di passanti e auto: decide dove vanno agenti e pattuglie in questo fotogramma
   const look_ = santiago.wardrobe.look, here_ = car ? car.pos : santiago.pos;
+  police.truce = missions.racing;
   police.update(dt, { pos: here_, speed: car ? Math.abs(car.speed) : santiago.speed, car, inside: inside ? interior : null, off: santiago.dead || busy || missions.cine, armed: weapons.armed, swimming: santiago.swimming, outfit: look_.top + look_.topColor + look_.legs + look_.legsColor + look_.hair, camera, low });
   phone.update(dt, !missions.active && !police.stars && !santiago.dead && !busy && !arrest.on && !weapons.armed && !play.riding && !(inside && interior.panel));
   if (snap) { snap(); snap = null; }
