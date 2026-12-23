@@ -24,6 +24,26 @@ function pbr(name: string, aniso: number, opts: THREE.MeshStandardMaterialParame
 
 export type Materials = ReturnType<typeof createMaterials>;
 
+/** pioggia (weather.ts): superficie più scura e lucida, con pozzanghere piatte che riflettono il cielo; `at` = coordinate in metri circa, `on` = quanto vale qui */
+export const WET_FN = `float gtmPuddle(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  #define GH(q) fract(sin(dot(q, vec2(12.99, 78.23))) * 437.58)
+  return mix(mix(GH(i), GH(i + vec2(1, 0)), f.x), mix(GH(i + vec2(0, 1)), GH(i + vec2(1, 1)), f.x), f.y); }
+`;
+export const wetRough = (at: string, on = '1.0') => `#include <roughnessmap_fragment>
+  float wetK = gtmSky[1].w * (${on}), wetPud = 0.0;
+  if (wetK > 0.0) {
+    vec2 wq = ${at};
+    wetPud = smoothstep(0.6, 0.72, gtmPuddle(wq * 0.35) * 0.65 + gtmPuddle(wq * 1.1) * 0.35) * wetK;
+    diffuseColor.rgb *= 1.0 - 0.38 * wetK - 0.2 * wetPud;
+    roughnessFactor = mix(mix(roughnessFactor, 0.42, wetK), 0.05, wetPud);
+  }`;
+export const WET_FLAT = '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, wetPud));';
+function wettable(m: THREE.MeshStandardMaterial, metres: number, key: string) {
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + WET_FN).replace('#include <roughnessmap_fragment>', wetRough(`vMapUv * ${metres.toFixed(1)}`)).replace('#include <normal_fragment_maps>', WET_FLAT); };
+  m.customProgramCacheKey = () => 'bagnato' + key;
+  return m;
+}
+
 /** scurisce la base dei muri (ombra di contatto col suolo, come l'occlusione ambientale) */
 function groundAO(m: THREE.MeshStandardMaterial, key: string, extra = '', color = '#include <color_fragment>') {
   m.onBeforeCompile = (sh) => {
@@ -57,8 +77,8 @@ export function createMaterials(renderer: THREE.WebGLRenderer) {
     // muri: intonaco chiaro colorato per edificio tramite vertex color
     wall: groundAO(pbr('plaster', aniso, { vertexColors: true, normalScale: new THREE.Vector2(0.6, 0.6) }), 'muro', '\nroughnessFactor = max(roughnessFactor, vColor.r > 1.5 ? 1.0 : 0.82);', BRICKWORK),
     roof: pbr('roof', aniso, { side: THREE.DoubleSide }),
-    asphalt: pbr('asphalt', aniso, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    paving: pbr('paving', aniso, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    asphalt: wettable(pbr('asphalt', aniso, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 6, 'a'),
+    paving: wettable(pbr('paving', aniso, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 2.5, 'p'),
     rail: new THREE.MeshStandardMaterial({ color: 0x5a524a, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     // finestre, porte, persiane, davanzali: un solo materiale con atlante
     facade: groundAO(new THREE.MeshStandardMaterial({ map: atlas.map, roughnessMap: atlas.rough, metalness: 0, roughness: 1 }), 'facciata', `
@@ -83,7 +103,7 @@ export function groundMaterial(t: Materials['groundTex'], splat: { value: THREE.
     });
     sh.vertexShader = 'varying vec3 vGW;\nattribute vec3 slot;\nflat varying vec3 vSlot;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSlot = slot; vGW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = 'varying vec3 vGW;\nflat varying vec3 vSlot;\nuniform highp sampler2DArray uSplat;\nuniform sampler2D uGrass, uPaving, uConcrete, uSoil;\nuniform float uSize;\n' +
-      sh.fragmentShader.replace('#include <map_fragment>', `
+      sh.fragmentShader.replace('#include <common>', '#include <common>\n' + WET_FN).replace('#include <roughnessmap_fragment>', wetRough('vGW.xz', '0.25 + 0.75 * clamp(sp.r + sp.g, 0.0, 1.0)').replace('* wetK;\n    diffuse', '* wetK * clamp(sp.r + sp.g, 0.0, 1.0);\n    diffuse')).replace('#include <map_fragment>', `
         vec4 sp = texture(uSplat, vec3((vGW.xz - vSlot.xy) / uSize, vSlot.z));
         if (sp.a < 0.5) discard;
         vec2 w = vGW.xz;

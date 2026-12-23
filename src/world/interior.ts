@@ -25,7 +25,7 @@ import { GROCERY } from '../player/items';
 import { STYLES, styleOf, type Style } from '../player/catalog';
 
 const WALL = 0.3;
-export type PointId = 'frigo' | 'armadio' | 'letto' | 'sigarette' | 'armi' | 'vestiti' | 'capelli' | 'trapano' | 'caveau' | 'gioielli' | 'centralina' | 'negozio' | 'auto' | 'compra';
+export type PointId = 'frigo' | 'armadio' | 'letto' | 'sigarette' | 'armi' | 'vestiti' | 'capelli' | 'trapano' | 'caveau' | 'gioielli' | 'centralina' | 'negozio' | 'auto' | 'compra' | 'siediti';
 export type Rnd = () => number;
 type FloorKind = 'terrazzo' | 'parquet' | 'scacchi' | 'piastrelle' | 'cemento' | 'gres';
 /** colori di un negozio: pareti (low: fascia bassa di un altro colore), pavimento, insegna, luce */
@@ -119,7 +119,7 @@ export class Interior implements Collider {
   keeper = { x: 0, z: 0, heading: 0 };
   spots: [number, number][] = [];
   /** cose con cui si interagisce (frigo, letto, banco dell'armeria, specchio...) */
-  points: { id: PointId; x: number; z: number; /** piano */ y?: number; label: string; /** quale vetrina o mucchio */ i?: number }[] = [];
+  points: { id: PointId; x: number; z: number; /** piano */ y?: number; label: string; /** quale vetrina o mucchio */ i?: number; /** posto a sedere: quota del bacino e verso */ sy?: number; h?: number }[] = [];
   /** appartamento: dove ci si sveglia (accanto al letto) */
   kind: 'shop' | 'home' = 'shop';
   /** cassa: posizione (sul bancone) e cassetto che si apre */
@@ -349,7 +349,7 @@ export class Interior implements Collider {
     this.lintels = this.lintels.map(([p, y]) => [p.map((v, i) => (i % 2 ? v : -v)), y]);
     this.clear = this.clear.map((b) => new THREE.Box3(new THREE.Vector3(-b.max.x, b.min.y, b.min.z), new THREE.Vector3(-b.min.x, b.max.y, b.max.z)));
     this.keeper = { x: -this.keeper.x, z: this.keeper.z, heading: -this.keeper.heading };
-    for (const p of this.points) p.x = -p.x;
+    for (const p of this.points) { p.x = -p.x; if (p.h) p.h = -p.h; }
     if (this.panel) this.panel.x = -this.panel.x;
     for (const p of this.posts) { p.x = -p.x; p.heading = -p.heading; }
     for (const c of this.cases) { c.r = [-c.r[2], c.r[1], -c.r[0], c.r[3]]; c.px = -c.px; }
@@ -680,10 +680,12 @@ export class Interior implements Collider {
     for (let x = -half + 0.4; x < half - 1; x += 0.75 + rnd() * 0.5) { const s = pickOf(snacks, rnd); if (this.size(s).z < bd) this.f(s, x, bz, 0, { y: bt }); }
     if (stools) {
       const st = pickOf(['stoolBar', 'stoolBarSquare', 'bar_chair_round_01', 'metal_stool_03'], rnd);
-      for (let x = -half + 0.2; x <= half; x += 0.95) this.f(st, x, bz + bd / 2 + 0.42, Math.PI, { solid: false });
+      for (let x = -half + 0.2; x <= half; x += 0.95) { this.f(st, x, bz + bd / 2 + 0.42, Math.PI, { solid: false }); this.seat(x, bz + bd / 2 + 0.42, Math.PI, 0.74); }
     }
     this.keepClear(-half, bz, half, bz + 1.7);
   }
+  /** posto dove ci si può sedere a mangiare (player/dining.ts) */
+  private seat(x: number, z: number, r: number, y: number) { const [a, b] = this.P(x, z); this.points.push({ id: 'siediti', x: a, z: b, label: 'Siediti', sy: y, h: this.at.r + r }); }
   /** tavolini con le sedie ovunque ci sia posto */
   private tables(rnd: Rnd, o: { table: string; chair: string; four: boolean; top: string[]; gapX: number; gapZ: number }) {
     const ts = this.size(o.table), cs = this.size(o.chair), off = ts.x / 2 + cs.z * 0.35, oz = ts.z / 2 + cs.z * 0.35;
@@ -692,7 +694,7 @@ export class Interior implements Collider {
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const x = (this.w - 0.6) * ((i + 0.5) / nx - 0.5) + (rnd() - 0.5) * 0.2, z = (this.d - 0.6) * ((j + 0.5) / nz - 0.5) + (rnd() - 0.5) * 0.2;
       if (rnd() < 0.1 || !this.fits(new THREE.Box3(new THREE.Vector3(x - ex, 0, z - ez), new THREE.Vector3(x + ex, 1.2, z + ez)), 0.15)) continue;
-      const b = this.f(o.table, x, z);
+      const b = this.f(o.table, x, z); this.seat(x - off, z, Math.PI / 2, 0.5); this.seat(x + off, z, -Math.PI / 2, 0.5);
       this.f(o.chair, x - off, z, Math.PI / 2); this.f(o.chair, x + off, z, -Math.PI / 2);
       if (o.four) { this.f(o.chair, x, z - oz, 0); this.f(o.chair, x, z + oz, Math.PI); }
       if (rnd() < 0.8) this.onTop(b, o.top, 1 + Math.floor(rnd() * 2), rnd);

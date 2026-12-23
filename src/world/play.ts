@@ -17,7 +17,7 @@ type Site = Sport & { key: string };
 export interface Stick { move: { x: number; y: number }; run: boolean }
 interface Prompt { label: string; run: () => void }
 /** Santiago portato da qualcosa (altalena, scivolo, skateboard): vero quando ha finito */
-interface Ride { step: (dt: number, i: Stick, yaw: number) => boolean; out?: () => [number, number] | null; stop?: string; jump?: () => void; view?: () => number; cancel?: () => void }
+export interface Ride { step: (dt: number, i: Stick, yaw: number) => boolean; out?: () => [number, number] | null; stop?: string; jump?: () => void; view?: () => number; cancel?: () => void }
 interface BallKind { r: number; bounce: number; drag: number }
 const KINDS: Record<string, BallKind> = { calcio: { r: 0.13, bounce: 0.55, drag: 0.9 }, basket: { r: 0.122, bounce: 0.74, drag: 0.5 }, tennis: { r: 0.05, bounce: 0.75, drag: 0 } };
 const LIT = new Set(['stadio', 'calcio', 'calcetto', 'coperto', 'tennis', 'piscina']);
@@ -74,6 +74,8 @@ export class Play {
   /** direzione da tenere alle spalle della telecamera mentre si è portati */
   get view() { return this.ride?.view?.() ?? this.me.heading; }
   jump() { this.ride?.jump?.(); }
+  /** panchine e cestini (street.ts) */
+  carry(r: Ride) { this.ride = r; }
   /** clic o pulsante del pugno: vero se qui serve a giocare */
   fire() { if (!this.canFire) return false; this.prompt!.run(); return true; }
 
@@ -115,12 +117,12 @@ export class Play {
     this.prompt = null; this.cool = Math.max(0, this.cool - dt);
     let title = '', text = '', bar = false;
     const s = this.site;
+    if (this.ride) {
+      if (this.ride.stop) this.prompt = { label: this.ride.stop, run: () => this.getOff() };
+      if (this.ride.step(dt, stick, yaw)) this.getOff();
+    }
     if (s) {
       const inside = d < 1.5;
-      if (this.ride) {
-        if (this.ride.stop) this.prompt = { label: this.ride.stop, run: () => this.getOff() };
-        if (this.ride.step(dt, stick, yaw)) this.getOff();
-      }
       if (s.t === 'giochi') this.playground(dt, free);
       if (free) {
         if (PITCH[s.t]) { this.football(dt, s); if (inside && !this.race) { title = 'Calcio'; text = `Gol ${this.goals} · Record ${this.best.gol ?? 0}`; } }

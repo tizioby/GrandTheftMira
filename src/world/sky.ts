@@ -140,14 +140,14 @@ function skyMaterial(ambient: boolean) {
           if (h > 0.02) {
             vec2 p = d.xz / (h + 0.14) * vec2(1.15, 1.5) + vec2(uTime * 0.004, uTime * 0.0015);
             float n = fbm(p);
-            float dens = smoothstep(0.46, 0.8, n) * smoothstep(0.02, 0.2, h);
+            float dens = smoothstep(0.46 - 0.5 * gtmSky[2].w, 0.8 - 0.35 * gtmSky[2].w, n) * smoothstep(0.02, 0.2, h);
             float lit = clamp(0.55 + (n - vnoise(p * 1.9 + gtmSky[0].xz * 0.5)) * 0.9 + s * 0.35, 0.0, 1.0);
             c = mix(c, mix(cloudDark, cloudLit, lit) * (1.0 + pow(s, 8.0) * 0.7), dens * 0.85);
           }
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
-          gl_FragColor.rgb = mix(gtmHaze(d), gl_FragColor.rgb, smoothstep(0.0, 0.2, h));
+          gl_FragColor.rgb = mix(gtmHaze(d), gl_FragColor.rgb, smoothstep(0.0, 0.2 + 0.7 * gtmSky[3].w, h) * (1.0 - 0.75 * gtmSky[3].w));
         #endif
       }`,
   });
@@ -261,6 +261,17 @@ export class Environment {
     for (const key in now) {
       const o = now[key as keyof Look], x = a[key as keyof Look], y = b[key as keyof Look];
       for (let j = 0; j < o.length; j++) o[j] = x[j] + (y[j] - x[j]) * k;
+    }
+    // coperto e nebbia: tutto verso il grigio, il sole si spegne
+    const cover = skyData[11], foggy = skyData[15];
+    if (cover > 0) {
+      for (const key of ['far', 'mid', 'core', 'low', 'lowSun', 'zenith', 'cloudDark', 'cloudLit', 'sky'] as const) {
+        const o = now[key], l = (o[0] * 0.3 + o[1] * 0.5 + o[2] * 0.2) * (key === 'zenith' ? 1.25 : key === 'cloudLit' ? 0.62 : key === 'cloudDark' ? 0.75 : 0.86);
+        o[0] += (l * 0.95 - o[0]) * cover * 0.85; o[1] += (l - o[1]) * cover * 0.85; o[2] += (l * 1.06 - o[2]) * cover * 0.85;
+      }
+      if (cover > 0) for (let j = 0; j < 3; j++) { now.mid[j] += (now.far[j] - now.mid[j]) * cover; now.core[j] += (now.far[j] - now.core[j]) * cover; now.lowSun[j] += (now.low[j] - now.lowSun[j]) * cover; now.glow[j] *= 1 - cover; }
+      now.sunI[0] *= 1 - cover * 0.82; now.hemiI[0] *= 1 + cover * 0.25; now.envI[0] *= 1 - cover * 0.1;
+      if (foggy > 0) now.sunI[0] *= 1 - foggy * 0.5;
     }
     arc(sunDir, (h - SUNRISE) / (SUNSET - SUNRISE), 58);
     arc(moonDir, ((h - SUNSET + 24) % 24) / (SUNRISE - SUNSET + 24), 50);

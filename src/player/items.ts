@@ -35,7 +35,7 @@ export const ITEMS: Item[] = [
   { id: 'cornetto', name: 'Cornetto', desc: 'Alla crema. Ridà 20 di vita.', kind: 'eat', heal: 20, stamina: 10, max: 5, price: 2 },
   { id: 'tramezzino', name: 'Tramezzino', desc: 'Tonno e uova. Ridà 25 di vita.', kind: 'eat', heal: 25, stamina: 0, max: 5, price: 3 },
   { id: 'cicchetto', name: 'Cicchetto', desc: 'Baccalà mantecato. Ridà 20 di vita e 10 di stamina.', kind: 'eat', heal: 20, stamina: 10, max: 6, price: 3 },
-  { id: 'bigoli', name: 'Bigoli in salsa', desc: 'Da portare via. Ridà 80 di vita.', kind: 'eat', heal: 80, stamina: 20, max: 2, price: 12 },
+  { id: 'bigoli', name: 'Bigoli in salsa', desc: 'Cipolla e acciughe. Ridà 80 di vita.', kind: 'eat', heal: 80, stamina: 20, max: 2, price: 12 },
   { id: 'tiramisu', name: 'Tiramisù', desc: 'Ridà 40 di vita e 40 di stamina.', kind: 'eat', heal: 40, stamina: 40, max: 3, price: 6 },
   { id: 'banana', name: 'Banana', desc: 'Ridà 15 di vita e 20 di stamina.', kind: 'eat', heal: 15, stamina: 20, max: 6, price: 1 },
   { id: 'gelato', name: 'Gelato', desc: 'Fragola. Ridà 20 di vita e 20 di stamina.', kind: 'eat', heal: 20, stamina: 20, max: 3, price: 3 },
@@ -58,6 +58,7 @@ export const GROCERY: Record<string, { n: string; ids: string[] }[]> = {
   alimentari: [{ n: 'Da mangiare', ids: ['mela', 'banana', 'panino', 'gelato', ...SNACKS] }, { n: 'Da bere', ids: [...DRINKS, 'birra'] }, { n: 'Pronto soccorso', ids: ['cerotti'] }],
   farmacia: [{ n: 'Cura e integratori', ids: ['cerotti', 'medikit', 'vitamine', 'acqua'] }],
   tabacchi: [{ n: 'Puff', ids: PUFFS.map(([id]) => 'puff-' + id) }, { n: 'Sigarette e sigari', ids: ['sigarette', 'sigaro'] }, { n: 'Bibite e merende', ids: [...DRINKS, ...SNACKS] }],
+  distributore: [{ n: 'Bibite e merende', ids: [...DRINKS, ...SNACKS] }],
   negozio: [{ n: 'Bibite e merende', ids: [...DRINKS, ...SNACKS] }],
 };
 export const itemById = (id: string) => ITEMS.find((i) => i.id === id)!;
@@ -125,7 +126,7 @@ export class Items {
   arm = 0;
   /** stamina che non cala ancora per questi secondi (caffè) */
   boost = 0;
-  private use: { item: Item; t: number } | null = null;
+  private use: { item: Item; t: number; done?: () => void } | null = null;
   private meshes = new Map<string, THREE.Mesh>();
   private ember: THREE.Sprite;
   private smoke: THREE.Points;
@@ -179,6 +180,11 @@ export class Items {
   equip(id: string | null) { if (this.use) return; this.current = id && this.count(id) > 0 ? id : null; this.onChange?.(); }
   get busy() { return !!this.use; }
 
+  /** consumato al bar: non viene dalle tasche */
+  serve(id: string, done: () => void) { this.current = null; this.use = { item: itemById(id), t: 0, done }; }
+  /** lascia quello che ha in mano */
+  drop() { if (this.use?.done) this.use = null; }
+
   /** comincia a usare l'oggetto in mano */
   start() {
     if (this.use || !this.current || this.count(this.current) <= 0) return false;
@@ -223,10 +229,10 @@ export class Items {
       } else if (it.kind === 'cure') target = 0.35;
       else target = u.t > 0.2 && u.t < T - 0.3 ? 1 : 0;
       if (u.t >= T) {
-        this.use = null;
+        const done = u.done; this.use = null;
         apply(it.heal, it.stamina, it.boost ?? 0);
         if (it.boost) this.boost = it.boost;
-        this.add(it.id, -1);
+        if (done) done(); else this.add(it.id, -1);
       }
     }
     this.arm += (target - this.arm) * Math.min(1, dt * 7);

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GeoBuilder, pointInPoly } from './geo';
 import { buildBuildings, shopDoor, type BuildingData, type BuildingGeos } from './buildings';
 import { tagPlaces } from './places';
+import { vendings } from './street';
 import { buildBridges, bridgeSolids, clearBridges, type Fence, type Cabin } from './bridges';
 import type { Cemetery } from './churches';
 import type { Sport } from './sports';
@@ -312,7 +313,7 @@ export class ChunkManager {
     // negozi: ingressi, vetrine, cose sul marciapiede; insegne di negozi e servizi
     const wet = (x: number, z: number) => !!splat.water && splat.water[Math.min(SPLAT_RES - 1, Math.floor(((z - c.z0) / S) * SPLAT_RES)) * SPLAT_RES + Math.min(SPLAT_RES - 1, Math.floor(((x - c.x0) / S) * SPLAT_RES))] === 1;
     const fronts = yield* layShops(d.buildings, c.near, d.roads, props, (x, z) => x >= c.x0 && z >= c.z0 && x < c.x0 + S && z < c.z0 + S, wet);
-    c.shops = fronts.map((q) => q.d); c.marks.push(...shopMarks(c.key, fronts));
+    c.shops = fronts.map((q) => q.d); vendings(props, c.shops, [...d.buildings, ...c.near], d.roads, (x, z) => x >= c.x0 && z >= c.z0 && x < c.x0 + S && z < c.z0 + S); c.marks.push(...shopMarks(c.key, fronts));
     for (const s of [...shopSigns(fronts), ...serviceSigns(c.key, d), ...countrySigns(d)]) { this.signs.add(c, s); yield 'insegne'; }
 
     // acqua
@@ -417,6 +418,15 @@ export class ChunkManager {
   }
 
   /** punto su una strada carrabile vicino a (x, z), con la direzione della strada (per posare un'auto) */
+  /** i nove blocchi attorno hanno già strade e ostacoli */
+  settled(x: number, z: number) {
+    const S = this.index?.chunk ?? 100;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const key = `${Math.floor((x + S / 2) / S) + i}_${Math.floor((z + S / 2) / S) + j}`;
+      if (this.exists.has(key) && !this.loaded.get(key)?.based) return false;
+    }
+    return !!this.index;
+  }
   findRoadSpot(x: number, z: number, minDist = 6) {
     let best: { x: number; z: number; heading: number; d: number; w: number } | null = null;
     const tmp: number[][] = [];

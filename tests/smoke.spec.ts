@@ -250,11 +250,12 @@ test('banca: guardie, trapano, allarme e caveau', async ({ page, isMobile }) => 
   const after = await page.evaluate(() => {
     const t = (window as any).__gtm.three, h = t.heist;
     h.use(t.interior.points.find((p: any) => p.id === 'trapano'));
-    const r = { alarm: h.alarm, stars: t.police.stars, armed: t.people.shop.filter((p: any) => p.guard && p.state === 'armed').length };
+    const quiet = !h.alarm && h.mini.kind === 'taratura'; h.mini.opts.done(); h.mini.close(); // suona solo quando gira
+    const r = { quiet, alarm: h.alarm, stars: t.police.stars, armed: t.people.shop.filter((p: any) => p.guard && p.state === 'armed').length };
     h.jamAt = 0; h.drill = 59.99; // coi pochi fotogrammi della grafica software si salta l'attesa
     return r;
   });
-  expect(after).toEqual({ alarm: true, stars: 4, armed: 3 });
+  expect(after).toEqual({ quiet: true, alarm: true, stars: 4, armed: 3 });
   await page.waitForFunction(() => (window as any).__gtm.three.interior.vault.open);
   const got = await page.evaluate(() => {
     const t = (window as any).__gtm.three, m = t.santiago.money;
@@ -596,8 +597,9 @@ test('di nascosto: accovacciarsi, scavalcare, disturbatore e ronde fuori dal cer
     s.place(c.px, c.pz, Math.atan2((c.r[0] + c.r[2]) / 2 - c.px, (c.r[1] + c.r[3]) / 2 - c.pz));
     const glass = !!s.vaultSpot(I);
     s.place(p.x, p.z, 0); s.crouching = true; t.people.foe.low = true; t.people.foe.pos.copy(s.pos);
-    for (let i = 0; i < 125; i++) h.update(0.05, p.x, p.z, false, true);
-    const off = h.off;
+    h.use(p);
+    const working = h.jamming; h.mini.opts.done(); h.mini.close(); // i fili li prova minigiochi.spec
+    const off = h.off && working && !h.jamming;
     h.hit(0, 100);
     return { counter, glass, off, alarm: h.alarm, stars: t.police.stars, armed: t.people.shop.filter((q: any) => q.guard && q.state === 'armed').length };
   });
@@ -705,7 +707,7 @@ test('morte: scena in ospedale, si salta e si riparte davanti alla Casa della sa
   await page.waitForFunction(() => !(window as any).__gtm.inside, null, { timeout: 20000 });
   await expect(async () => { if (await page.locator('.cine.on').count()) await skip(); expect(await page.locator('.cine.on').count()).toBe(0); }).toPass({ timeout: 20000 });
   const s = await page.evaluate(() => { const s = (window as any).__gtm.three.santiago; return { dead: s.dead, health: s.health, money: s.money, far: Math.hypot(s.pos.x - 365.9, s.pos.z + 236.2), hud: !document.body.classList.contains('cine-on') }; });
-  expect(s).toMatchObject({ dead: false, health: 100, money: 900, hud: true });
+  expect(s).toMatchObject({ dead: false, health: 100, money: 855, hud: true });
   expect(s.far).toBeLessThan(12);
   expect(errors).toEqual([]);
 });

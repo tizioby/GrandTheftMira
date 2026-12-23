@@ -56,7 +56,7 @@ export class StoreMenu {
   /** apre il negozio con la sua prima pagina */
   show(name: string, title: string, rows: () => StoreRow[], dressing: boolean, leave?: () => void) {
     this.name = name; this.dressing = dressing; this.open = true;
-    this.stack = [];
+    this.stack = []; this.info.textContent = '';
     this.el.classList.add('open');
     document.body.classList.add('garage-open');
     if (document.pointerLockElement) document.exitPointerLock();

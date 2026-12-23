@@ -15,4 +15,5 @@ Percorsi relativi a `src/`.
 - `ui/lens.ts` macchina fotografica delle missioni: mirino, suggerimento, lampo e foto stampata; la foto vera la copia `develop()` in `main.ts` subito dopo il disegno
 - vestiti: `openVestiti` in `ui/shops.ts` vende solo lo stile del negozio (si prova scorrendo, comprato = tuo in tutti i colori); il Guardaroba (`pause.ts`) mostra i capi di partenza, quelli comprati e i 30 costumi; Cheat → Tutti i vestiti
 - spesa: `openSpesa` in `ui/shops.ts`, dal punto "Compra" davanti alla cassa (`buyPoint` in `world/interior.ts`); chiusa se il negoziante è morto, in fuga o rapinato
+- `ui/minigame.ts` minigiochi (`MiniGames.play(tipo, { done, miss, closed })`): fili, taratura, trucioli, gratta e vinci; canvas 480x270 unico, il gioco dietro non si ferma e Santiago sta fermo; E o Esc chiude. Uno nuovo = una funzione che restituisce `draw/down/move/up`
 - `ui/navcard.ts` cartello del navigatore (svolta, distanza, via, metri che restano); la linea e le svolte le segue `Follow` in `ui/map.ts`

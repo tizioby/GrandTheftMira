@@ -65,8 +65,6 @@ export class Input {
   crouchPressed = false;
   consumeCrouch() { const c = this.crouchPressed; this.crouchPressed = false; return c; }
   /** tasto azione tenuto premuto */
-  get actionHeld() { return this.actTouch || this.keys.has('KeyE') || this.keys.has('KeyF') || this.keys.has('Enter'); }
-  private actTouch = false;
   private crouchButton?: HTMLElement;
   /** il pulsante resta acceso finché si sta giù */
   set crouched(on: boolean) { this.crouchButton?.classList.toggle('on', on); }
@@ -144,8 +142,7 @@ export class Input {
     hold(gas, (v) => (this.gas = v));
     hold(brake, (v) => (this.pedalBrake = v));
     hold(hand, (v) => (this.handTouch = v));
-    this.actionButton.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.actionPressed = this.actTouch = true; try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch { /* puntatore non catturabile */ } });
-    for (const n of ['pointerup', 'pointercancel'] as const) this.actionButton.addEventListener(n, () => (this.actTouch = false));
+    this.actionButton.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.actionPressed = true; });
 
     // pollice sinistro: joystick a piedi, volante in auto; pollice destro: visuale
     let leftId = -1, cx = 0, cy = 0, lookId = -1, lx = 0, ly = 0, wheelLast = 0;

@@ -18,7 +18,7 @@ export interface Props {
   /** x, z, rotazione, scala */
   bushes: number[];
   /** x, z, rotazione */
-  lamps: number[]; benches: number[]; bins: number[];
+  lamps: number[]; benches: number[]; bins: number[]; /** distributori automatici (street.ts) */ vending: number[];
   /** x, z, rotazione, colore, modello */
   cars: number[];
   /** ingombro di ogni auto parcheggiata (stesso ordine di cars), per toglierlo quando la si ruba */
@@ -74,7 +74,7 @@ const NO_LAMP = new Set(['track', 'steps', 'path', 'footway', 'cycleway', 'motor
  */
 export function placeProps(d: PlaceInput, i: number, j: number, x0: number, z0: number, size: number, px: Uint8ClampedArray, res: number): Props {
   const rnd = mulberry(i * 73856093 ^ j * 19349663);
-  const P: Props = { trees: [], bushes: [], lamps: [], benches: [], bins: [], cars: [], carSolids: [], boats: [], vines: [], solids: [] };
+  const P: Props = { trees: [], bushes: [], lamps: [], benches: [], bins: [], vending: [], cars: [], carSolids: [], boats: [], vines: [], solids: [] };
   const idx = (x: number, z: number) => {
     const a = Math.floor(((x - x0) / size) * res), b = Math.floor(((z - z0) / size) * res);
     return a < 0 || b < 0 || a >= res || b >= res ? -1 : (b * res + a) * 4;
@@ -451,6 +451,8 @@ export class PropRenderer {
       part(new THREE.CylinderGeometry(0.04, 0.04, 0.95, 6), iron, M(0, 0.47, -0.3)),
     ]);
     this.kind([this.inst(bin, painted, true)], { range: 70, stride: 3, list: (p) => p.bins });
+    // distributore automatico (guarda verso +Z): vetrina con lattine e merende, pannello, sportello; di notte la vetrina è accesa
+    this.kind([this.inst(vendingGeometry(), lampMat, true)], { range: 90, stride: 3, list: (p) => p.vending });
     // barca da canale (prua verso +Z), colori dello scafo per istanza
     const hull = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide });
     this.kind([this.inst(boatGeometry(), hull, true)], {
@@ -551,6 +553,15 @@ export class PropRenderer {
       }
     }
   }
+}
+
+/** distributore automatico: 0,96 x 1,85 x 0,85 m; le parti più chiare di 0,5 nel rosso si accendono col buio (lampMat) */
+function vendingGeometry() {
+  const b = (w: number, h: number, d: number, x: number, y: number, z: number, c: number) => part(new THREE.BoxGeometry(w, h, d), c, M(x, y, z)), out = [b(0.94, 1.8, 0.7, 0, 0.93, -0.04, 0x8a1846), b(0.94, 0.06, 0.66, 0, 0.03, -0.04, 0x1c1d22), b(0.62, 1.28, 0.02, -0.12, 1.08, 0.312, 0x15171c), b(0.2, 0.42, 0.03, 0.34, 1.15, 0.315, 0x2a2d34), b(0.13, 0.08, 0.02, 0.34, 1.28, 0.335, 0x46c8d8), b(0.62, 0.16, 0.03, -0.12, 0.24, 0.315, 0x101114), b(0.8, 0.14, 0.02, 0, 1.76, 0.315, 0xf6ead8)];
+  const C = [0xd8342c, 0xf0b52a, 0x3a8a4a, 0x2f6fc0, 0xe8e2d4, 0xe0702a];
+  for (let r = 0; r < 4; r++) { out.push(b(0.6, 0.015, 0.05, -0.12, 0.52 + r * 0.31, 0.33, 0x9aa0a8)); for (let i = 0; i < 5; i++) out.push(b(0.075, r < 2 ? 0.16 : 0.2, 0.03, -0.36 + i * 0.12, 0.62 + r * 0.31, 0.335, C[(r * 5 + i * 2) % 6])); }
+  for (let i = 0; i < 6; i++) out.push(b(0.03, 0.03, 0.02, 0.3 + (i % 2) * 0.07, 1.0 + Math.floor(i / 2) * 0.06, 0.335, 0xb8bcc4));
+  return merge(out);
 }
 
 /** scafo di una barca da canale lunga circa 5,5 m: fasce bianche/colorate fuori, legno dentro */

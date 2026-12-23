@@ -83,7 +83,7 @@ export function openVestiti(store: StoreMenu, w: Dresser, name: string, style: S
 }
 
 /** bar, ristoranti, alimentari, farmacie, tabaccai e negozi: cibo e oggetti, un reparto per pagina */
-export function openSpesa(store: StoreMenu, items: Items, name: string, t: string) {
+export function openSpesa(store: StoreMenu, items: Items, name: string, t: string, more: StoreRow[] = []) {
   const parts = GROCERY[t];
   const list = (ids: string[]) => ids.map((id): StoreRow => {
     const it = itemById(id), n = it.pack ?? 1, have = items.count(id);
@@ -97,7 +97,7 @@ export function openSpesa(store: StoreMenu, items: Items, name: string, t: strin
       },
     };
   });
-  store.show(name, parts.length > 1 ? 'Cosa ti serve?' : parts[0].n, () => (parts.length > 1 ? parts.map((p): StoreRow => ({ label: p.n, sub: p.n === 'Puff' ? `${p.ids.length} gusti` : p.ids.slice(0, 4).map((i) => itemById(i).name).join(', '), act: () => store.push(p.n, () => list(p.ids)) })) : list(parts[0].ids)), false);
+  store.show(name, parts.length > 1 ? 'Cosa ti serve?' : parts[0].n, () => (parts.length > 1 ? parts.map((p): StoreRow => ({ label: p.n, sub: p.n === 'Puff' ? `${p.ids.length} gusti` : p.ids.slice(0, 4).map((i) => itemById(i).name).join(', '), act: () => store.push(p.n, () => list(p.ids)) })).concat(more) : list(parts[0].ids)), false);
 }
 
 export function openParrucchiere(store: StoreMenu, w: Wardrobe, name: string) {

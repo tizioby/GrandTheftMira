@@ -328,7 +328,7 @@ export class Santiago {
   }
 
   /** braccia tese verso il bersaglio, la sinistra regge l'arma */
-  private pose() {
+  pose() {
     const d = this.aimDir;
     const right = new THREE.Vector3(-Math.cos(this.heading), 0, Math.sin(this.heading));
     const [ur, lr, hr, ul, ll, hl] = this.arms;
@@ -389,7 +389,7 @@ export class Santiago {
   /** secondi dall'inizio di colpo di racchetta, tiro a canestro, calcio (-1: fermo) */
   swingT = -1; throwT = -1; private kickT = -1;
   kick() { this.kickT = 0; }
-  private sport(dt: number) {
+  sport(dt: number) {
     if (!this.reach && this.swingT < 0 && this.throwT < 0 && this.kickT < 0) return;
     this.root.updateMatrixWorld(true);
     const h = this.heading, f = new THREE.Vector3(Math.sin(h), 0, Math.cos(h)), r = new THREE.Vector3(-Math.cos(h), 0, Math.sin(h)), [ur, lr, hr, ul, ll, hl] = this.arms;
