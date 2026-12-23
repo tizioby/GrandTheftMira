@@ -192,7 +192,7 @@ export class Minimap {
   private hp: SVGCircleElement; private st: SVGCircleElement;
   private zoom = 1.1;
   /** polizia: zona di ricerca (blink: non lo vedono) e agenti */
-  police: { area: { x: number; z: number; r: number; hot: boolean } | null; blips: { x: number; z: number; car: boolean }[] } = { area: null, blips: [] };
+  police: { area: { x: number; z: number; r: number; hot: boolean } | null; blips: { x: number; z: number; car: boolean; /** inseguitore di una missione: arancione fisso, non è polizia */ foe?: boolean }[] } = { area: null, blips: [] };
   onOpen: () => void = () => {};
 
   constructor(hud: HTMLElement, private data: MapData) {
@@ -248,7 +248,7 @@ export class Minimap {
     }
     for (const b of this.police.blips) {
       g.beginPath(); g.arc((b.x - px) * s, (b.z - pz) * s, (b.car ? 4.5 : 3) * dpr, 0, Math.PI * 2);
-      g.fillStyle = blink === b.car ? '#ff3b4e' : '#4d8dff'; g.fill(); g.strokeStyle = '#0e0e11'; g.lineWidth = dpr; g.stroke();
+      g.fillStyle = b.foe ? '#ff9f1c' : blink === b.car ? '#ff3b4e' : '#4d8dff'; g.fill(); g.strokeStyle = '#0e0e11'; g.lineWidth = dpr; g.stroke();
     }
     g.rotate(-rot);
     // segnalini: dentro il cerchio, le missioni restano sul bordo anche se lontane

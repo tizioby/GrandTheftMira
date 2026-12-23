@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Car } from '../vehicle/car';
 import { modelById } from '../vehicle/models';
+import { Hunt } from '../npc/hunt';
 import { Chaser, Line, Racer, smooth, type P2 } from '../vehicle/racer';
 import { taxiSign } from '../npc/rides';
 import { findDrive } from '../world/route';
@@ -70,6 +71,11 @@ export class Missions {
   private cars = new Map<string, Car>();
   private rivals: Racer[] = [];
   private chasers: Chaser[] = [];
+  private hunt: Hunt | null = null;
+  /** auto di chi insegue o gareggia */
+  private get foes() { return [...this.rivals.map((r) => r.car), ...this.chasers.map((r) => r.car), ...(this.hunt?.units.map((r) => r.car) ?? [])]; }
+  /** inseguitori sulla minimappa */
+  get blips() { return this.hunt?.units.map((u) => ({ x: u.car.pos.x, z: u.car.pos.z, car: true, foe: true })) ?? []; }
   private trail: P2[] = [];
   private clock: number | null = null;
   private meter = 100;
@@ -151,7 +157,7 @@ export class Missions {
     return { label: 'Parla', run: () => { if (this.h.police.stars) this.h.toast('Prima semina la polizia'); else void this.start(g.e.id); } };
   }
   /** auto della missione: su rivali e inseguitori non si sale */
-  refuses(c: Car) { return this.rivals.some((r) => r.car === c) || this.chasers.some((r) => r.car === c); }
+  refuses(c: Car) { return this.foes.includes(c); }
 
   // ---------- inizio e fine ----------
   /** comincia una missione (teleport: portando Santiago dove parte) */
@@ -200,8 +206,8 @@ export class Missions {
     this.h.people.board(p, c.root, new THREE.Vector3(-c.seat.x, c.seat.y, c.seat.z - (where === 'dietro' ? 0.92 : 0))); this.riders.set(k, c);
   }
   private clearFoes(gone: boolean) {
-    for (const { car } of [...this.rivals, ...this.chasers]) { if (gone) this.h.vehicles.remove(car); else { car.controlled = false; car.keep = false; this.h.vehicles.adopt(car); } }
-    this.rivals = []; this.chasers = []; this.chaseOn = false; this.line = null;
+    for (const car of this.foes) { car.boost = 1; if (gone) this.h.vehicles.remove(car); else { car.controlled = false; car.keep = false; this.h.vehicles.adopt(car); } }
+    this.rivals = []; this.chasers = []; this.hunt = null; this.chaseOn = false; this.line = null;
   }
   private stop(gone: boolean) {
     this.run++; this.hold = false; this.endScene(); this.clearFoes(gone);
@@ -390,16 +396,31 @@ export class Missions {
   private startChase(q: Chase) {
     this.chaseOn = true; this.stepT = 0; this.gone = 0; this.pinned = 0; this.ui.objective(q.text);
     const me = this.h.car()!, n = this.trail.length;
+    const cops: Car[] = [];
     q.cars.forEach((d, i) => {
       const c = new Car(modelById(d.model)!, d.paint); let x: number, z: number, h: number;
       if (q.from) { const s = this.m!.stops[q.from.at], [a, f, k] = q.from.put[i], p = local(s, a, f); x = p.x; z = p.z; h = s.h + k; }
       else { const k = Math.max(0, n - 14 - i * 4), a = this.trail[k], b = this.trail[Math.min(n - 1, k + 1)]; x = a.x; z = a.z; h = Math.atan2(b.x - a.x, b.z - a.z); }
       this.sweep(x, z, 5); c.controlled = c.keep = true; c.place(x, z, h); if (!q.from) c.vel.copy(me.vel).multiplyScalar(0.8);
-      this.h.vehicles.add(c); this.chasers.push(new Chaser(c, this.trail));
+      this.h.vehicles.add(c); if (q.cops) cops.push(c); else this.chasers.push(new Chaser(c, this.trail));
     });
+    if (q.cops) this.hunt = new Hunt(this.h.world, this.h.vehicles, cops, me);
+  }
+  /** inseguitori come la polizia: vero quando li ha seminati */
+  private hunted(dt: number, q: Chase, me: Car, H: Hunt) {
+    if (this.stepT < 1.2 && q.from) return false;
+    H.step(dt);
+    const near = Math.min(...H.units.map((u) => Math.hypot(u.car.pos.x - me.pos.x, u.car.pos.z - me.pos.z)));
+    this.pinned = q.caught && this.stepT > 6 && near < 8 && Math.abs(me.speed) < 2 ? this.pinned + dt : 0;
+    if (this.pinned > 3.5) { this.fail(q.caught!); return false; }
+    this.ui.place(H.unseenT > 1 ? `<small>Non ti vedono: resta nascosto ${Math.round(H.hidden * 100)}%</small>` : '');
+    if (H.hidden < 1) return false;
+    for (const u of H.units) this.h.vehicles.remove(u.car);
+    this.hunt = null; this.chaseOn = false; this.ui.place(''); return true;
   }
   /** vero quando li ha seminati tutti */
   private chase(dt: number, q: Chase, me: Car) {
+    if (this.hunt) return this.hunted(dt, q, me, this.hunt);
     this.follow(me);
     let near = Infinity;
     for (const r of this.chasers) {

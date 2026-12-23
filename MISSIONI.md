@@ -36,3 +36,7 @@ Piano approvato il 22/12/2026: 34 missioni in 10 filoni, 14 con cutscene (🎬).
 ## Fermate già controllate (x, z, h)
 Libere da ostacoli, con spazio sul marciapiede (sempre verso il lato destro dell'auto):
 piazza di Mira 28.5, 0, -1.476 · casa di Elvira 288.7, -175, 3.041 · Villa dei Leoni 503.6, -84.8, -1.435 · fabbrica Brentol 512, 124.5, 1.65 · San Nicolò 700.7, -109.6, -1.451 · stazione 1191, 629.3, -2.344 · Riviera (via della gara) 426.3, -169.1, 2.338 · Oriago 3012.9, -1688, -1.172
+
+## Decisioni dell'utente
+- L'ultima corsa: Elvira si ricorda della foto solo in stazione e aspetta lì; si va a prenderla da soli, senza limite di velocità, 4 minuti andata e ritorno
+- Sposo in fuga: i parenti inseguono come la polizia a tre stelle (`cops: true`)

@@ -25,7 +25,7 @@ export interface Base {
   /** punto da cui si riprende dopo un fallimento */
   cp?: Point;
 }
-export interface Chase { cars: { id: string; model: string; paint: number }[]; /** m/s */ max: number; ram?: boolean; /** posti relativi alla fermata di partenza; se no arrivano da dietro */ from?: { at: string; put: [number, number, number][] }; /** metri da fare prima che arrivino */ after?: number; text: string; lost?: LineOf[]; caught?: string }
+export interface Chase { cars: { id: string; model: string; paint: number }[]; /** m/s */ max: number; ram?: boolean; /** inseguono come la polizia a tre stelle (npc/hunt.ts): si seminano nascondendosi; max e ram non contano */ cops?: boolean; /** posti relativi alla fermata di partenza; se no arrivano da dietro */ from?: { at: string; put: [number, number, number][] }; /** metri da fare prima che arrivino */ after?: number; text: string; lost?: LineOf[]; caught?: string }
 export type Step = Base & (
   | { t: 'scene'; at: string; shots: Shot[]; choice?: { ask: string; options: Option[] }; hour?: number; /** scena finale: l'auto della missione resta dov'è */ keep?: boolean }
   | { t: 'enter'; car: string; text: string; /** va bene anche l'auto di Santiago, se è qui vicino */ own?: boolean }

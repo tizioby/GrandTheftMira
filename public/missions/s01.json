@@ -80,7 +80,11 @@
  "start": {
   "at": "piazza",
   "car": "taxi",
-  "put": [2.6, 1.2, 1.571]
+  "put": [
+   2.6,
+   1.2,
+   1.571
+  ]
  },
  "meter": {
   "k": "calma",
@@ -99,38 +103,103 @@
    "shots": [
     {
      "do": [
-      ["car", "taxi", 0, 0, 0],
-      ["put", "wanda", 2.5, 0.4, -1.571],
-      ["put", "santiago", 4.3, 0.4, 1.571]
+      [
+       "car",
+       "taxi",
+       0,
+       0,
+       0
+      ],
+      [
+       "put",
+       "wanda",
+       2.5,
+       0.4,
+       -1.571
+      ],
+      [
+       "put",
+       "santiago",
+       4.3,
+       0.4,
+       1.571
+      ]
      ],
-     "c": [8.5, 2.6, 8],
-     "c2": [7, 2.1, 6],
-     "l": [2, 1.1, 0],
+     "c": [
+      8.5,
+      2.6,
+      8
+     ],
+     "c2": [
+      7,
+      2.1,
+      6
+     ],
+     "l": [
+      2,
+      1.1,
+      0
+     ],
      "lines": [
-      ["wanda", "Tu sei Santiago. Ti ho visto guidare: corri troppo, ma non sbagli."]
+      [
+       "wanda",
+       "Tu sei Santiago. Ti ho visto guidare: corri troppo, ma non sbagli."
+      ]
      ]
     },
     {
-     "c": [4.9, 1.65, 1.5],
+     "c": [
+      4.9,
+      1.65,
+      1.5
+     ],
      "l": "wanda",
      "lines": [
-      ["wanda", "Quarantun anni di taxi, e oggi mi si blocca la schiena. Proprio oggi."],
-      ["wanda", "C'è una signora che mi aspetta da una settimana. Si chiama Elvira."]
+      [
+       "wanda",
+       "Quarantun anni di taxi, e oggi mi si blocca la schiena. Proprio oggi."
+      ],
+      [
+       "wanda",
+       "C'è una signora che mi aspetta da una settimana. Si chiama Elvira."
+      ]
      ]
     },
     {
-     "c": [1.6, 1.7, 1.7],
+     "c": [
+      1.6,
+      1.7,
+      1.7
+     ],
      "l": "santiago",
      "lines": [
-      ["wanda", "Vuole fare un giro prima di partire. Vai piano: sopra i cinquanta si spaventa."]
+      [
+       "wanda",
+       "Vuole fare un giro prima di partire. Vai piano: sopra i cinquanta si spaventa."
+      ]
      ]
     },
     {
-     "c": [6.4, 1.5, -3.2],
-     "c2": [6, 1.4, -2.4],
-     "l": [1, 1.1, 0.6],
+     "c": [
+      6.4,
+      1.5,
+      -3.2
+     ],
+     "c2": [
+      6,
+      1.4,
+      -2.4
+     ],
+     "l": [
+      1,
+      1.1,
+      0.6
+     ],
      "lines": [
-      ["wanda", "Le chiavi sono dentro. E niente frenate da circo."]
+      [
+       "wanda",
+       "Le chiavi sono dentro. E niente frenate da circo."
+      ]
      ]
     }
    ]
@@ -154,23 +223,57 @@
    "shots": [
     {
      "do": [
-      ["put", "elvira", 7, 3.5, -2.4],
-      ["walk", "elvira", 2.2, -0.6, 1, 1.571]
+      [
+       "put",
+       "elvira",
+       7,
+       3.5,
+       -2.4
+      ],
+      [
+       "walk",
+       "elvira",
+       2.2,
+       -0.6,
+       1,
+       1.571
+      ]
      ],
-     "c": [-3.6, 1.7, 5.2],
-     "c2": [-3, 1.6, 4.2],
+     "c": [
+      -3.6,
+      1.7,
+      5.2
+     ],
+     "c2": [
+      -3,
+      1.6,
+      4.2
+     ],
      "l": "elvira",
      "s": 3,
      "lines": [
-      ["elvira", "Lei non è Wanda."]
+      [
+       "elvira",
+       "Lei non è Wanda."
+      ]
      ]
     },
     {
-     "c": [4.4, 1.55, -2.4],
+     "c": [
+      4.4,
+      1.55,
+      -2.4
+     ],
      "l": "elvira",
      "lines": [
-      ["elvira", "Fa lo stesso. Ha la faccia di uno che sa stare zitto, è già qualcosa."],
-      ["elvira", "Prima il parco, poi San Nicolò, poi la fabbrica. E alla fine il treno."]
+      [
+       "elvira",
+       "Fa lo stesso. Ha la faccia di uno che sa stare zitto, è già qualcosa."
+      ],
+      [
+       "elvira",
+       "Prima il parco, poi San Nicolò, poi la fabbrica. E alla fine il treno."
+      ]
      ]
     }
    ]
@@ -183,13 +286,25 @@
     "at": "casa",
     "car": "taxi",
     "riders": [
-     ["elvira", "dietro"]
+     [
+      "elvira",
+      "dietro"
+     ]
     ]
    },
    "say": [
-    ["elvira", "Cinquantotto anni nella stessa casa. Ieri ho chiuso l'ultimo scatolone."],
-    ["elvira", "Mio figlio sta a Torino. Dice che lì c'è la metropolitana, come se fosse un motivo."],
-    ["elvira", "Piano sui dossi, che ho più anni della strada."]
+    [
+     "elvira",
+     "Cinquantotto anni nella stessa casa. Ieri ho chiuso l'ultimo scatolone."
+    ],
+    [
+     "elvira",
+     "Mio figlio sta a Torino. Dice che lì c'è la metropolitana, come se fosse un motivo."
+    ],
+    [
+     "elvira",
+     "Piano sui dossi, che ho più anni della strada."
+    ]
    ]
   },
   {
@@ -198,21 +313,52 @@
    "shots": [
     {
      "do": [
-      ["put", "elvira", 4.4, 1.2, -1.571]
+      [
+       "put",
+       "elvira",
+       4.4,
+       1.2,
+       -1.571
+      ]
      ],
-     "c": [-1.5, 2.3, 6.5],
-     "c2": [0, 2, 5.2],
-     "l": [5, 1.3, 1],
+     "c": [
+      -1.5,
+      2.3,
+      6.5
+     ],
+     "c2": [
+      0,
+      2,
+      5.2
+     ],
+     "l": [
+      5,
+      1.3,
+      1
+     ],
      "lines": [
-      ["elvira", "Agosto del sessantuno. C'era l'orchestra, qui, e le lampadine sugli alberi."]
+      [
+       "elvira",
+       "Agosto del sessantuno. C'era l'orchestra, qui, e le lampadine sugli alberi."
+      ]
      ]
     },
     {
-     "c": [6.1, 1.45, 2.6],
+     "c": [
+      6.1,
+      1.45,
+      2.6
+     ],
      "l": "elvira",
      "lines": [
-      ["elvira", "Aldo ballava malissimo. Mi ha pestato un piede e mi ha chiesto di sposarlo."],
-      ["elvira", "Nello stesso minuto. Non ho mai capito se fosse per scusarsi."]
+      [
+       "elvira",
+       "Aldo ballava malissimo. Mi ha pestato un piede e mi ha chiesto di sposarlo."
+      ],
+      [
+       "elvira",
+       "Nello stesso minuto. Non ho mai capito se fosse per scusarsi."
+      ]
      ]
     }
    ]
@@ -225,12 +371,21 @@
     "at": "leoni",
     "car": "taxi",
     "riders": [
-     ["elvira", "dietro"]
+     [
+      "elvira",
+      "dietro"
+     ]
     ]
    },
    "say": [
-    ["elvira", "La gente crede che i ricordi pesino. Pesa di più il servizio da dodici."],
-    ["elvira", "Lei non parla mai, eh? Aldo uguale. Si vive bene, con quelli così."]
+    [
+     "elvira",
+     "La gente crede che i ricordi pesino. Pesa di più il servizio da dodici."
+    ],
+    [
+     "elvira",
+     "Lei non parla mai, eh? Aldo uguale. Si vive bene, con quelli così."
+    ]
    ]
   },
   {
@@ -239,21 +394,262 @@
    "shots": [
     {
      "do": [
-      ["put", "elvira", 4.2, 0.8, -1.571]
+      [
+       "put",
+       "elvira",
+       4.2,
+       0.8,
+       -1.571
+      ]
      ],
-     "c": [-3.2, 1.9, -3],
-     "c2": [-2.6, 1.9, -2],
-     "l": [7, 2.6, 3],
+     "c": [
+      -3.2,
+      1.9,
+      -3
+     ],
+     "c2": [
+      -2.6,
+      1.9,
+      -2
+     ],
+     "l": [
+      7,
+      2.6,
+      3
+     ],
      "lines": [
-      ["elvira", "Qui ci siamo sposati. E qui l'ho salutato, due inverni fa."]
+      [
+       "elvira",
+       "Qui ci siamo sposati. E qui l'ho salutato, due inverni fa."
+      ]
      ]
     },
     {
-     "c": [5.8, 1.4, 2.4],
+     "c": [
+      5.8,
+      1.4,
+      2.4
+     ],
      "l": "elvira",
      "lines": [
-      ["elvira", "Accidenti. La sua fotografia. È rimasta sul comodino, a casa."],
-      ["elvira", "Il treno però non aspetta nessuno."]
+      [
+       "elvira",
+       "Lui c'era sempre in anticipo. Anche lì, si vede."
+      ],
+      [
+       "elvira",
+       "Andiamo, va. Mi manca solo la fabbrica."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "drive",
+   "to": "fabbrica",
+   "text": "Vai alla fabbrica Brentol",
+   "cp": {
+    "at": "nicolo",
+    "car": "taxi",
+    "riders": [
+     [
+      "elvira",
+      "dietro"
+     ]
+    ]
+   },
+   "say": [
+    [
+     "elvira",
+     "Alla Brentol ho fatto trentadue anni. Reparto confezioni."
+    ],
+    [
+     "elvira",
+     "Saponette. A casa ne ho ancora due scatole. Avevo."
+    ]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "fabbrica",
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "elvira",
+       4,
+       0.6,
+       -1.571
+      ]
+     ],
+     "c": [
+      -6.5,
+      2,
+      -6
+     ],
+     "c2": [
+      -5.6,
+      1.9,
+      -5
+     ],
+     "l": [
+      9,
+      4.6,
+      5
+     ],
+     "lines": [
+      [
+       "elvira",
+       "Sentivi l'odore di sapone fino in piazza. Oggi si sente solo il traffico."
+      ]
+     ]
+    },
+    {
+     "c": [
+      5.7,
+      1.45,
+      -1
+     ],
+     "l": "elvira",
+     "lines": [
+      [
+       "elvira",
+       "Quando suonava la sirena, Aldo era sempre qui fuori con la macchina accesa."
+      ],
+      [
+       "elvira",
+       "Una Rondine verde acqua. Ce l'ho ancora, sotto un telo."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "drive",
+   "to": "stazione",
+   "text": "Porta Elvira in stazione",
+   "cp": {
+    "at": "fabbrica",
+    "car": "taxi",
+    "riders": [
+     [
+      "elvira",
+      "dietro"
+     ]
+    ]
+   },
+   "say": [
+    [
+     "elvira",
+     "Lo sa che non ho mai preso un treno da sola?"
+    ],
+    [
+     "elvira",
+     "A settantotto anni. Si vede che era ora."
+    ],
+    [
+     "elvira",
+     "Se piango guardi la strada, che è pagato per quello."
+    ]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "stazione",
+   "hour": 18.6,
+   "cp": {
+    "at": "stazione",
+    "car": "taxi",
+    "riders": [
+     [
+      "elvira",
+      "dietro"
+     ]
+    ]
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "elvira",
+       3.3,
+       0.6,
+       0
+      ],
+      [
+       "put",
+       "santiago",
+       2.2,
+       2,
+       3.1
+      ]
+     ],
+     "c": [
+      8,
+      2.4,
+      7
+     ],
+     "c2": [
+      6.8,
+      2,
+      5.6
+     ],
+     "l": [
+      2.6,
+      1.2,
+      1
+     ],
+     "lines": [
+      [
+       "elvira",
+       "Eccoci. E con mezz'ora di anticipo: Aldo sarebbe fiero."
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "face",
+       "elvira",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "elvira"
+      ]
+     ],
+     "c": [
+      2.9,
+      1.6,
+      3.6
+     ],
+     "l": "elvira",
+     "lines": [
+      [
+       "elvira",
+       "Biglietto, occhiali, caramelle… Accidenti. La sua fotografia."
+      ],
+      [
+       "elvira",
+       "È rimasta sul comodino, a casa. Quarant'anni che la spolvero, e la lascio lì."
+      ]
+     ]
+    },
+    {
+     "c": [
+      4.6,
+      1.7,
+      -0.6
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "elvira",
+       "Io la aspetto qui, le chiavi sono sotto il vaso. E senza di me a bordo… corra pure."
+      ]
      ]
     }
    ],
@@ -261,8 +657,8 @@
     "ask": "La foto di Aldo è rimasta a casa. Che fai?",
     "options": [
      {
-      "label": "Torna a prenderla",
-      "sub": "Ma poi il treno non aspetta",
+      "label": "Corri a prenderla",
+      "sub": "Andata e ritorno in 4 minuti. Elvira aspetta qui: niente limite",
       "set": "foto"
      },
      {
@@ -277,136 +673,241 @@
    "t": "drive",
    "if": "foto",
    "to": "casa",
-   "text": "Torna a casa di Elvira a prendere la foto",
-   "time": 380,
-   "late": "Il treno è partito senza Elvira.",
+   "text": "Corri a casa di Elvira a prendere la foto",
+   "time": 240,
+   "late": "Il treno è partito, e la foto di Aldo è rimasta con te.",
    "cp": {
-    "at": "nicolo",
-    "car": "taxi",
-    "riders": [
-     ["elvira", "dietro"]
-    ]
-   },
-   "say": [
-    ["elvira", "Lei è matto. Vada, vada."],
-    ["elvira", "Ma sempre sotto i cinquanta, eh."]
-   ]
-  },
-  {
-   "t": "drive",
-   "if": "foto",
-   "to": "fabbrica",
-   "text": "Foto presa! Ora la fabbrica Brentol",
-   "sameTime": true,
-   "late": "Il treno è partito senza Elvira.",
-   "cp": {
-    "at": "casa",
-    "car": "taxi",
-    "riders": [
-     ["elvira", "dietro"]
-    ]
-   },
-   "say": [
-    ["elvira", "Eccolo qui. Guardi che orecchie. E io che me le sono pure sposate."],
-    ["elvira", "Non lo dica a Wanda, che poi mi fa pagare il supplemento."],
-    ["elvira", "Alla Brentol ho fatto trentadue anni. Reparto confezioni."]
-   ]
-  },
-  {
-   "t": "drive",
-   "if": "dritto",
-   "to": "fabbrica",
-   "text": "Vai alla fabbrica Brentol",
-   "cp": {
-    "at": "nicolo",
-    "car": "taxi",
-    "riders": [
-     ["elvira", "dietro"]
-    ]
-   },
-   "say": [
-    ["elvira", "Va bene così. Tanto la faccia di Aldo me la ricordo."],
-    ["elvira", "Quasi tutta."],
-    ["elvira", "Alla Brentol ho fatto trentadue anni. Reparto confezioni."]
-   ]
+    "at": "stazione",
+    "car": "taxi"
+   }
   },
   {
    "t": "scene",
-   "at": "fabbrica",
+   "if": "foto",
+   "at": "casa",
    "shots": [
     {
      "do": [
-      ["put", "elvira", 4, 0.6, -1.571]
+      [
+       "put",
+       "santiago",
+       4.6,
+       -3.2,
+       0.4
+      ],
+      [
+       "walk",
+       "santiago",
+       2.2,
+       -0.6,
+       1.5,
+       1.571
+      ]
      ],
-     "c": [-6.5, 2, -6],
-     "c2": [-5.6, 1.9, -5],
-     "l": [9, 4.6, 5],
-     "lines": [
-      ["elvira", "Sentivi l'odore di sapone fino in piazza. Oggi si sente solo il traffico."]
-     ]
-    },
-    {
-     "c": [5.7, 1.45, -1],
-     "l": "elvira",
-     "lines": [
-      ["elvira", "Quando suonava la sirena, Aldo era sempre qui fuori con la macchina accesa."],
-      ["elvira", "Una Rondine verde acqua. Ce l'ho ancora, sotto un telo."]
+     "c": [
+      5.2,
+      1.7,
+      3.4
+     ],
+     "c2": [
+      4.6,
+      1.6,
+      2.6
+     ],
+     "l": "santiago",
+     "s": 2.4,
+     "big": [
+      "Aldo",
+      "agosto 1961"
      ]
     }
    ]
   },
   {
    "t": "drive",
+   "if": "foto",
    "to": "stazione",
-   "text": "Porta Elvira in stazione",
+   "text": "Foto presa! Torna in stazione prima che parta il treno",
    "sameTime": true,
-   "late": "Il treno è partito senza Elvira.",
+   "late": "Il treno è partito, e la foto di Aldo è rimasta con te.",
    "cp": {
-    "at": "fabbrica",
-    "car": "taxi",
-    "riders": [
-     ["elvira", "dietro"]
-    ]
-   },
-   "say": [
-    ["elvira", "Lo sa che non ho mai preso un treno da sola?"],
-    ["elvira", "A settantotto anni. Si vede che era ora."],
-    ["elvira", "Se piango guardi la strada, che è pagato per quello."]
+    "at": "casa",
+    "car": "taxi"
+   }
+  },
+  {
+   "t": "scene",
+   "if": "foto",
+   "at": "stazione",
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "elvira",
+       3.3,
+       0.6,
+       0
+      ],
+      [
+       "put",
+       "santiago",
+       2.2,
+       4.6,
+       3.1
+      ],
+      [
+       "walk",
+       "santiago",
+       2.2,
+       2,
+       2.2,
+       3.1
+      ]
+     ],
+     "c": [
+      8,
+      2.4,
+      7
+     ],
+     "c2": [
+      6.8,
+      2,
+      5.6
+     ],
+     "l": [
+      2.6,
+      1.2,
+      1
+     ],
+     "s": 1.8
+    },
+    {
+     "do": [
+      [
+       "face",
+       "elvira",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "elvira"
+      ]
+     ],
+     "c": [
+      2.9,
+      1.6,
+      3.6
+     ],
+     "l": "elvira",
+     "lines": [
+      [
+       "elvira",
+       "Eccolo qui. Guardi che orecchie. E io che me le sono pure sposate."
+      ],
+      [
+       "elvira",
+       "Quanto ha corso, me lo dica un'altra volta. Anzi, non me lo dica."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "scene",
+   "if": "dritto",
+   "at": "stazione",
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "elvira",
+       3.3,
+       0.6,
+       0
+      ],
+      [
+       "put",
+       "santiago",
+       2.2,
+       2,
+       3.1
+      ],
+      [
+       "face",
+       "elvira",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "elvira"
+      ]
+     ],
+     "c": [
+      2.9,
+      1.6,
+      3.6
+     ],
+     "l": "elvira",
+     "lines": [
+      [
+       "elvira",
+       "Ha ragione. Tanto la faccia di Aldo me la ricordo."
+      ],
+      [
+       "elvira",
+       "Quasi tutta."
+      ]
+     ]
+    }
    ]
   },
   {
    "t": "scene",
    "at": "stazione",
    "hour": 19.2,
-   "cp": {
-    "at": "stazione",
-    "car": "taxi",
-    "riders": [
-     ["elvira", "dietro"]
-    ]
-   },
    "shots": [
     {
      "do": [
-      ["put", "elvira", 3.3, 0.6, 0],
-      ["put", "santiago", 2.2, 2, 3.1]
+      [
+       "put",
+       "elvira",
+       3.3,
+       0.6,
+       0
+      ],
+      [
+       "put",
+       "santiago",
+       2.2,
+       2,
+       3.1
+      ],
+      [
+       "face",
+       "elvira",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "elvira"
+      ]
      ],
-     "c": [8, 2.4, 7],
-     "c2": [6.8, 2, 5.6],
-     "l": [2.6, 1.2, 1],
-     "lines": [
-      ["elvira", "Eccoci. Era tanto che non facevo tardi per un motivo bello."]
-     ]
-    },
-    {
-     "do": [
-      ["face", "elvira", "santiago"],
-      ["face", "santiago", "elvira"]
+     "c": [
+      4.6,
+      1.7,
+      -0.6
      ],
-     "c": [2.9, 1.6, 3.6],
-     "l": "elvira",
+     "l": "santiago",
      "lines": [
-      ["elvira", "Quanto le devo?"]
+      [
+       "elvira",
+       "Quanto le devo?"
+      ]
      ]
     }
    ],
@@ -434,22 +935,59 @@
    "shots": [
     {
      "do": [
-      ["put", "elvira", 3.3, 0.6, 0],
-      ["put", "santiago", 2.2, 2, 3.1],
-      ["face", "elvira", "santiago"],
-      ["face", "santiago", "elvira"]
+      [
+       "put",
+       "elvira",
+       3.3,
+       0.6,
+       0
+      ],
+      [
+       "put",
+       "santiago",
+       2.2,
+       2,
+       3.1
+      ],
+      [
+       "face",
+       "elvira",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "elvira"
+      ]
      ],
-     "c": [2.9, 1.6, 3.6],
+     "c": [
+      2.9,
+      1.6,
+      3.6
+     ],
      "l": "elvira",
      "lines": [
-      ["elvira", "Giusto. Il lavoro si paga. Stia bene, giovanotto."]
+      [
+       "elvira",
+       "Giusto. Il lavoro si paga. Stia bene, giovanotto."
+      ]
      ]
     },
     {
      "do": [
-      ["walk", "elvira", 8, -9, 1.1]
+      [
+       "walk",
+       "elvira",
+       8,
+       -9,
+       1.1
+      ]
      ],
-     "c": [3.2, 1.9, 4.2],
+     "c": [
+      3.2,
+      1.9,
+      4.2
+     ],
      "l": "elvira",
      "s": 4
     }
@@ -463,30 +1001,77 @@
    "shots": [
     {
      "do": [
-      ["put", "elvira", 3.3, 0.6, 0],
-      ["put", "santiago", 2.2, 2, 3.1],
-      ["face", "elvira", "santiago"],
-      ["face", "santiago", "elvira"]
+      [
+       "put",
+       "elvira",
+       3.3,
+       0.6,
+       0
+      ],
+      [
+       "put",
+       "santiago",
+       2.2,
+       2,
+       3.1
+      ],
+      [
+       "face",
+       "elvira",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "elvira"
+      ]
      ],
-     "c": [2.9, 1.6, 3.6],
+     "c": [
+      2.9,
+      1.6,
+      3.6
+     ],
      "l": "elvira",
      "lines": [
-      ["elvira", "Non mi offende, sa? Però allora mi permetta una cosa."],
-      ["elvira", "La Rondine di Aldo. A Torino non la porto, e sotto un telo si rovina."]
+      [
+       "elvira",
+       "Non mi offende, sa? Però allora mi permetta una cosa."
+      ],
+      [
+       "elvira",
+       "La Rondine di Aldo. A Torino non la porto, e sotto un telo si rovina."
+      ]
      ]
     },
     {
-     "c": [4.6, 1.7, -0.6],
+     "c": [
+      4.6,
+      1.7,
+      -0.6
+     ],
      "l": "santiago",
      "lines": [
-      ["elvira", "La faccia correre un po'. Ma non troppo."]
+      [
+       "elvira",
+       "La faccia correre un po'. Ma non troppo."
+      ]
      ]
     },
     {
      "do": [
-      ["walk", "elvira", 8, -9, 1.1]
+      [
+       "walk",
+       "elvira",
+       8,
+       -9,
+       1.1
+      ]
      ],
-     "c": [3.2, 1.9, 4.2],
+     "c": [
+      3.2,
+      1.9,
+      4.2
+     ],
      "l": "elvira",
      "s": 4.5
     }

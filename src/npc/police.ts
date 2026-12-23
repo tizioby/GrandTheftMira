@@ -9,7 +9,8 @@ import { resolveCircle, type Collider } from '../world/collide';
 import { Interior } from '../world/interior';
 import type { RoadNode } from '../world/roadgraph';
 import { Car } from '../vehicle/car';
-import { Pilot, bump, clearRun, wrap } from '../vehicle/pilot';
+import { Pilot, clearRun } from '../vehicle/pilot';
+import { pursue, roadPath, straight, track, type Pack, type Pursuer } from './pursuit';
 import { POLICE_CAR, POLICE_VAN } from '../vehicle/models';
 import { flashLights } from '../vehicle/livery';
 import type { Vehicles } from '../vehicle/traffic';
@@ -26,15 +27,14 @@ const CALL_TIME = 4;
 /** rapina: probabilità che un ostaggio telefoni, dopo quanti secondi (da, a), quanto dura la chiamata (il tempo di accorgersene) */
 const PHONES = 0.4, PHONE_AFTER = [4, 14], PHONE_TIME = 7;
 /** per numero di stelle: pattuglie, secondi tra un arrivo e l'altro, raggio della ricerca, secondi nascosto per far perdere le tracce */
-const UNITS = [0, 1, 2, 2, 3, 3], EVERY = [0, 8, 7, 6, 5, 4], SEARCH = [0, 80, 110, 140, 175, 210], HIDE = [0, 18, 26, 36, 48, 60];
+const UNITS = [0, 1, 2, 2, 3, 3], EVERY = [0, 8, 7, 6, 5, 4];
+export const SEARCH = [0, 80, 110, 140, 175, 210], HIDE = [0, 18, 26, 36, 48, 60];
 /** dove compaiono le pattuglie (metri da Santiago, mai in vista), e oltre quanti metri una rimasta indietro cede il posto a una più vicina */
 const NEAR = 55, FAR = 130, LEFT = 150;
 /** secondi di caccia prima che comincino a calmarsi, per numero di stelle, e quanti ne servono per calmarsi del tutto */
-const CALM = [0, 20, 35, 50, 70, 90], CALMING = 20;
-/** tamponamenti per numero di stelle: forza massima, secondi fra un colpo e l'altro, quanto arrivano più veloci di lui (m/s) */
-const RAM = [0, 2, 2.4, 3, 3.6, 4.2], RAM_EVERY = [0, 9, 7.5, 6, 5, 4], RAM_V = [0, 2, 2.5, 3.5, 4.5, 5.5];
-/** pattuglie di ronda fuori dal cerchio quando lo cercano (da due stelle): quante, fin dove riconoscono Santiago, secondi per riconoscerlo, velocità */
-const ROAM = [0, 0, 1, 2, 3, 3], ROAM_SEE = 35, ROAM_TIME = 1, ROAM_V = 8.5;
+export const CALM = [0, 20, 35, 50, 70, 90], CALMING = 20;
+/** pattuglie di ronda fuori dal cerchio quando lo cercano (da due stelle): quante, fin dove riconoscono Santiago, secondi per riconoscerlo */
+const ROAM = [0, 0, 1, 2, 3, 3], ROAM_SEE = 35, ROAM_TIME = 1;
 /** agenti a piedi tutti insieme (vincolo dell'iPhone), secondi addosso per l'arresto */
 const MAX_OUT = matchMedia('(pointer: coarse)').matches ? 4 : 6, ARREST = 3;
 const PISTOL = { id: 'vespa', dmg: 5, rps: 1.4 }, SMG = { id: 'sciame', dmg: 3, rps: 4 }, RIFLE = { id: 'carabina', dmg: 6, rps: 2.6 };
@@ -45,11 +45,10 @@ export interface Suspect {
   /** non si può prendere né colpire: morto, in una dissolvenza, già arrestato */
   off: boolean; armed: boolean; swimming: boolean; outfit: string; camera: THREE.Camera; /** accovacciato */ low: boolean;
 }
-interface Unit {
-  car: Car; van: boolean; crew: number; out: Person[]; block: boolean; age: number;
-  path: { x: number; z: number }[]; pathT: number; goal: { x: number; z: number } | null;
-  /** di ronda fuori dal cerchio: non sa dov'è Santiago; quanto l'ha notato (0..1) */ roam: boolean; spot: number;
-  pilot: Pilot; /** punto della scia di Santiago che sta seguendo (-1: nessuno) */ trail: number; ram: number; /** tra l'auto e Santiago non c'è niente in mezzo, nemmeno acqua */ direct: boolean; lost: number; wait: number; sees: boolean; seeT: number;
+interface Unit extends Pursuer {
+  van: boolean; crew: number; out: Person[]; age: number;
+  /** quanto l'ha notato (0..1) */ spot: number;
+  lost: number; wait: number; seeT: number;
 }
 interface Call { stars: number; t: number; /** secondi di tutta la chiamata */ max: number; /** nessuno: lo segnalano dopo che è uscito dal negozio */ who: Person | null; others: Person[]; x: number; z: number; shop: boolean; /** porta del negozio, se Santiago esce prima della chiamata */ door: { x: number; z: number } | null }
 
@@ -57,7 +56,7 @@ const near: number[][] = [];
 /** linea libera tra due punti (muri degli edifici; banconi e tavoli coprono solo chi sta accovacciato) */
 const clearLine = (w: Collider, ax: number, az: number, bx: number, bz: number, y = 0, low = false, skip?: number[]) => !hidden(w, ax, az, bx, bz, y, low, skip);
 
-export class Police {
+export class Police implements Pack {
   stars = 0;
   /** un agente lo vede in questo momento */
   seen = false;
@@ -88,7 +87,7 @@ export class Police {
   /** agenti entrati in un negozio */
   private squad: Person[] = [];
   private hideT = 0;
-  private unseenT = 99;
+  unseenT = 99;
   private arrestT = 0;
   private spawnT = 0;
   private blockT = 12;
@@ -99,10 +98,10 @@ export class Police {
   /** Santiago ha sparato o minacciato da poco: gli agenti sparano */
   private hot = 0;
   /** scia di Santiago in auto finché sanno dov'è: chi gli sta dietro passa dove è passato lui, anche fuori strada */
-  private trail: { x: number; z: number }[] = [];
+  readonly trail: { x: number; z: number }[] = [];
   /** urti dell'auto di Santiago fino al fotogramma scorso */
   private bumps = 0;
-  private s!: Suspect;
+  s!: Suspect;
   private outfit = '';
   private lastCar: Car | null = null;
   private wasInside = false;
@@ -117,7 +116,7 @@ export class Police {
   private chased = false;
   private mark: THREE.Sprite;
 
-  constructor(private world: ChunkManager, private vehicles: Vehicles, private people: People) {
+  constructor(readonly world: ChunkManager, readonly vehicles: Vehicles, private people: People) {
     // modelli costruiti durante il caricamento: farlo alla prima pattuglia era uno scatto di 15 ms sul PC
     for (const m of [POLICE_CAR, POLICE_VAN]) new Car(m, m.paints[0]).dispose();
     const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -374,12 +373,7 @@ export class Police {
   private outdoor(dt: number) {
     const s = this.s;
     this.push();
-    const end = this.trail[this.trail.length - 1];
-    if (!this.stars) this.trail.length = 0;
-    else if (this.unseenT < 2.5 && (!end || Math.hypot(end.x - s.pos.x, end.z - s.pos.z) > 3.5)) {
-      this.trail.push({ x: s.pos.x, z: s.pos.z });
-      if (this.trail.length > 90) { this.trail.shift(); for (const u of this.units) u.trail = Math.max(-1, u.trail - 1); }
-    }
+    if (!this.stars) this.trail.length = 0; else track(this);
     for (let i = this.units.length - 1; i >= 0; i--) if (!this.drive(this.units[i], dt)) this.units.splice(i, 1);
     if (!this.stars || s.off) return;
     this.patrols(dt);
@@ -402,7 +396,7 @@ export class Police {
       if (w < 5 || dL < this.radius + 10 || dL > this.radius + 160 || d < 90 || d > 230 || this.world.isWater(x, z)) continue;
       if (((x - s.camera.position.x) * view.x + (z - s.camera.position.z) * view.z) / d > 0.4 && d < 140) continue;
       if (this.vehicles.cars.some((c) => Math.hypot(c.pos.x - x, c.pos.z - z) < 10)) continue;
-      const goal = this.beat(), path = goal && this.route({ x, z }, goal);
+      const goal = this.beat(), path = goal && roadPath(this.vehicles, { x, z }, goal);
       if (!path || path.length < 2) continue;
       const car = this.vehicles.add(new Car(POLICE_CAR, POLICE_CAR.paints[0])), p = path.find((q) => Math.hypot(q.x - x, q.z - z) > 6) ?? path[path.length - 1], h = Math.atan2(p.x - x, p.z - z);
       car.place(x, z, h); car.vel.set(Math.sin(h) * 6, Math.cos(h) * 6);
@@ -412,7 +406,7 @@ export class Police {
     return false;
   }
   /** una strada a caso fuori dal cerchio, non troppo lontana dal gioco */
-  private beat() {
+  beat() {
     const E = this.vehicles.edges, s = this.s;
     for (let k = 0; k < 30 && E.length; k++) {
       const [a, , w] = E[Math.floor(Math.random() * E.length)], dL = Math.hypot(a.x - this.last.x, a.z - this.last.y);
@@ -469,7 +463,7 @@ export class Police {
       if (this.vehicles.cars.some((c) => Math.hypot(c.pos.x - x, c.pos.z - z) < 9)) continue;
       // pochi percorsi per volta, poi si riprova fra un attimo (il caso cambia l'ordine)
       if (++tries > 8) return false;
-      const path = this.route({ x, z }, { x: L.x, z: L.y });
+      const path = roadPath(this.vehicles, { x, z }, { x: L.x, z: L.y });
       if (!path) continue;
       // vicina anche per strada: non sull'altra sponda del Naviglio
       let len = 0, px = x, pz = z;
@@ -569,18 +563,14 @@ export class Police {
     u.seeT -= dt;
     if (u.seeT <= 0) {
       u.seeT = 0.25; this.watch(u, d);
-      if ((u.direct = u.sees && d < 70)) {
-        this.world.obstaclesNear((c.pos.x + s.pos.x) / 2, (c.pos.z + s.pos.z) / 2, d / 2 + 2, near);
-        for (const o of this.vehicles.cars) { const i = near.indexOf(o.rect); if (i >= 0) near.splice(i, 1); }
-        u.direct = clearRun(near, this.world, c.pos.x, c.pos.z, (s.pos.x - c.pos.x) / (d || 1), (s.pos.z - c.pos.z) / (d || 1), d, c.model.W / 2, 1.5) > d - 3;
-      }
+      u.direct = straight(this, u, d);
     }
     this.notice = Math.max(this.notice, u.sees ? 0 : u.spot);
     if (u.roam) {
-      if (!u.sees) { this.chase(u, dt, d, false); return true; }
+      if (!u.sees) { pursue(this, u, dt, d, false); return true; }
       // l'ha riconosciuto: via radio il cerchio si sposta lì, e se le pattuglie non bastano insegue anche lei
       if (this.units.filter((q) => !q.roam && !q.block && q.crew).length <= UNITS[this.stars]) { u.roam = false; u.path = []; u.pathT = 0; }
-      else { this.chase(u, dt, d, false); return true; }
+      else { pursue(this, u, dt, d, false); return true; }
     }
     const fleeing = !!s.car && Math.abs(s.speed) > 4;
     // agenti fuori: se Santiago riparte in auto, o si allontana, risalgono
@@ -601,7 +591,7 @@ export class Police {
       }
       return true;
     }
-    this.chase(u, dt, d, fleeing);
+    pursue(this, u, dt, d, fleeing);
     return true;
   }
   /** cosa vedono dall'auto: chi è già inseguito da ogni parte, chi si nasconde solo davanti e dopo un attimo */
@@ -626,123 +616,5 @@ export class Police {
     }
   }
 
-  /** guida verso Santiago: dritto quando lo vede (anche fuori strada), altrimenti sulla sua scia, altrimenti sulle strade */
-  private chase(u: Unit, dt: number, d: number, fleeing: boolean) {
-    const s = this.s, c = u.car, v = c.speed, T = this.trail, me = Math.abs(s.speed);
-    let tx: number, tz: number, want: number, prey: Car | null = null;
-    const fresh = this.unseenT < 4 && !u.roam;
-    u.ram -= dt;
-    // rimasta indietro spinge di più, da vicino guida come tutti
-    const calm = u.roam ? 0 : this.calm;
-    c.boost = fleeing && fresh ? THREE.MathUtils.clamp(1 + (d - 20) / 160, 1, 1.2) - 0.25 * calm : 1;
-    // la scia: il punto più vicino, senza tornare indietro
-    if (!u.roam && this.unseenT < 6 * (1 - calm) + 1 && (fleeing || !fresh) && T.length > 1) {
-      let k = -1, bd = u.trail < 0 ? 14 : 22;
-      for (let i = Math.max(0, u.trail); i < T.length; i++) { const q = Math.hypot(T[i].x - c.pos.x, T[i].z - c.pos.z); if (q <= bd) { bd = q; k = i; } }
-      u.trail = !fresh && k > T.length - 4 ? -1 : k; // finita la scia senza vederlo: lo cercano
-    } else u.trail = -1;
-    const direct = u.sees && !u.roam && (u.direct || d < 12);
-    if (direct) {
-      u.path = []; u.pathT = 0; prey = s.car;
-      const e = fleeing ? Math.min(0.9, d / Math.max(14, v + 6)) : 0, vx = s.car?.vel.x ?? 0, vz = s.car?.vel.y ?? 0;
-      tx = s.pos.x + vx * e; tz = s.pos.z + vz * e;
-      if (fleeing) {
-        // la prima tampona da dietro; le altre lo affiancano e gli tagliano la strada
-        const rank = this.units.filter((q) => q !== u && !q.roam && !q.block && q.sees && q.crew && Math.hypot(q.car.pos.x - s.pos.x, q.car.pos.z - s.pos.z) < d).length;
-        const fx = vx / me, fz = vz / me, along = (c.pos.x - s.pos.x) * fx + (c.pos.z - s.pos.z) * fz, side = (c.pos.x - s.pos.x) * -fz + (c.pos.z - s.pos.z) * fx;
-        if (rank && d < 20) {
-          const k = side >= 0 ? 1 : -1, off = along > 1 && u.ram < 0 ? 0 : 2.5; // superato: gli va addosso
-          tx = s.pos.x + fx * (along + 9 + v * 0.25) - fz * off * k; tz = s.pos.z + fz * (along + 9 + v * 0.25) + fx * off * k;
-        }
-        // fra un colpo e l'altro resta a distanza; da calma segue e basta, sempre più indietro
-        const keep = 11 + 22 * calm;
-        want = me + (along > 5 ? -3 : u.ram < 0.4 && calm < 0.3 ? RAM_V[this.stars] + Math.max(0, d - 14) * 0.25 : THREE.MathUtils.clamp((d - keep) * 0.35, -4, 7 - 5 * calm));
-      } else want = Math.max(4, (d - 7) * 1.3);
-    } else if (u.trail >= 0) {
-      u.path = []; u.pathT = 0;
-      const look = 7 + v * 0.45;
-      let k = u.trail, l = Math.hypot(T[k].x - c.pos.x, T[k].z - c.pos.z), ang = c.heading, run = 0;
-      want = Math.min(42, me + 9 - 8 * calm);
-      while (k + 1 < T.length && l < look) { l += Math.hypot(T[k + 1].x - T[k].x, T[k + 1].z - T[k].z); k++; }
-      tx = T[k].x; tz = T[k].z;
-      // frena in tempo per le curve che ha fatto lui
-      ang = Math.atan2(tx - c.pos.x, tz - c.pos.z);
-      for (let i = k; i + 3 < T.length && run < 55; i += 3) { const a = Math.atan2(T[i + 3].x - T[i].x, T[i + 3].z - T[i].z), turn = Math.abs(wrap(a - ang)); if (turn > 0.22) want = Math.min(want, Math.sqrt(Math.max(8, 27 - 14 * turn) ** 2 + 2 * 11 * Math.max(0, run + look - 6))); ang = a; run += Math.hypot(T[i + 3].x - T[i].x, T[i + 3].z - T[i].z); }
-    } else {
-      u.pathT -= dt;
-      if (u.pathT <= 0 || !u.path.length) {
-        // via radio sanno dove sta andando: gli vanno incontro
-        if (fresh) { const e = fleeing ? Math.min(3, d / 30) : 0; u.goal = { x: this.last.x + (s.car?.vel.x ?? 0) * e, z: this.last.y + (s.car?.vel.y ?? 0) * e }; }
-        else if (u.roam) { if (!u.goal || Math.hypot(u.goal.x - c.pos.x, u.goal.z - c.pos.z) < 20 || !u.path.length) u.goal = this.beat() ?? { x: c.pos.x, z: c.pos.z }; }
-        else if (!u.goal || Math.hypot(u.goal.x - c.pos.x, u.goal.z - c.pos.z) < 18 || !u.path.length) {
-          // perso di vista: gira per la zona
-          const a = Math.random() * 6.28, r = Math.random() * this.radius * 0.8;
-          u.goal = { x: this.last.x + Math.cos(a) * r, z: this.last.y + Math.sin(a) * r };
-        }
-        u.path = this.route({ x: c.pos.x + Math.sin(c.heading) * 5, z: c.pos.z + Math.cos(c.heading) * 5 }, u.goal!) ?? [];
-        u.pathT = fresh ? 1.1 + Math.random() * 0.4 : 6;
-      }
-      const P = u.path;
-      while (P.length > 1 && (Math.hypot(P[0].x - c.pos.x, P[0].z - c.pos.z) < 6 || (P[1].x - P[0].x) * (c.pos.x - P[0].x) + (P[1].z - P[0].z) * (c.pos.z - P[0].z) > 0)) P.shift();
-      // strade finite ma sanno dov'è: tagliano dritto
-      if (!P.length && fresh) { tx = this.last.x; tz = this.last.y; want = 14; }
-      else if (!P.length) { c.update(dt, { throttle: 0, steer: 0, handbrake: true }, this.world); u.goal = null; u.pathT = Math.min(u.pathT, 0.5); return; }
-      else {
-        // punto da seguire un po' avanti, e velocità giusta per le curve in arrivo
-        const look = 6 + Math.abs(v) * 0.38;
-        want = u.roam ? ROAM_V : fresh ? 32 - 10 * calm : 14;
-        tx = P[0].x; tz = P[0].z;
-        let px = c.pos.x, pz = c.pos.z, run = 0, ang = c.heading, found = false;
-        for (const q of P) {
-          const l = Math.hypot(q.x - px, q.z - pz), a = Math.atan2(q.x - px, q.z - pz), turn = l > 1 ? Math.abs(wrap(a - ang)) : 0;
-          if (turn > 0.2) want = Math.min(want, Math.sqrt(Math.max(6, 25 - 13.5 * turn) ** 2 + 2 * 11 * Math.max(0, run - 4)));
-          if (!found && run + l >= look) { const k = (look - run) / l; tx = px + (q.x - px) * k + Math.cos(a) * -1.1; tz = pz + (q.z - pz) * k + Math.sin(a) * 1.1; found = true; }
-          run += l; px = q.x; pz = q.z; if (l > 1) ang = a;
-          if (run > 75) break;
-        }
-        if (!found) { tx = px; tz = pz; if (!fresh) want = Math.min(want, 9); }
-      }
-    }
-    // dopo due manovre a vuoto passa sopra pali e panchine
-    u.pilot.go(dt, c, u.pilot.back.fails >= 2 ? this.vehicles.soft : this.world, this.vehicles.cars, tx, tz, want, prey);
-    // tamponamento
-    if (s.car && !s.off && fleeing && calm < 0.3 && u.ram <= 0 && bump(c, s.car, RAM[this.stars])) u.ram = RAM_EVERY[this.stars] * (0.8 + Math.random() * 0.5);
-  }
-
-  /** percorso sul grafo del traffico (A*), coppie di punti senza la partenza; null se non c'è strada */
-  private route(from: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number }[] | null {
-    const nodes = this.vehicles.graph;
-    let a: RoadNode | null = null, b: RoadNode | null = null, da = 120, db = 200;
-    for (const n of nodes.values()) {
-      const p = Math.hypot(n.x - from.x, n.z - from.z), q = Math.hypot(n.x - to.x, n.z - to.z);
-      if (p < da) { da = p; a = n; }
-      if (q < db) { db = q; b = n; }
-    }
-    if (!a || !b) return null;
-    const goal = b, h = (n: RoadNode) => Math.hypot(n.x - goal.x, n.z - goal.z);
-    const cost = new Map<RoadNode, number>([[a, 0]]), prev = new Map<RoadNode, RoadNode>(), done = new Set<RoadNode>();
-    const heap: [number, RoadNode][] = [[h(a), a]];
-    const push = (e: [number, RoadNode]) => { let i = heap.push(e) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
-    const pop = () => {
-      const top = heap[0], l = heap.pop()!;
-      if (heap.length) { heap[0] = l; for (let i = 0; ;) { let m = i; for (const k of [2 * i + 1, 2 * i + 2]) if (k < heap.length && heap[k][0] < heap[m][0]) m = k; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } }
-      return top[1];
-    };
-    while (heap.length) {
-      const n = pop();
-      if (n === goal) break;
-      if (done.has(n)) continue;
-      done.add(n);
-      const g = cost.get(n)!;
-      for (const m of n.links) {
-        const c = g + Math.hypot(m.x - n.x, m.z - n.z);
-        if (c < (cost.get(m) ?? Infinity)) { cost.set(m, c); prev.set(m, n); push([c + h(m), m]); }
-      }
-    }
-    if (a !== goal && !prev.has(goal)) return null;
-    const out: { x: number; z: number }[] = [];
-    for (let n: RoadNode | undefined = goal; n; n = prev.get(n)) out.push({ x: n.x, z: n.z });
-    return out.reverse();
-  }
 }
 const _t = new THREE.Vector3();

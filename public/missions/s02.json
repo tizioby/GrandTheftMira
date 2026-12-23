@@ -205,6 +205,7 @@
     ["denis", "Chi risponde «dipende»?"]
    ],
    "chase": {
+    "cops": true,
     "cars": [
      {
       "id": "a",
@@ -315,6 +316,7 @@
     ["denis", "Quelli dietro li conosco. Frenano solo per i cani."]
    ],
    "chase": {
+    "cops": true,
     "after": 240,
     "cars": [
      {

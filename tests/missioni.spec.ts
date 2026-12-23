@@ -26,11 +26,17 @@ test('missione «L\'ultima corsa»: dai Cheat al regalo, con la foto e il treno'
   await skip(page); await step(page, 4);
   expect(await page.evaluate(() => (window as any).__gtm.three.missions.riders.has('elvira'))).toBe(true);
   await arrive(page); await skip(page);
-  await step(page, 6); await arrive(page); await skip(page); await pick(page, 0);
-  await step(page, 8); await page.waitForTimeout(500);
-  expect(await page.evaluate(() => (window as any).__gtm.three.missions.clock)).toBeGreaterThan(300);
-  await arrive(page); await step(page, 9); await arrive(page);
-  await skip(page); await step(page, 12); await arrive(page);
+  await step(page, 6); await arrive(page); await skip(page);
+  await step(page, 8); await arrive(page); await skip(page);
+  await step(page, 10); await arrive(page);
+  // in stazione si ricorda della foto: resta lì, si va da soli (niente limite) e a tempo
+  await skip(page); await pick(page, 0);
+  await step(page, 12); await page.waitForTimeout(500);
+  expect(await page.evaluate(() => { const M = (window as any).__gtm.three.missions; return [M.riders.size, M.clock > 200]; })).toEqual([0, true]);
+  await expect(page.locator('.mi-meter')).not.toHaveClass(/on/);
+  await arrive(page); await skip(page);
+  await step(page, 14); expect(await page.evaluate(() => (window as any).__gtm.three.missions.clock)).toBeLessThan(240);
+  await arrive(page); await skip(page);
   await skip(page); await pick(page, 1); await skip(page);
   await page.waitForFunction(() => !(window as any).__gtm.three.missions.active, null, { timeout: 60000 });
   await expect(page.locator('.mi-card.done')).toContainText('La Rondine di Aldo');
