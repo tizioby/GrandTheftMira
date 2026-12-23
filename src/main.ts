@@ -26,6 +26,7 @@ import { Speedo } from './ui/speedo';
 import { Dining } from './player/dining';
 import { Street } from './world/street';
 import { Weather } from './world/weather';
+import { HotWire } from './vehicle/hotwire';
 import { MiniGames, SCRATCH, drawPrize } from './ui/minigame';
 import { CLOSED_MIN, Heist, buyDrill, giveJammer, isSecure } from './npc/heist';
 import { WantedHud } from './ui/wanted';
@@ -132,7 +133,7 @@ onSettingsChange(() => {
 
 const debug = { frames: 0, chunks: 0, calls: 0, tris: 0, inside: false, driving: false, fps: 0 };
 (window as any).__gtm = debug;
-Object.defineProperty(debug, 'three', { value: { camera, env, get follow() { return follow; }, scene, renderer, santiago, world, props, input, weather, get street() { return street; }, get dining() { return dining; }, get mini() { return mini; }, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get police() { return police; }, get play() { return play; }, get heist() { return heist; }, get weapons() { return weapons; }, get interior() { return interior; }, get items() { return items; }, get arrest() { return arrest; }, get store() { return store; }, get phone() { return phone; }, get fleet() { return fleet; }, get estates() { return estates; }, get bank() { return bank; }, get rides() { return rides; }, get missions() { return missions; }, get driving() { return car; }, set pilot(f: typeof pilot) { pilot = f; }, get story() { return story; }, get records() { return records; }, get mapData() { return mapData; }, get inside() { return inside; }, get carPhoto() { return carPhoto; } }, enumerable: false });
+Object.defineProperty(debug, 'three', { value: { camera, env, get follow() { return follow; }, scene, renderer, santiago, world, props, input, weather, get street() { return street; }, get dining() { return dining; }, get mini() { return mini; }, get hotwire() { return hotwire; }, get car() { return car ?? myCar; }, get vehicles() { return vehicles; }, get people() { return people; }, get police() { return police; }, get play() { return play; }, get heist() { return heist; }, get weapons() { return weapons; }, get interior() { return interior; }, get items() { return items; }, get arrest() { return arrest; }, get store() { return store; }, get phone() { return phone; }, get fleet() { return fleet; }, get estates() { return estates; }, get bank() { return bank; }, get rides() { return rides; }, get missions() { return missions; }, get driving() { return car; }, set pilot(f: typeof pilot) { pilot = f; }, get story() { return story; }, get records() { return records; }, get mapData() { return mapData; }, get inside() { return inside; }, get carPhoto() { return carPhoto; } }, enumerable: false });
 
 // auto: quella guidata (car), l'ultima guidata (myCar, segnata sulla minimappa), traffico e parcheggiate
 const vehicles = new Vehicles(world, props);
@@ -789,6 +790,9 @@ function toggleCar(target?: Car) {
   follow.setMode(driving);
 }
 
+/** auto parcheggiate: chiuse, si accendono coi fili */
+const hotwire = new HotWire(mini, world, vehicles, people, police, santiago, { toast: (t) => showToast(t), drive: (c) => toggleCar(c), look: () => follow.yaw + Math.PI });
+
 // autisti chiamati dal telefono: Nicolò con un'auto, e il taxi
 const rides = new Rides({
   vehicles, world, pos: () => santiago.pos, people: () => people.positions(),
@@ -1148,7 +1152,7 @@ function frame() {
       else if (shopFirst && shop && shop.shop.t === 'officina') showToast('In officina si entra con l\'auto');
       else if (shopFirst && shop) enterShop(shop);
       else if (real && real.d <= carDist) toggleCar(real.car);
-      else if (parked) toggleCar(vehicles.takeParked(parked.props, parked.i));
+      else if (parked) hotwire.start(parked.props, parked.i);
       else if (street.prompt && !car) street.prompt.run();
       else if (items.current && items.start()) syncItem();
     }
@@ -1172,6 +1176,7 @@ function frame() {
     } else {
       holdPhone();
       if (santiago.dead) santiago.animate(dt); else if (missions.cine) { /* la muove la scena */ } else if (!play.riding) santiago.update(dt, input, follow.yaw, world, aimSetup());
+      hotwire.update(dt);
       play.update(dt, !santiago.dead && !busy, input, follow.yaw);
       street.update(!santiago.dead && !busy && !missions.cine);
       if (street.prompt) tell(street.prompt.label);

@@ -1,5 +1,6 @@
 // Motore delle missioni: legge public/missions/<id>.json e fa un passo alla volta (scene, guida, inseguimenti, gare, scelte).
 // Parla col gioco solo tramite `MissionHost` (in main.ts). Missioni finite in `gtm-storia` (progress.ts).
+import { REST_MIN } from './progress';
 import * as THREE from 'three';
 import { Car } from '../vehicle/car';
 import { modelById } from '../vehicle/models';
@@ -163,9 +164,10 @@ export class Missions {
   private name(k: string) { return k === ME ? 'Santiago' : this.m?.cast[k]?.n ?? k; }
 
   // ---------- chi dà le missioni, in giro per Mira ----------
-  /** disponibili adesso: la prima non finita di ogni personaggio */
-  get open() { return this.list.filter((e) => !this.h.story.has(e.id) && this.h.story.has(e.dopo)); }
-  private marks() { this.h.map.setSides(this.m ? [] : this.open); }
+  /** disponibili adesso: la prima non finita di ogni personaggio, 10 minuti dopo la sua ultima */
+  get open() { return this.list.filter((e) => !this.h.story.has(e.id) && this.h.story.has(e.dopo) && this.h.story.rested(e.da)); }
+  private shown = '';
+  private marks() { const o = this.m ? [] : this.open; this.shown = o.map((e) => e.id).join(); this.h.map.setSides(o); }
   private fetch(id: string) { let p = this.data.get(id); if (!p) this.data.set(id, (p = fetch(`${BASE}missions/${id}.json`).then((r) => r.json() as Promise<Mission>))); p.catch(() => this.data.delete(id)); return p; }
   private wait(px: number, pz: number) {
     const g = this.giver;
@@ -315,7 +317,8 @@ export class Missions {
       else { ask = true; this.h.hold(g.model, g.paint); }
     }
     const end = Object.entries(m.end).find(([k]) => this.flags.has(k))?.[1] ?? m.end.sempre;
-    this.h.story.finish(m.id); this.stop(false);
+    this.h.story.finish(m.id, m.da); this.stop(false);
+    if (this.list.some((e) => e.da === m.da && !this.h.story.has(e.id))) rows.push(['Prossimo lavoro', `${m.cast[m.da].n}, fra ${REST_MIN} minuti`]);
     if (ask && g?.k === 'auto') {
       const run = this.run, o = await this.ui.choose(`${g.text}: non hai posto dove metterla`, [{ label: 'Falla tenere a Nicolò', sub: 'non la usi finché non compri un garage: poi la trovi lì', set: 'tieni' }, { label: 'Vendila', sub: eur(g.cash), set: 'vendi' }], Infinity);
       if (o.set === 'vendi') { this.h.drop(g.model); this.h.cash(g.cash, 'Regalo venduto'); rows.push(['Regalo venduto', eur(g.cash)]); } else rows.push(['Da Nicolò', g.text]);
@@ -409,7 +412,7 @@ export class Missions {
   update(dt: number, inside: boolean) {
     this.ui.tick(dt); this.beacon.tick(dt);
     const here = (this.h.car() ?? this.h.me).pos;
-    if (!this.m) { if (!inside && this.h.free()) this.wait(here.x, here.z); if (this.giver?.p && !this.giver.hurt && this.giver.p.alive) this.beacon.at(this.giver.p.pos, 0.8, 2.3); else this.beacon.at(null); return; }
+    if (!this.m) { if (this.open.map((e) => e.id).join() !== this.shown) this.marks(); if (!inside && this.h.free()) this.wait(here.x, here.z); if (this.giver?.p && !this.giver.hurt && this.giver.p.alive) this.beacon.at(this.giver.p.pos, 0.8, 2.3); else this.beacon.at(null); return; }
     if (this.m.steps[this.i]?.t === 'geese') this.h.vehicles.maxTraffic = 7;
     if (this.m.steps[this.i]?.t === 'race') this.h.vehicles.maxTraffic = 2; // strada quasi vuota (police.ts lo rimette a posto da solo)
     this.lens.tick(dt); this.pens?.update(dt, null, []); this.bales?.update(dt, this.h.vehicles.cars);

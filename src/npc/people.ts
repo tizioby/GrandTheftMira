@@ -1059,6 +1059,12 @@ export class People {
     return p;
   }
 
+  /** qualcuno che arriva a piedi in (x, z) (il proprietario di un'auto: vehicle/hotwire.ts) */
+  arrive(x: number, z: number, heading: number) {
+    const p = this.create(); p.place(x, z, heading); p.state = 'go';
+    this.street.push(p); this.root.add(p.root); return p;
+  }
+
   // ---------- negozi ----------
   enterShop(interior: Interior) {
     this.leaveShop();

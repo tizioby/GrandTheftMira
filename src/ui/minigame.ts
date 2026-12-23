@@ -1,15 +1,15 @@
-// Minigiochi a schermo, da pochi secondi: fili della centralina, taratura del trapano, trucioli da togliere, gratta e vinci.
+// Minigiochi a schermo, da pochi secondi: fili della centralina, taratura del trapano, trucioli da togliere, fili dell'accensione di un'auto, gratta e vinci.
 // Il gioco dietro non si ferma (le guardie guardano lo stesso). Disegno su un canvas solo, che gira solo mentre è aperto.
 import { icon } from './icons';
 
-export type Kind = 'fili' | 'taratura' | 'trucioli' | 'gratta';
+export type Kind = 'fili' | 'taratura' | 'trucioli' | 'accensione' | 'gratta';
 interface Game { draw(g: CanvasRenderingContext2D, dt: number): void; down?(x: number, y: number): void; move?(x: number, y: number): void; up?(x: number, y: number): void; key?(): void }
-export interface Play { done: () => void; /** errore (scintilla, colpo a vuoto) */ miss?: () => void; closed?: () => void }
+export interface Play { done: () => void; /** errore (scintilla, colpo a vuoto) */ miss?: () => void; closed?: () => void; /** quanto è vicino chi sta arrivando (0..1), nella barra in basso */ danger?: () => number }
 
 const W = 480, H = 270, PINK = '#ff2d95', LINE = 'rgba(255,255,255,.14)';
 const TITLE: Record<Kind, [string, string]> = {
   fili: ['Centralina', 'Collega i fili dello stesso colore'], taratura: ['Trapano', 'Tocca quando la tacca è sul contatto'],
-  trucioli: ['Trapano inceppato', 'Trascina via i trucioli dalla punta'], gratta: ['Gratta e vinci', 'Tre importi uguali e vinci'],
+  trucioli: ['Trapano inceppato', 'Trascina via i trucioli dalla punta'], accensione: ['Accensione', 'Unisci i due fili rosa'], gratta: ['Gratta e vinci', 'Tre importi uguali e vinci'],
 };
 const WIRES: [string, string][] = [[PINK, '▲'], ['#35d0e0', '●'], ['#ffc02d', '■'], ['#54d66a', '✚']];
 /** premi del gratta e vinci (costa SCRATCH): importo e probabilità; in media torna meno di quanto si spende */
@@ -57,7 +57,7 @@ export class MiniGames {
     this.kind = kind; this.opts = opts; this.over = false;
     const [t, s] = TITLE[kind];
     this.el.querySelector('b')!.textContent = t; this.el.querySelector('span')!.textContent = s;
-    this.game = kind === 'fili' ? this.wires(state as Wires) : kind === 'taratura' ? this.dials() : kind === 'trucioli' ? this.chips() : this.scratch(state as number);
+    this.game = kind === 'fili' ? this.wires(state as Wires) : kind === 'taratura' ? this.dials() : kind === 'trucioli' ? this.chips() : kind === 'accensione' ? this.ignition() : this.scratch(state as number);
     const k = Math.min(2, devicePixelRatio || 1); this.canvas.width = W * k; this.canvas.height = H * k;
     this.el.classList.add('on'); document.body.classList.add('mg-open');
     if (document.pointerLockElement) document.exitPointerLock();
@@ -169,6 +169,52 @@ export class MiniGames {
           g.save(); g.translate(c.x, c.y); g.rotate(c.a); g.strokeStyle = '#20232a'; g.lineWidth = 8; const curl = () => { g.beginPath(); for (let t = 0; t < 7.5; t += 0.4) g.lineTo(Math.cos(t) * c.r * (0.35 + t * 0.09), Math.sin(t) * c.r * (0.35 + t * 0.09)); g.stroke(); };
           curl(); g.strokeStyle = held === c ? '#ffe08a' : '#e3b04e'; g.lineWidth = 4.5; curl(); g.restore();
         }
+      },
+    };
+  }
+
+  // ---------- accensione: i due fili della batteria insieme, poi quello del motorino sul nodo, lasciato al momento giusto ----------
+  private ignition(): Game {
+    const X = [70, 155, 240, 325, 410], TOP = 74, J = { x: W / 2, y: 178 }, GO = [0.62, 0.86];
+    // 0 = batteria (due), 2 = motorino d'avviamento, gli altri non c'entrano; i due rosa mai vicini
+    const [a, b] = [[0, 2], [0, 3], [0, 4], [1, 3], [1, 4], [2, 4]][Math.floor(Math.random() * 6)], rest = [2, 1, 3].sort(() => Math.random() - 0.5);
+    const ws = X.map((x, i) => { const c = i === a || i === b ? 0 : rest.pop()!, y = 150 + Math.random() * 34; return { x0: x, c, hx: x, hy: y, x, y }; });
+    let held: (typeof ws)[number] | null = null, joined = false, rev = 0, spark = 0, sx = 0, sy = 0, shake = 0;
+    const hint = (t: string) => { this.el.querySelector('span')!.textContent = t; };
+    const bad = (x: number, y: number) => { spark = 0.35; sx = x; sy = y; this.opts?.miss?.(); };
+    const onJoint = () => joined && held?.c === 2 && Math.hypot(held.x - J.x, held.y - J.y) < 34;
+    return {
+      down: (x, y) => { let d = 42; held = null; for (const w of ws) { const q = Math.hypot(w.x - x, w.y - y); if (!(joined && !w.c) && q < d) { d = q; held = w; } } if (held) { held.x = x; held.y = y; } },
+      move: (x, y) => { if (held) { held.x = x; held.y = Math.max(TOP + 20, y); } },
+      up: () => {
+        const h = held; held = null; if (!h) return;
+        if (joined && h.c === 2 && Math.hypot(h.x - J.x, h.y - J.y) < 34) { if (rev >= GO[0] && rev <= GO[1]) { h.x = J.x; h.y = J.y; h.hx = J.x; h.hy = J.y; this.win(); } rev = 0; return; }
+        rev = 0;
+        if (joined) { if (Math.hypot(h.x - J.x, h.y - J.y) < 30) bad(h.x, h.y); return; }
+        const o = ws.filter((w) => w !== h).sort((p, q) => Math.hypot(p.x - h.x, p.y - h.y) - Math.hypot(q.x - h.x, q.y - h.y))[0];
+        if (Math.hypot(o.x - h.x, o.y - h.y) > 32) return;
+        if (h.c || o.c) { bad(h.x, h.y); return; }
+        joined = true; for (const w of [h, o]) { w.hx = J.x + (w.x0 < J.x ? -5 : 5); w.hy = J.y; } hint('Tieni il giallo sul nodo e lascia nel verde');
+      },
+      draw: (g, dt) => {
+        const on = !this.over && onJoint(); spark -= dt;
+        if (on) { rev += dt * (0.42 + rev * 0.35); shake += dt * 60; if (rev >= 1) { const h = held!; held = null; rev = 0; bad(J.x, J.y); h.x = h.hx; h.y = h.hy; } } else if (!this.over) rev = Math.max(0, rev - dt * 2);
+        for (const w of ws) if (w !== held) { w.x += (w.hx - w.x) * Math.min(1, dt * 14); w.y += (w.hy - w.y) * Math.min(1, dt * 14); }
+        // piantone aperto, col contagiri sopra: il dito non lo copre mai
+        g.fillStyle = '#22242b'; g.fillRect(0, 0, W, TOP - 12); g.fillStyle = '#17181d'; g.fillRect(40, TOP - 22, W - 80, 16);
+        g.fillStyle = '#0d0e11'; g.fillRect(40, 14, W - 80, 24); g.fillStyle = joined ? 'rgba(84,224,122,.55)' : 'rgba(255,255,255,.08)'; g.fillRect(40 + (W - 80) * GO[0], 14, (W - 80) * (GO[1] - GO[0]), 24);
+        const k = this.over ? 0.74 : rev; g.fillStyle = k > GO[1] ? '#ff3b4e' : k >= GO[0] ? '#54e07a' : PINK; g.fillRect(40, 20, (W - 80) * k + (on ? Math.sin(shake) * 3 : 0), 12);
+        if (joined && !this.over && !on) { g.strokeStyle = '#ffc02d'; g.lineWidth = 2; g.beginPath(); g.arc(J.x, J.y, 24 + Math.sin(performance.now() / 150) * 4, 0, 7); g.stroke(); }
+        for (const w of [...ws].sort((p, q) => +(p === held) - +(q === held))) {
+          const [c, m] = WIRES[w.c]; g.lineCap = 'round';
+          for (const [lw, col] of [[13, 'rgba(0,0,0,.55)'], [9, c], [2, 'rgba(255,255,255,.4)']] as const) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(w.x0, TOP - 14); g.bezierCurveTo(w.x0, TOP + 50, w.x, w.y - 62, w.x, w.y - 9); g.stroke(); }
+          g.strokeStyle = '#d9a45c'; g.lineWidth = 5; g.beginPath(); g.moveTo(w.x, w.y - 8); g.lineTo(w.x, w.y + 7); g.stroke();
+          g.fillStyle = c; g.font = '700 16px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(m, w.x0 + 18, TOP + 6);
+        }
+        if (joined) { g.fillStyle = '#d9a45c'; g.beginPath(); g.arc(J.x, J.y, 9, 0, 7); g.fill(); }
+        if (spark > 0 || on) { const x = on ? J.x : sx, y = on ? J.y : sy; g.strokeStyle = '#fff2b0'; g.lineWidth = 2.5; for (let i = 0; i < (on ? 5 : 11); i++) { const q = Math.random() * 6.3, r = 10 + Math.random() * (on ? 16 : 30); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(q) * r, y + Math.sin(q) * r); g.stroke(); } }
+        const d = Math.min(1, this.opts?.danger?.() ?? 0);
+        if (d > 0) { g.fillStyle = '#0d0e11'; g.fillRect(148, 246, W - 188, 10); g.fillStyle = d > 0.7 ? '#ff3b4e' : '#ffc02d'; g.fillRect(148, 246, (W - 188) * d, 10); g.fillStyle = '#c9ccd4'; g.font = '700 13px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('Proprietario', 40, 252); }
       },
     };
   }

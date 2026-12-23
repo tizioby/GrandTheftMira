@@ -15,7 +15,7 @@ Piano approvato il 22/12/2026: 34 missioni in 10 filoni, 14 con cutscene (🎬).
 
 ## Regole
 - Non toccano la storia, il debito, i Fusinati né i personaggi della trama (Nicolò, Furio, Ciodo, Elia, Guapo…). Nomi inventati. Santiago non parla mai
-- Facoltative: si ignorano, si rifiutano, si abbandonano. Personaggio che aspetta sul posto, segnalino azzurro; alcune dal telefono. Dentro un filone si sbloccano in ordine (`dopo`)
+- Facoltative: si ignorano, si rifiutano, si abbandonano. Personaggio che aspetta sul posto, segnalino azzurro; alcune dal telefono. Dentro un filone si sbloccano in ordine (`dopo`), con 10 minuti veri di attesa fra una e l'altra (decisione dell'utente)
 - 4-8 minuti, con un imprevisto o una scelta; si riprende dall'ultimo punto (`cp`). Cutscene di 15-40 s con sottotitoli, saltabili. Niente audio
 - Premio: soldi e qualcosa di unico
 - Personaggi = corpi dei passanti con aspetto fisso (nel `cast` del JSON: riusare quello di Wanda e Tullio). Ogni missione nuova va anche in `secondarie` di `public/missions/index.json`: così compare in Cheat → Missioni

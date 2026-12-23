@@ -42,7 +42,7 @@ test('missione «L\'ultima corsa»: dai Cheat al regalo, con la foto e il treno'
   await skip(page); await pick(page, 1); await skip(page);
   await page.waitForFunction(() => !(window as any).__gtm.three.missions.active, null, { timeout: 60000 });
   await expect(page.locator('.mi-card.done')).toContainText('La Rondine di Aldo');
-  expect(await page.evaluate(() => { const t = (window as any).__gtm.three; return [t.story.has('s01'), t.santiago.money, t.fleet.street[0].model.id, t.missions.open.some((e: any) => e.id === 's02')]; })).toEqual([true, 350, 'rondine-aldo', true]);
+  expect(await page.evaluate(() => { const t = (window as any).__gtm.three; return [t.story.has('s01'), t.santiago.money, t.fleet.street[0].model.id, t.missions.open.some((e: any) => e.id === 's02')]; })).toEqual([true, 350, 'rondine-aldo', false]); // la prossima di Wanda dopo 10 minuti (minigiochi.spec)
   expect(errors).toEqual([]);
 });
 
