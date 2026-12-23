@@ -21,6 +21,7 @@ import { RoomNav, type Deck } from './roomnav';
 import { WheelPool, type Car } from '../vehicle/car';
 import { estateById } from './estate';
 import { HOMES } from './homes';
+import { STYLES, styleOf, type Style } from '../player/catalog';
 
 const WALL = 0.3;
 export type PointId = 'frigo' | 'armadio' | 'letto' | 'sigarette' | 'armi' | 'vestiti' | 'capelli' | 'trapano' | 'caveau' | 'gioielli' | 'centralina' | 'negozio' | 'auto';
@@ -72,6 +73,18 @@ const STANDING: Record<string, string[]> = {
 };
 /** banche e gioiellerie: pareti sobrie */
 const RICH: [string, string | null][] = [['#e9e4d8', '#4a3324'], ['#dfe3e2', '#2f3d4a'], ['#ece2cf', '#5a3030'], ['#e2ddd0', '#2f4a3d']];
+/** negozi di vestiti: ogni stile ha pareti, pavimento, luci e mobili suoi */
+const CLOTHES: Record<Style, { walls: [string, string | null][]; floors: FloorKind[]; accent: string; light: number; lamps: string[]; stand: string[]; hang: string[]; tops: string[] }> = {
+  elegante: { walls: [['#e6dfd0', '#2b2620'], ['#d8d2c8', '#1f2a3a']], floors: ['parquet'], accent: '#e8cf8e', light: 0xffe2b8, lamps: ['Chandelier_02'], stand: ['ArmChair_01', 'sofa_02', 'GothicCabinet_01', 'vintage_grandfather_clock_01', 'drawer_cabinet', 'pottedPlant'], hang: ['ornate_mirror_01', 'fancy_picture_frame_01', 'lampWall'], tops: ['brass_vase_02', 'books', 'antique_ceramic_vase_01'] },
+  strada: { walls: [['#3a3b40', '#1c1c20'], ['#54565c', '#26262a']], floors: ['cemento'], accent: '#ff2d95', light: 0xf4f1ff, lamps: ['lampSquareCeiling'], stand: ['speaker', 'speaker', 'cardboardBoxClosed', 'plastic_crate_02', 'lampSquareFloor'], hang: ['dartboard', 'wall_clock'], tops: ['books', 'ceramic_vase_03'] },
+  sport: { walls: [['#eef1f4', '#1448a8'], ['#e8ecef', '#c8301c']], floors: ['gres'], accent: '#4cc9f0', light: 0xf4f7ff, lamps: ['lampSquareCeiling'], stand: ['cardboardBoxClosed', 'plastic_crate_02', 'pottedPlant', 'speaker'], hang: ['wall_clock', 'dartboard'], tops: ['books', 'potted_plant_04'] },
+  lavoro: { walls: [['#b8a78a', '#4a3a28'], ['#a8a890', '#3c4a2c']], floors: ['cemento', 'parquet'], accent: '#ffb02e', light: 0xffd6a0, lamps: ['lantern_chandelier_01', 'ceiling_fan'], stand: ['wooden_crate_01', 'metal_toolbox', 'Barrel_01', 'wine_barrel_01', 'hand_truck', 'wooden_military_crate'], hang: ['bull_head', 'wall_clock', 'kite_shield'], tops: ['metal_toolbox', 'books'] },
+  retro: { walls: [['#e0b878', '#7a3a1c'], ['#c9d0a0', '#6a4a2a'], ['#e8c4a0', '#3f6a6a']], floors: ['parquet', 'scacchi'], accent: '#ff9a3d', light: 0xffd6a0, lamps: ['lantern_chandelier_01', 'Chandelier_02'], stand: ['vintage_suitcase', 'painted_wooden_cabinet_02', 'ArmChair_01', 'vintage_grandfather_clock_01', 'GothicCabinet_01', 'Ottoman_01'], hang: ['vintage_telephone_wall_clock', 'fancy_picture_frame_01', 'ornate_mirror_01', 'bull_head'], tops: ['vintage_suitcase', 'books', 'antique_ceramic_vase_01'] },
+  mare: { walls: [['#e6f4f4', '#2aa0ac'], ['#fdf3dc', '#3ab0c0']], floors: ['parquet', 'piastrelle'], accent: '#3ddcd0', light: 0xfff6e0, lamps: ['ceiling_fan', 'modern_ceiling_lamp_01'], stand: ['pottedPlant', 'pottedPlant', 'plastic_crate_02', 'wooden_crate_01'], hang: ['wall_clock', 'fancy_picture_frame_01'], tops: ['potted_plant_04', 'ceramic_vase_01'] },
+  scarpe: { walls: [['#f0e6d6', '#5a1420'], ['#e4ddd2', '#3a2a24']], floors: ['parquet', 'terrazzo'], accent: '#ff8a6a', light: 0xffe2b8, lamps: ['modern_ceiling_lamp_01'], stand: ['Ottoman_01', 'cardboardBoxClosed', 'ArmChair_01', 'pottedPlant', 'cardboardBoxOpen'], hang: ['ornate_mirror_01', 'wall_clock', 'lampWall'], tops: ['books', 'ceramic_vase_01'] },
+  casa: { walls: [['#f6dfe4', '#b86a8a'], ['#ece0f0', '#8a6aa8']], floors: ['parquet', 'terrazzo'], accent: '#ffa8c8', light: 0xffe8e0, lamps: ['Chandelier_02', 'modern_ceiling_lamp_01'], stand: ['drawer_cabinet', 'Ottoman_01', 'sofa_02', 'lampSquareFloor', 'pottedPlant'], hang: ['ornate_mirror_01', 'lampWall', 'fancy_picture_frame_01'], tops: ['ceramic_vase_01', 'potted_plant_04'] },
+  outlet: { walls: [['#f4f1ea', '#c8301c'], ['#f8f0c8', '#c8301c']], floors: ['gres', 'cemento'], accent: '#ffe94a', light: 0xf4f7ff, lamps: ['lampSquareCeiling'], stand: ['cardboardBoxOpen', 'cardboardBoxClosed', 'cardboardBoxClosed', 'hand_truck', 'plastic_crate_02'], hang: ['wall_clock'], tops: ['books'] },
+};
 /** cose da appendere */
 const HANGING: Record<string, string[]> = {
   bar: ['dartboard', 'wall_clock', 'fancy_picture_frame_01', 'vintage_telephone_wall_clock', 'ornate_mirror_01', 'bull_head', 'lampWall'],
@@ -242,31 +255,32 @@ export class Interior implements Collider {
       this.placeSpots(rnd, 40);
       return;
     }
+    const cs = shop.shop.t === 'vestiti' ? CLOTHES[styleOf(shop.shop)] : null;
     const t = shop.shop.t, [w0, w1, d0, d1] = SIZES[t] ?? SIZES.negozio;
     this.reset(w0 + rnd() * (w1 - w0), d0 + rnd() * (d1 - d0), 3.5, 2.5);
-    const [wall, low] = pickOf(isRich(t) ? RICH : t === 'armeria' ? [['#cdbf9f', '#4a3324'], ['#b9b39c', '#39422f'], ['#c7b299', '#2e2a28']] as [string, string][] : WALLS, rnd);
-    const floor = pickOf(FLOORS[t] ?? (['terrazzo', 'parquet', 'piastrelle', 'scacchi'] as FloorKind[]), rnd);
-    const theme: Theme = { wall, low, floor, tint: pickOf(TINTS[floor], rnd), accent: pickOf(ACCENTS, rnd), light: pickOf([0xffe2b8, 0xffd6a0, 0xfff0dc, 0xf4f1ff], rnd) };
+    const [wall, low] = pickOf(cs ? cs.walls : isRich(t) ? RICH : t === 'armeria' ? [['#cdbf9f', '#4a3324'], ['#b9b39c', '#39422f'], ['#c7b299', '#2e2a28']] as [string, string][] : WALLS, rnd);
+    const floor = pickOf(cs ? cs.floors : FLOORS[t] ?? (['terrazzo', 'parquet', 'piastrelle', 'scacchi'] as FloorKind[]), rnd);
+    const theme: Theme = { wall, low, floor, tint: pickOf(TINTS[floor], rnd), accent: cs ? cs.accent : pickOf(ACCENTS, rnd), light: cs ? cs.light : pickOf([0xffe2b8, 0xffd6a0, 0xfff0dc, 0xf4f1ff], rnd) };
     this.shell(shop, theme, true);
     this.keepClear(-1.2, this.d / 2 - 2.8, 1.2, this.d / 2);
     this.mirrored = rnd() < 0.5;
-    this.sign(name || t, theme.accent, t === 'banca' ? -this.d / 2 + 4.4 : -this.d / 2);
+    this.sign(name || (cs ? STYLES[styleOf(shop.shop)].title : t), theme.accent, t === 'banca' ? -this.d / 2 + 4.4 : -this.d / 2);
     if (t === 'banca') this.bank(wall);
     else if (t === 'gioielleria') this.jeweller(rnd);
     else if (t === 'bar') this.bar(rnd);
     else if (t === 'ristorante') this.restaurant(rnd);
     else if (t === 'lavanderia') this.laundry(rnd);
-    else if (t === 'vestiti') this.clothes(rnd);
+    else if (t === 'vestiti') this.clothes(rnd, styleOf(shop.shop));
     else if (t === 'parrucchiere') this.salon(rnd);
     else if (t === 'armeria') this.gunShop(rnd);
     else this.general(t, name, rnd);
-    this.lamps(t, rnd);
+    this.lampSet = cs?.lamps ?? null; this.lamps(t, rnd);
     // decorazioni sparse, dove resta posto
     this.f('trashcan', -this.w / 2 + 0.4, this.d / 2 - 0.45);
     this.f('pottedPlant', this.w / 2 - 0.45, this.d / 2 - 0.5);
-    this.hang(HANGING[t] ?? HANG_ALL, 5 + Math.floor(rnd() * 4), rnd);
+    this.hang(cs?.hang ?? HANGING[t] ?? HANG_ALL, 5 + Math.floor(rnd() * 4), rnd);
     if (!isRich(t)) this.hangPosters(4 + Math.floor(rnd() * 4), theme.accent, rnd);
-    this.stand(STANDING[t] ?? STANDING.negozio, (isRich(t) ? 4 : 8) + Math.floor(rnd() * 5), rnd);
+    this.stand(cs?.stand ?? STANDING[t] ?? STANDING.negozio, (isRich(t) ? 4 : 8) + Math.floor(rnd() * 5), rnd);
     this.recolor(rnd);
     this.bake();
     if (this.mirrored) this.flip();
@@ -587,7 +601,7 @@ export class Interior implements Collider {
   }
   /** lampade al soffitto in griglia */
   lamps(t: string, rnd: Rnd) {
-    const name = pickOf(LAMPS[t] ?? ['lampSquareCeiling', 'modern_ceiling_lamp_01', 'lampSquareCeiling'], rnd), s = this.size(name);
+    const name = pickOf(this.lampSet ?? LAMPS[t] ?? ['lampSquareCeiling', 'modern_ceiling_lamp_01', 'lampSquareCeiling'], rnd), s = this.size(name);
     const flat = s.y < 0.3, nx = flat && this.w > 12 ? 3 : 2, nz = Math.max(2, Math.round(this.d / (flat ? 3.5 : 5)));
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) this.f(name, this.w * ((i + 0.5) / nx - 0.5), this.d * ((j + 0.5) / nz - 0.5), 0, { y: this.h - s.y });
   }
@@ -788,20 +802,28 @@ export class Interior implements Collider {
     for (const [x, c] of [[-0.5, 0xd86a5a], [0.3, 0x5a8fc4], [1.2, 0xe8e2d6], [1.7, 0x6da06a]]) for (let k = 0; k < 3; k++) this.box(x + 0.02 * k, top + k * 0.06, -1.6 + 0.02 * k, 0.42, 0.055, 0.34, c, false);
     for (const z of [0.5, 1.4]) { this.box(-1.2, 0.4, z, 2.2, 0.07, 0.42, 0x3a9ac4); for (const q of [-0.9, 0.9]) this.box(-1.2 + q, 0, z, 0.07, 0.4, 0.36, 0x2c3035, false); }
   }
+  private lampSet: string[] | null = null;
   /** abbigliamento: stender con i vestiti appesi, specchio, cassa */
-  private clothes(rnd: Rnd) {
+  private clothes(rnd: Rnd, style: Style) {
     const hd = this.d / 2, hw = this.w / 2, back = this.placeCheckout(rnd), mz = rnd() * 1.6 - 0.8;
     this.mirror(hw, mz, -1, 0.3, 1.1, 2.0);
     this.f('rugRound', hw - 1.2, mz, 0, { solid: false });
     this.point('vestiti', hw - 1.3, mz, 'Prova');
     for (const z of [mz - 1.3, mz + 1.3]) this.f('coatRackStanding', hw - 0.4, z);
+    if (style === 'scarpe') { // scatole alle pareti, scaffali bassi in mezzo e sedute per provare
+      const box = [0x6b2430, 0xc8bca8, 0x2f2c2a][Math.floor(rnd() * 3)];
+      this.unit(-hw, -0.5, Math.PI / 2, () => this.shelves(0, 0.1, this.d - 6, 'box', rnd, 0.4, 5, box));
+      for (let z = -hd + (back ? 4.2 : 2.6); z <= hd - 4.4; z += 2.6) { this.unit(-0.6, z, 0, () => this.gondola(this.w - 7, 'box', rnd, box, 1.15)); this.f('Ottoman_01', hw - 2.9, z + 1.1); }
+      if (!back) this.unit(0, -hd, 0, () => this.shelves(0, 0.1, this.w - 3, 'box', rnd, 0.4, 5, box));
+      return;
+    }
     // stender lungo la parete, poi in mezzo: file dritte o di traverso
     this.rack(-hw + 0.45, 0, this.d - 6, rnd);
     const z0 = -hd + (back ? 4 : 2.2), z1 = hd - 4.2;
     if (rnd() < 0.5) for (let x = -hw + 2.6; x < hw - 2.6; x += 2.1) this.rack(x, (z0 + z1) / 2, z1 - z0, rnd);
     else for (let z = z0 + 0.4; z <= z1; z += 2.0) this.unit(-0.5, z, Math.PI / 2, () => this.rack(0, 0, this.w - 6.2, rnd));
     if (!back) this.unit(0, -hd, 0, () => this.shelves(0, 0.1, this.w - 3, 'box', rnd, 0.5, 4, pickOf([0x6b4a30, 0xd8d3c9, 0x2f2c2a], rnd)));
-    this.displays(20, [-hw + 1.2, -hd + 1.5, hw - 1.2, hd - 1.5], ['vintage_suitcase', 'ceramic_vase_01', 'books', 'antique_ceramic_vase_01', 'potted_plant_04'], 2, rnd);
+    this.displays(20, [-hw + 1.2, -hd + 1.5, hw - 1.2, hd - 1.5], CLOTHES[style].tops, 2, rnd);
   }
   /** specchio sulla parete laterale (x = wx, lato verso dir): cornice scura e lastra lucida */
   private mirror(wx: number, z: number, dir: number, y: number, w: number, h: number) {

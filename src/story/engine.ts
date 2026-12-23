@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { Car } from '../vehicle/car';
 import { modelById } from '../vehicle/models';
+import { COSTUMES } from '../player/catalog';
+import { closet } from '../player/closet';
 import { Hunt } from '../npc/hunt';
 import { Geese } from '../npc/geese';
 import { Watch } from '../npc/watch';
@@ -39,7 +41,9 @@ export interface MissionHost {
   cash(n: number, why: string): void;
   toast(t: string): void;
   /** regala un'auto a Santiago accanto a (x, z); falso se non ha posto */
-  give(model: string, paint: number, at: Stop): boolean;
+  give(model: string, paint: number, at: Stop, mine: Car | null): boolean;
+  /** Nicolò la tiene da parte, o non più */
+  hold(model: string, paint: number): void; drop(model: string): void;
   /** comincia o finisce una scena: interfaccia spenta, armi via */
   cine(on: boolean): void;
   /** gira la visuale verso (x, z) */
@@ -268,7 +272,7 @@ export class Missions {
     this.h.people.board(p, c.root, new THREE.Vector3(-c.seat.x, c.seat.y, c.seat.z - (where === 'dietro' ? 0.92 : 0))); this.riders.set(k, c);
   }
   private clearFoes(gone: boolean) {
-    for (const car of this.foes) { car.boost = 1; if (gone) this.h.vehicles.remove(car); else { car.controlled = false; car.keep = false; this.h.vehicles.adopt(car); } }
+    for (const car of this.foes) { car.boost = 1; if (car.owned) car.controlled = car.keep = false; else if (gone) this.h.vehicles.remove(car); else { car.controlled = false; car.keep = false; this.h.vehicles.adopt(car); } }
     this.rivals = []; this.chasers = []; this.hunt = null; this.bales?.dispose(); this.bales = null; this.chaseOn = false; this.line = null;
   }
   private clearThings() { this.clue?.removeFromParent(); this.clue = null; this.geese?.dispose(); this.geese = null; }
@@ -283,12 +287,19 @@ export class Missions {
     this.run++; this.hold = false; this.endScene(); this.clearFoes(gone); this.clearThings(); this.clearPen(); this.clearStage(); this.clearProps(); this.endTail();
     for (const k of [...this.cast.keys()]) this.offActor(k, gone || this.riders.has(k));
     for (const c of this.cars.values()) if (c !== this.h.car() && gone && !c.owned) this.h.vehicles.remove(c); else c.keep = false;
-    this.cars.clear(); this.riders.clear(); this.m = null; this.talk = null; this.clock = null; this.wheel = '';
+    this.cars.clear(); this.riders.clear(); this.m = null; this.talk = null; this.clock = null; this.wheel = ''; this.clearOnly();
     this.beacon.at(null); this.h.map.clearWaypoint(); this.ui.clear(); this.marks();
   }
   private leave() { this.quiet = this.list.find((e) => e.id === this.m?.id) ?? null; this.stop(false); }
   abort() { if (this.m) { this.leave(); this.h.toast('Missione abbandonata'); } }
-  private finish() {
+  /** le auto esclusive delle missioni non restano in giro: o sono di Santiago, o spariscono */
+  private clearOnly() {
+    for (const c of [...this.h.vehicles.cars]) if (c.model.only && !c.owned) {
+      if (c === this.h.car()) { const p = c.exitPoint(1); this.h.onFoot(p.x, p.z, c.heading); }
+      this.h.vehicles.remove(c);
+    }
+  }
+  private async finish() {
     const m = this.m!, P = m.pay, rows: [string, string][] = [];
     let n = P.base; for (const [k, v] of Object.entries(P.if ?? {})) if (this.flags.has(k)) n += v;
     if (P.byMeter) n += Math.round((P.byMeter * this.meter) / 1000) * 10;
@@ -297,12 +308,24 @@ export class Missions {
     if (n) { this.h.cash(n, m.titolo); rows.push(['Guadagno', eur(n)]); }
     const g = m.gift;
     if (g?.k === 'nota') rows.push(['In più', g.text]);
+    // costume in premio (catalog.ts): resta nell'armadio
+    const cos = COSTUMES.find((c) => c.mission === m.id);
+    if (cos && closet.give(cos.id)) rows.push(['Costume nell\'armadio', cos.name]);
+    let ask = false;
     if (g?.k === 'auto' && (!g.if || this.flags.has(g.if))) {
-      const last = this.cars.get(this.wheel), s = last ? { x: last.pos.x, z: last.pos.z, h: last.heading } : Object.values(m.stops)[0];
-      if (this.h.give(g.model, g.paint, s)) rows.push(['Regalo', g.text]); else { this.h.cash(g.cash, 'Regalo venduto'); rows.push(['Regalo venduto (non hai posto)', eur(g.cash)]); }
+      const mine = this.h.vehicles.cars.find((c) => c.model.id === g.model && !c.owned) ?? null;
+      const last = mine ?? this.cars.get(this.wheel), s = last ? { x: last.pos.x, z: last.pos.z, h: last.heading } : Object.values(m.stops)[0];
+      if (this.h.give(g.model, g.paint, s, mine)) rows.push(['Regalo', g.text]);
+      // senza posto: intanto la prende Nicolò (così non si perde nemmeno chiudendo il gioco), poi si sceglie
+      else { ask = true; this.h.hold(g.model, g.paint); }
     }
     const end = Object.entries(m.end).find(([k]) => this.flags.has(k))?.[1] ?? m.end.sempre;
     this.h.story.finish(m.id); this.stop(false);
+    if (ask && g?.k === 'auto') {
+      const run = this.run, o = await this.ui.choose(`${g.text}: non hai posto dove metterla`, [{ label: 'Falla tenere a Nicolò', sub: 'non la usi finché non compri un garage: poi la trovi lì', set: 'tieni' }, { label: 'Vendila', sub: eur(g.cash), set: 'vendi' }], Infinity);
+      if (o.set === 'vendi') { this.h.drop(g.model); this.h.cash(g.cash, 'Regalo venduto'); rows.push(['Regalo venduto', eur(g.cash)]); } else rows.push(['Da Nicolò', g.text]);
+      if (run !== this.run) return;
+    }
     this.ui.title(end ?? 'Missione compiuta', m.titolo, rows.length ? rows : [['Guadagno', 'niente']], 7);
   }
   /** persa: si riprende dall'ultimo punto, o si lascia */
@@ -356,7 +379,7 @@ export class Missions {
   private advance() {
     const m = this.m!; this.i++;
     while (this.i < m.steps.length && !this.ok(m.steps[this.i])) this.i++;
-    if (this.i >= m.steps.length) { this.finish(); return; }
+    if (this.i >= m.steps.length) { void this.finish(); return; }
     this.enter();
   }
   private enter() {
@@ -700,10 +723,15 @@ export class Missions {
       k.controlled = k.keep = true; k.place(q.x, q.z, at.h); this.rivals.push(new Racer(k, this.line, o.side < -2 ? -1.6 : 1.6));
     }
     this.sweep(at.x, at.z, 5); c.place(at.x, at.z, at.h);
+    // chi assiste alla partenza sta sul marciapiede, non davanti alle auto
+    for (const [k, p] of this.cast) if (!this.riders.has(k)) {
+      const dx = p.pos.x - at.x, dz = p.pos.z - at.z, f = dx * a + dz * b, side = dz * a - dx * b;
+      if (f > -3 && f < 45 && side > -7 && side < 2.6) { const q = local(at, 3.4, f); p.place(q.x, q.z, at.h - Math.PI / 2); p.goal = null; }
+    }
     // griglia sgombra: via le auto parcheggiate davanti
     for (let f = 4; f <= 28; f += 6) for (const side of [0, -4.2]) { const q = local(at, side, f), V = this.h.vehicles; for (let k; (k = V.nearestParked(q.x, q.z, 3)); ) V.remove(V.takeParked(k.props, k.i)); }
     this.go = 4; this.showGate(); this.hold = false; this.stepT = 0;
-    this.h.map.waypoint = { x: to.x, z: to.z, label: 'Traguardo' }; this.h.map.route = this.line.p.flatMap((q) => [q.x, q.z]);
+    this.h.map.setLine(to.x, to.z, 'Traguardo', this.line.p.flatMap((q) => [q.x, q.z]));
   }
   /** conto alla rovescia */
   private go = 0;

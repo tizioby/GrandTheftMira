@@ -3,7 +3,9 @@
 import type { StoreMenu, StoreRow } from './store';
 import { WEAPONS, CATEGORIES, PRICES, gunSvg, weaponBars, type Weapons } from '../player/weapons';
 import { DRILL_PRICE, buyDrill, hasDrill } from '../npc/heist';
-import { HAIRS, TOPS, LEGS, SHOES, COLORS, type Look } from '../player/outfit';
+import { HAIRS, COLORS, type Look } from '../player/outfit';
+import { STYLES, stock, type Garment, type Slot, type Style } from '../player/catalog';
+import { closet } from '../player/closet';
 
 type Wardrobe = { look: Look; set(change: Partial<Look>): void };
 
@@ -51,17 +53,30 @@ function clothesPage<K extends keyof Look>(store: StoreMenu, w: Wardrobe, title:
   })), () => { if (w.look[key] !== bought) w.set({ [key]: bought } as Partial<Look>); });
 }
 
-export function openVestiti(store: StoreMenu, w: Wardrobe, name: string) {
-  const items = (list: { id: string; name: string }[]) => list.filter((i) => i.id !== 'none').map((i) => ({ v: i.id, label: i.name }));
-  const colors = (list: string[]) => list.map((c, i) => ({ v: c, label: `Colore ${i + 1}`, swatch: c }));
-  store.show(name, 'Abbigliamento', () => [
-    { label: 'Sopra', sub: TOPS.find((t) => t.id === w.look.top)?.name, act: () => clothesPage(store, w, 'Sopra', 'top', items(TOPS), 60) },
-    { label: 'Colore sopra', swatch: w.look.topColor, act: () => clothesPage(store, w, 'Colore sopra', 'topColor', colors(COLORS.top), 20) },
-    { label: 'Pantaloni', sub: LEGS.find((t) => t.id === w.look.legs)?.name, act: () => clothesPage(store, w, 'Pantaloni', 'legs', items(LEGS), 50) },
-    { label: 'Colore pantaloni', swatch: w.look.legsColor, act: () => clothesPage(store, w, 'Colore pantaloni', 'legsColor', colors(COLORS.legs), 20) },
-    { label: 'Scarpe', sub: SHOES.find((t) => t.id === w.look.shoes)?.name, act: () => clothesPage(store, w, 'Scarpe', 'shoes', items(SHOES), 70) },
-    { label: 'Colore scarpe', swatch: w.look.shoesColor, act: () => clothesPage(store, w, 'Colore scarpe', 'shoesColor', colors(COLORS.shoes), 20) },
-  ], true);
+const PART: Record<Slot, string> = { top: 'Sopra', legs: 'Pantaloni', shoes: 'Scarpe', hat: 'Cappelli', face: 'Occhiali e viso', back: 'Zaini e borse' };
+type Dresser = Wardrobe & { preview(change: Partial<Look>): void };
+/** negozio di vestiti: vende solo i capi del suo stile (catalog.ts). Un capo comprato è per sempre, in tutti i suoi colori */
+export function openVestiti(store: StoreMenu, w: Dresser, name: string, style: Style) {
+  const st = STYLES[style], goods = stock(style);
+  const dress = (it: Garment, c = it.colors[0]) => ({ [it.slot]: it.id, [`${it.slot}Color`]: c }) as Partial<Look>;
+  const list = (slot: Slot) => {
+    const all = goods.filter((g) => g.it.slot === slot), col = `${slot}Color` as const;
+    let kept = { [slot]: w.look[slot], [col]: w.look[col] } as Partial<Look>;
+    const keep = (it: Garment, c?: string) => { kept = dress(it, c); w.set(kept); };
+    const colors = (it: Garment) => { if (it.colors.length > 1) store.push(it.name, () => it.colors.map((c, i): StoreRow => ({ label: `Colore ${i + 1}`, swatch: c, owned: kept[col] === c, hover: () => w.preview(dress(it, c)), act: () => { keep(it, c); store.back(); } })), () => w.set(kept)); };
+    store.push(PART[slot], () => all.map(({ it, price }): StoreRow => ({
+      label: it.name, swatch: it.colors[0], sub: it.colors.length > 1 ? `${it.colors.length} colori` : undefined, price, owned: closet.has(it),
+      hover: () => w.preview(dress(it)),
+      act: () => {
+        if (!closet.has(it)) { if (!store.pay(price)) return; closet.add(it); store.flash(`Comprato: ${it.name}`); }
+        keep(it); colors(it);
+      },
+    })), () => w.set(kept));
+  };
+  store.show(name, st.title, () => (Object.keys(PART) as Slot[]).filter((s) => goods.some((g) => g.it.slot === s)).map((s): StoreRow => {
+    const all = goods.filter((g) => g.it.slot === s), mine = all.filter((g) => closet.has(g.it)).length;
+    return { label: PART[s], sub: `${all.length} capi${mine ? `, ${mine} già tuoi` : ''}`, act: () => list(s) };
+  }), true);
 }
 
 export function openParrucchiere(store: StoreMenu, w: Wardrobe, name: string) {

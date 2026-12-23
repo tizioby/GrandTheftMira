@@ -72,7 +72,7 @@
    "paint": 15921904
   },
   "corsara": {
-   "model": "corsara",
+   "model": "corsara-rocco",
    "paint": 12845068
   },
   "nove": {
@@ -340,7 +340,7 @@
     {
      "id": "corsara",
      "who": "rocco",
-     "model": "corsara",
+     "model": "corsara-rocco",
      "paint": 12845068,
      "side": -4.2,
      "max": 41
@@ -673,7 +673,7 @@
  },
  "gift": {
   "k": "auto",
-  "model": "corsara",
+  "model": "corsara-rocco",
   "paint": 12845068,
   "text": "La Corsini Corsara di Rocco",
   "cash": 12000,

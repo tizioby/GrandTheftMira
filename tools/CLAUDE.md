@@ -8,4 +8,5 @@
 - `node tools/build-npc.ts` → corpi dei passanti (`npc_m.glb`, `npc_f.glb`) dallo stesso pacchetto, con viso del modello; parti comuni in `tools/rig.ts`
 - `npx gltf-transform meshopt in.glb public/assets/models/out.glb` → comprime un modello
 - `node tools/icons.ts` → icone della PWA e loghi da `data/logo.jpg` (`logo-dark.webp` trasparente con la scritta rosa, per caricamento e menu)
-- `node tools/photos.ts [auto|case]` → foto del telefono (`telefono-auto.webp` nell'ordine di `PARKED`, `telefono-case.webp` nell'ordine di `ESTATES`), col server di sviluppo acceso: da rifare se cambiano auto o immobili
+- `node tools/photos.ts [auto|case]` → foto del telefono (`telefono-auto.webp` nell'ordine di `PARKED` + `EXCLUSIVE`, `telefono-case.webp` nell'ordine di `ESTATES`), col server di sviluppo acceso: da rifare se cambiano auto o immobili
+- `tools/nav.ts` rete stradale del navigatore (`public/map/nav.json`), fatta durante `npm run map`

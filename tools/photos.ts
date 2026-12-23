@@ -16,8 +16,8 @@ const sheet = async (shots: string[], cols: number, name: string) => {
 };
 if (what !== 'case') {
   const shots = await pg.evaluate(async () => {
-    const { PARKED } = await import('/src/vehicle/models.ts' as string), { shownPaint } = await import('/src/vehicle/prices.ts' as string), g = (window as any).__gtm.three, out: string[] = [];
-    for (const m of PARKED) { const c = document.createElement('canvas'); c.width = 640; c.height = 360; g.carPhoto.shoot(g.renderer, m, shownPaint(m), c); out.push(c.toDataURL('image/png')); await new Promise((r) => setTimeout(r, 30)); }
+    const { PARKED, EXCLUSIVE } = await import('/src/vehicle/models.ts' as string), { shownPaint } = await import('/src/vehicle/prices.ts' as string), g = (window as any).__gtm.three, out: string[] = [];
+    for (const m of [...PARKED, ...EXCLUSIVE]) { const c = document.createElement('canvas'); c.width = 640; c.height = 360; g.carPhoto.shoot(g.renderer, m, shownPaint(m), c); out.push(c.toDataURL('image/png')); await new Promise((r) => setTimeout(r, 30)); }
     return out;
   });
   await sheet(shots, 4, 'telefono-auto');

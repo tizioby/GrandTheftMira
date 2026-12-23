@@ -9,6 +9,7 @@ import { buildCemeteries } from './cemeteries.ts';
 import { buildSports } from './sports.ts';
 import { buildServices } from './services.ts';
 import { buildCountry, type Land, type RoadWay } from './country.ts';
+import { buildNav } from './nav.ts';
 
 const CHUNK = 100;
 const ORIGIN_NAME = 'Piazza Nove Martiri'; // centro di Mira, sul Naviglio
@@ -388,6 +389,8 @@ try {
   }
 } catch (e) { console.warn('niente negozi:', (e as Error).message); }
 console.log(`negozi agganciati: ${ns}`);
+// negozi senza nome di Mira che diventano negozi di vestiti, uno per stile (lo stile viene dal nome: src/player/catalog.ts)
+for (const [x, z, n] of [[-117, -151, 'Brenta Strada'], [1320, -705, 'Sport Riviera'], [1790, -971, 'Vele e Costumi'], [1846, -901, 'La Soffitta'], [2966, -1424, 'Sartoria Bandiera']] as [number, number, string][]) for (const c of chunks.values()) for (const b of c.buildings) for (const s of [b.s, ...(b.ss ?? [])]) if (s?.t === 'negozio' && Math.hypot(s.x - x, s.z - z) < 3) { s.t = 'vestiti'; s.n = n; }
 
 // ---------- banche e gioiellerie ----------
 // Nomi inventati (niente marchi veri da rapinare). Dove c'è già un negozio adatto cambia tipo; nei centri si sceglie
@@ -493,3 +496,6 @@ console.log(`${regions.size} regioni`);
 writeFileSync('public/map/index.json', JSON.stringify({ origin: { lat: lat0, lon: lon0, name: ORIGIN_NAME }, chunk: CHUNK, region: REGION, bounds: BOUNDS.map((v) => Math.round(v)), chunks: keys }));
 const tot = (f: keyof Chunk) => keys.reduce((s, k) => s + chunks.get(k)![f].length, 0);
 console.log(`scritti ${keys.length} chunk: ${nb} edifici, ${nr} strade, ${tot('water')} acqua, ${tot('areas')} aree di suolo, ${tot('rails')} binari`);
+
+// ---------- navigatore ----------
+buildNav(ways.values(), proj, inRegion);

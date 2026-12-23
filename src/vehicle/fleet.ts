@@ -6,13 +6,17 @@ import type { Vehicles } from './traffic';
 import { estateById, type Estates } from '../world/estate';
 
 /** auto salvata: in strada (x, z, h) o in un garage (g, posto s) */
-export interface Saved { id: string; paint: number; mods: Mods | null; x: number; z: number; h: number; g?: string; s?: number }
+export interface Saved { id: string; paint: number; mods: Mods | null; x: number; z: number; h: number; g?: string; s?: number; /** la tiene Nicolò finché non c'è un garage */ n?: 1 }
 const KEY = 'gtm-auto', OLD = 'gtm-mycar';
 
 export class Fleet {
   /** in strada, l'ultima usata in fondo */
   street: Car[] = [];
   parked: Saved[] = [];
+  /** esclusive senza posto, da Nicolò: non si usano, vanno da sole nel primo garage comprato */
+  held: Saved[] = [];
+  /** avvisa che un'auto sta per sparire (chi è a bordo scende) */
+  leaving: (c: Car) => void = () => {};
   constructor(private vehicles: Vehicles, private estates: Estates) {
     let list: Saved[] = [];
     try {
@@ -20,14 +24,15 @@ export class Fleet {
       if (Array.isArray(d)) list = d.filter((c) => c && modelById(c.id));
     } catch { /* salvataggio rovinato: si ignora */ }
     for (const d of list) {
-      if (d.g && estates.has(d.g)) this.parked.push(d);
+      if (d.n) this.held.push(d);
+      else if (d.g && estates.has(d.g)) this.parked.push(d);
       else this.out(d, d.x, d.z, d.h);
     }
     if (localStorage.getItem(OLD)) { localStorage.removeItem(OLD); this.save(); }
   }
   save() {
     const s = this.street.map((c): Saved => ({ id: c.model.id, paint: c.basePaint, mods: c.mods, x: c.pos.x, z: c.pos.z, h: c.heading }));
-    localStorage.setItem(KEY, JSON.stringify([...s, ...this.parked]));
+    localStorage.setItem(KEY, JSON.stringify([...s, ...this.parked, ...this.held]));
   }
   get size() { return this.street.length + this.parked.length; }
   /** una in strada più i posti nei garage */
@@ -45,8 +50,27 @@ export class Fleet {
   /** un'auto vera diventa di Santiago; se non c'è posto, quella più vecchia in strada non lo è più */
   adopt(c: Car) {
     const o = this.outgoing;
-    if (o) { o.owned = false; this.street = this.street.filter((q) => q !== o); }
+    if (o) {
+      this.street = this.street.filter((q) => q !== o);
+      // le esclusive non si perdono: passano a Nicolò
+      if (o.model.only) { this.leaving(o); this.held.push({ id: o.model.id, paint: o.basePaint, mods: o.mods, x: 0, z: 0, h: 0, n: 1 }); this.vehicles.remove(o); }
+      o.owned = false;
+    }
     c.owned = true; this.street.push(c); this.save();
+  }
+  /** Nicolò la tiene da parte */
+  hold(id: string, paint: number) { this.held.push({ id, paint, mods: null, x: 0, z: 0, h: 0, n: 1 }); this.save(); }
+  /** venduta: via dall'elenco di Nicolò */
+  drop(id: string) { const i = this.held.findIndex((c) => c.id === id); if (i >= 0) this.held.splice(i, 1); this.save(); }
+  /** porta nei garage liberi le auto tenute da Nicolò; restituisce quelle spostate */
+  settle() {
+    const moved: { name: string; garage: string }[] = [];
+    for (const d of [...this.held]) {
+      const g = this.estates.garages.find((e) => this.free(e.id) >= 0); if (!g || this.size >= this.capacity) break;
+      this.held.splice(this.held.indexOf(d), 1); this.parked.push({ ...d, n: undefined, g: g.id, s: this.free(g.id) }); moved.push({ name: modelById(d.id)!.name, garage: g.n });
+    }
+    if (moved.length) this.save();
+    return moved;
   }
   /** usata adesso: diventa l'ultima */
   touch(c: Car) { if (c.owned && this.street.includes(c)) this.street = [...this.street.filter((q) => q !== c), c]; this.save(); }

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BODIES } from './bodies';
-import { K, KC, Mesh, Shell, at, box, curve, type Spec } from './shell';
+import { K, KC, Mesh, R, Shell, at, box, curve, type Spec } from './shell';
 
 export interface CarModel {
   id: string; name: string;
@@ -28,6 +28,10 @@ export interface CarModel {
   grip: number; steerK: number; brake: number; mass: number;
   /** auto di servizio: livrea e lampeggianti (livery.ts) */
   police?: boolean;
+  /** esclusiva: solo in regalo da una missione secondaria (niente traffico, parcheggi e concessionaria) */
+  only?: boolean;
+  /** cerchi di serie di un colore suo */
+  rimPaint?: number;
   /** trattore: carrozzeria a parte e ruote di due misure (raggio e larghezza), cerchi gialli */
   tractor?: { front: [number, number, number]; rear: [number, number, number] };
 }
@@ -98,7 +102,34 @@ export const POLICE_VAN: CarModel = { ...model('blindato', 'Torva Mulo Polizia',
 export const TRACTOR: CarModel = { ...model('trattore', 'Brenta Bue 70', CITY, 0.32, 0.3, [0xb8322a, 0x2d6b3a, 0x2c5f9a], { spec: { ...BODIES.pulce, L: 3.9, W: 2.1, r: 0.8, ax: [0.72, 2.95] }, feel: { grip: 0.85, steerK: 1.5, brake: 0.55, mass: 3200 } }), seat: [0, 0.78, -0.72], tractor: { front: [0.72, 0.48, 0.3], rear: [0.82, 0.8, 0.46] } };
 /** tutto ciò che si può trovare fermo e rubare (l'indice è salvato in Props.cars) */
 export const PARKED: CarModel[] = [...MODELS, TRACTOR];
-export const modelById = (id: string) => [...PARKED, POLICE_CAR, POLICE_VAN].find((m) => m.id === id);
+/** pezzi in più disegnati sopra la carrozzeria di partenza */
+const over = (id: string, draw: (b: Shell) => void, more: Partial<Spec> = {}): Spec => ({ ...BODIES[id], ...more, draw: (b) => { BODIES[id].draw?.(b); draw(b); } });
+const IVORY: [number, number, number] = [0.84, 0.76, 0.58], WOOD: [number, number, number] = [0.3, 0.13, 0.04], LEATHER: [number, number, number] = [0.22, 0.07, 0.03], GOLD: [number, number, number] = [0.72, 0.42, 0.08];
+/** esclusive: le regalano le missioni secondarie e non si trovano altrove */
+export const EXCLUSIVE: CarModel[] = [
+  // La Rondine di Aldo: due colori, portapacchi di legno con le valigie, fari antinebbia e fascia cromata
+  { ...model('rondine-aldo', 'La Rondine di Aldo', HATCH, 1.2, 1.1, [0x8fc0c4], { rim: 7, feel: { grip: 1.18, brake: 1.12, mass: 1120 }, spec: over('rondine', (b) => {
+    b.cabin(K.Gloss, IVORY); b.side(K.Chrome, R(0.5, 0.86, 3.5, 0.878));
+    for (const x of [0.46, 0.23]) b.b(K.Gloss, 0.05, 0.03, 1.15, x, 1.6, 2.2, 0, 0, 0, WOOD); b.b(K.Gloss, 0.05, 0.03, 1.15, 0, 1.6, 2.2, 0, 0, 0, WOOD);
+    for (const d of [1.68, 2.72]) { b.b(K.Chrome, 1.02, 0.03, 0.03, 0, 1.575, d); b.b(K.Chrome, 0.025, 0.13, 0.025, 0.47, 1.51, d); }
+    b.b(K.Chrome, 0.02, 0.02, 1.15, 0.52, 1.68, 2.2); for (const d of [1.66, 2.74]) b.b(K.Chrome, 1.04, 0.02, 0.02, 0, 1.68, d);
+    b.one(box(0.78, 0.2, 0.46), K.Gloss, 0, 1.715, 1.98, 0, 0, 0, LEATHER); b.one(box(0.6, 0.17, 0.4), K.Gloss, 0.06, 1.7, 2.46, 0, 0.12, 0, [0.42, 0.27, 0.12]);
+    for (const x of [-0.24, 0.24]) b.one(box(0.05, 0.21, 0.47), K.Gloss, x, 1.716, 1.98, 0, 0, 0, IVORY); b.one(box(0.14, 0.03, 0.03), K.Chrome, 0, 1.73, 1.74);
+    b.two(() => new THREE.CylinderGeometry(0.075, 0.06, 0.07, 14).rotateX(Math.PI / 2), K.Chrome, 0.34, 0.54, -0.07); b.two(() => new THREE.CylinderGeometry(0.063, 0.063, 0.012, 14).rotateX(Math.PI / 2), K.Head, 0.34, 0.54, -0.11);
+  }) }), only: true },
+  // La Corsara di Rocco: da gara, strisce avorio, alettone alto, lama davanti, minigonne, cerchi d'oro
+  { ...model('corsara-rocco', 'Corsara di Rocco', COUPE, 1.85, 1.5, [0xc4000c], { rim: 9, feel: { grip: 1.66, brake: 1.6, steerK: 1.18, mass: 1340 }, spec: over('corsara', (b) => {
+    const s = [R(0, 0.09, 4.7, 0.27)]; b.cut('top', K.Gloss, s, IVORY, (k) => k === K.Paint); b.cut('roof', K.Gloss, s, IVORY, (k) => k === K.Paint);
+    b.cut('side', K.Gloss, [R(1.5, 0.24, 3.2, 0.29)], IVORY, (k) => k === K.Paint);
+    b.b(K.Trim, 1.2, 0.02, 0.3, 0, 0.13, 0.1); b.b(K.Trim, 0.5, 0.02, 0.3, 0.72, 0.13, 0.28, 0, 0.5); b.b(K.Trim, 0.07, 0.035, 1.75, 0.96, 0.15, 2.38);
+    b.two(() => box(0.24, 0.02, 0.1), K.Trim, 0.84, 0.36, 0.24, 0.25, 0.4);
+    b.one(box(0.34, 0.14, 0.62), K.Paint, 0, 1.235, 2.55, 0.08); b.one(box(0.28, 0.09, 0.02), K.Trim, 0, 1.235, 2.235);
+    b.two(() => new THREE.CylinderGeometry(0.07, 0.07, 0.03, 14).rotateX(Math.PI / 2), K.Head, 0.2, 0.42, 0.01);
+  }, { wing: (b) => { b.b(K.Trim, 1.76, 0.035, 0.34, 0, 1.36, 4.38, -0.12); b.b(K.Trim, 0.03, 0.42, 0.2, 0.52, 1.15, 4.3, -0.15); b.b(K.Paint, 0.025, 0.2, 0.42, 0.89, 1.34, 4.38); b.b(K.Gloss, 1.76, 0.012, 0.05, 0, 1.385, 4.53, -0.12, 0, 0, IVORY); } }) }), only: true, rimPaint: 0xd9a326 },
+  // Il Bue di Bepi: corna, doppio scarico cromato, fari sul tettuccio
+  { ...TRACTOR, id: 'bue-bepi', name: 'Il Bue di Bepi', power: 0.42, vmax: 0.37, grip: 0.95, paints: [0xb8322a], only: true },
+];
+export const modelById = (id: string) => [...PARKED, ...EXCLUSIVE, POLICE_CAR, POLICE_VAN].find((m) => m.id === id);
 
 /** cerchi di serie: larghezza delle razze, quante, doppie, disco pieno, coppa */
 interface Rim { spokes: number; w: number; dish?: boolean; steel?: boolean; twin?: number; cap?: boolean }
@@ -128,6 +159,19 @@ function tractorGeometry(mo: CarModel) {
     B(0.06, 0.06, 1.3, K.Trim, s * 0.56, 2.5, -0.77); B(0.18, 0.05, 0.3, K.Trim, s * 0.62, 0.55, -0.1);
   }
   B(1.32, 0.09, 1.6, K.Paint, 0, 2.57, -0.77); B(1.2, 0.05, 1.48, K.Paint, 0, 2.63, -0.77); B(0.4, 0.11, 0.02, K.Plate, 0, 0.98, -1.5); B(0.9, 0.08, 0.5, K.Trim, 0, 0.55, -1.6);
+  if (mo.only) {
+    const O = (g: THREE.BufferGeometry, k: K, m: THREE.Matrix4, c?: [number, number, number]) => out.add(g, k, m, false, c ?? KC[k]);
+    for (const s of [1, -1]) {
+      // corna sulla mascherina: tre pezzi che si chiudono in punta
+      O(new THREE.CylinderGeometry(0.062, 0.075, 0.3, 10), K.Gloss, at(s * 0.24, 1.66, 1.78, 0, 0, -s * 1.35), IVORY); O(new THREE.CylinderGeometry(0.042, 0.062, 0.26, 10), K.Gloss, at(s * 0.45, 1.76, 1.79, 0, 0, -s * 0.75), IVORY); O(new THREE.ConeGeometry(0.042, 0.26, 10), K.Gloss, at(s * 0.54, 1.97, 1.8, 0, 0, -s * 0.05), IVORY);
+      // scarichi cromati alti
+      O(new THREE.CylinderGeometry(0.06, 0.06, 1.5, 12), K.Chrome, at(s * 0.45, 2.02, 0.42)); O(new THREE.CylinderGeometry(0.075, 0.06, 0.22, 12), K.Chrome, at(s * 0.45, 2.85, 0.4, -0.2)); O(new THREE.CylinderGeometry(0.085, 0.085, 0.5, 12), K.Trim, at(s * 0.45, 1.75, 0.42));
+      B(0.012, 0.05, 1.6, K.Gloss, s * 0.367, 1.38, 0.95); O(box(0.014, 0.05, 1.62), K.Gloss, at(s * 0.37, 1.0, 0.98), GOLD); O(box(0.015, 0.34, 0.7), K.Gloss, at(s * (rx - rw / 2 - 0.075), 1.24, bx), GOLD);
+    }
+    O(new THREE.SphereGeometry(0.11, 12, 8), K.Gloss, at(0, 1.64, 1.77), LEATHER); O(new THREE.TorusGeometry(0.075, 0.014, 6, 16), K.Chrome, at(0, 1.02, 1.93));
+    B(1.05, 0.05, 0.06, K.Chrome, 0, 2.7, -0.02); for (let i = 0; i < 4; i++) { const x = -0.42 + i * 0.28; O(new THREE.CylinderGeometry(0.085, 0.07, 0.09, 12), K.Chrome, at(x, 2.78, 0, Math.PI / 2)); O(new THREE.CylinderGeometry(0.072, 0.072, 0.012, 12), K.Head, at(x, 2.78, 0.05, Math.PI / 2)); }
+    for (const y of [0.55, 0.78]) B(0.95, 0.05, 0.05, K.Chrome, 0, y, 2.06); for (const s of [1, -1]) B(0.05, 0.4, 0.05, K.Chrome, s * 0.4, 0.66, 2.05);
+  }
   return out.build();
 }
 

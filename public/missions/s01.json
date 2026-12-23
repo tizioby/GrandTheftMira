@@ -1089,7 +1089,7 @@
  "gift": {
   "k": "auto",
   "if": "offri",
-  "model": "rondine",
+  "model": "rondine-aldo",
   "paint": 9420996,
   "text": "La Rondine di Aldo",
   "cash": 1800

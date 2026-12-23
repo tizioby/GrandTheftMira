@@ -21,6 +21,10 @@ Piano approvato il 22/12/2026: 34 missioni in 10 filoni, 14 con cutscene (🎬).
 - Personaggi = corpi dei passanti con aspetto fisso (nel `cast` del JSON: riusare quello di Wanda e Tullio). Ogni missione nuova va anche in `secondarie` di `public/missions/index.json`: così compare in Cheat → Missioni
 - Il tempo del gioco corre (5 minuti = 6 ore): si fissa `hour` nelle scene e non si dicono orari nei dialoghi
 
+## Premi unici
+- Veicoli esclusivi: 1 La Rondine di Aldo · 7 Corsara di Rocco · 14 Il Bue di Bepi. Ogni auto regalata in futuro dev'essere un modello nuovo in `EXCLUSIVE`
+- Costumi (`COSTUMES` in `src/player/catalog.ts`): 3 La Banda in Rosso · 8 Il Clown · 9 Il Chimico · 10 L'Eroe Volante · 11 Il Mercenario Rosso · 12 L'Acchiappaspettri · 16 L'Allenatore; da fare: 13 Il Pugile · 15 Il Signore Oscuro · 18 Il Rivoluzionario · 21 L'Uomo Corazzato · 24 Il Re del Pop · 34 Il Palombaro. Gli altri 17 sono nei bauli nascosti (`src/world/trunks.ts`)
+
 ## I filoni
 **Wanda, tassista in pensione:** 1 🎬 L'ultima corsa · 2 Sposo in fuga · 3 Il cliente sbagliato: sale un uomo con una borsa, la polizia cerca lui; lo aiuti o lo consegni?
 **Tullio, meccanico fissato con le corse:** 4 🎬 Riviera di notte · 5 Senza un graffio · 6 Il fienile: auto d'epoca da trovare con tre indizi in campagna · 7 🎬 La rivincita: contro il campione, chi perde lascia l'auto

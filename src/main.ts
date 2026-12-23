@@ -4,6 +4,10 @@ import { Wardrobe } from './player/outfit';
 import { settings, onSettingsChange } from './settings';
 import { FpsCounter } from './ui/hud';
 import { MapData, Minimap, FullMap } from './ui/map';
+import { Trunks } from './world/trunks';
+import { COSTUMES, STYLES, styleOf } from './player/catalog';
+import { closet } from './player/closet';
+import { NavCard } from './ui/navcard';
 import { PauseMenu } from './ui/pause';
 import { createMaterials } from './world/materials';
 import { ChunkManager } from './world/chunks';
@@ -15,6 +19,7 @@ import { FollowCamera } from './camera';
 import { Car } from './vehicle/car';
 import { Vehicles } from './vehicle/traffic';
 import { MODELS, modelById } from './vehicle/models';
+import type { Mods } from './vehicle/mods';
 import { Police } from './npc/police';
 import { Play } from './world/play';
 import { Eye } from './ui/eye';
@@ -95,7 +100,7 @@ resize();
 const fps = new FpsCounter(hud);
 // interfaccia: minimappa con vita e stamina, mappa intera, pausa
 const mapData = new MapData();
-const minimap = new Minimap(hud, mapData);
+const minimap = new Minimap(hud, mapData), navCard = new NavCard(hud);
 mapData.onArrive = () => { if (!missions.active) showToast('Sei arrivato'); };
 const fullMap = new FullMap(mapData);
 const pause = new PauseMenu(hud, input.touch, santiago.wardrobe);
@@ -298,6 +303,20 @@ follow.yaw = santiago.heading + Math.PI;
 
 // l'auto viene posata sulla strada più vicina appena il blocco è caricato
 let carPlaced = false;
+/** ultima auto guidata non registrata: al rientro la si ritrova (quelle di Santiago le salva fleet) */
+const LAST = 'gtm-ultima';
+function keepLast(c: Car) { if (!c.owned && !c.model.police && !c.model.only && !missions.active) localStorage.setItem(LAST, JSON.stringify({ id: c.model.id, paint: c.basePaint, mods: c.mods })); }
+/** l'auto accanto a Santiago quando si entra nel gioco: la sua in strada, se no l'ultima messa in garage, se no l'ultima guidata; a caso solo la prima volta */
+function returnCar(s: { x: number; z: number; heading: number }) {
+  const g = fleet.parked[fleet.parked.length - 1], mine = fleet.last ?? (g && fleet.take(g.g!, g.s!, s.x, s.z, s.heading));
+  if (mine) { mine.place(s.x, s.z, s.heading); fleet.save(); return mine; }
+  let d: { id: string; paint: number; mods: Mods | null } | null = null;
+  try { d = JSON.parse(localStorage.getItem(LAST) || 'null'); } catch { /* salvataggio rovinato: una a caso */ }
+  const old = d && modelById(d.id), mo = old || MODELS[pickModel(Math.random())];
+  const c = vehicles.add(new Car(mo, old ? d!.paint : mo.paints[Math.floor(Math.random() * mo.paints.length)]));
+  if (old && d!.mods) c.applyMods(d!.mods);
+  c.place(s.x, s.z, s.heading); return c;
+}
 let driving = false;
 const ENTER_DIST = 1.6; // dal fianco dell'auto
 const focus = new THREE.Vector3();
@@ -396,13 +415,14 @@ let inGarage = false;
 const estates = new Estates(), fleet = new Fleet(vehicles, estates);
 const syncEstates = () => mapData.setEstates((id) => estates.has(id), estates.live);
 syncEstates();
+fleet.leaving = (c) => { if (car === c) { const p = c.exitPoint(1); car = null; driving = false; carCard.hide(); scene.add(santiago.root); santiago.place(p.x, p.z, c.heading); follow.setMode(false); } };
 /** auto da segnare sulle mappe: quelle di Santiago in strada, o l'ultima guidata se non ne ha */
 const myCars = () => (fleet.street.length ? fleet.street : myCar ? [myCar] : []).filter((c) => c !== car).map((c) => ({ x: c.pos.x, z: c.pos.z }));
 const garage = new Garage(hud, { get money() { return santiago.money; }, addMoney: (n: number) => cash(n, garageNow.shop.n || 'Officina') }, env.mix.noon);
-garage.registerNote = () => { const o = fleet.outgoing; return o ? `Diventa tua, ma prende il posto della ${o.model.name}: per tenerle tutte e due serve un garage` : 'Diventa tua: resta salvata e la ritrovi sempre'; };
+garage.registerNote = () => { const o = fleet.outgoing; return o?.model.only ? `Diventa tua, e ${o.model.name} passa a Nicolò finché non hai un garage` : o ? `Diventa tua, ma prende il posto della ${o.model.name}: per tenerle tutte e due serve un garage` : 'Diventa tua: resta salvata e la ritrovi sempre'; };
 garage.discount = () => (story.has('s04') ? 0.8 : 1);
 garage.onRegister = (c) => fleet.adopt(c);
-garage.onBuy = (c) => { if (c.owned) fleet.save(); };
+garage.onBuy = (c) => { if (c.owned) fleet.save(); else keepLast(c); };
 /** officina in cui si è entrati (quella di Nicolò o un'altra di Mira) */
 let garageNow: ShopDoor = garageDoor;
 /** punto davanti alla serranda dell'officina dove si ferma l'auto */
@@ -496,6 +516,7 @@ pause.setCheats([
   { label: 'Invincibile', sub: 'la vita non scende', on: () => cheat.god, run: () => { cheat.god = !cheat.god; } },
   { label: 'Stamina infinita', on: () => cheat.stamina, run: () => { cheat.stamina = !cheat.stamina; } },
   { label: 'Tutte le armi', run: () => { for (const w of WEAPONS) weapons.own(w.id); showToast('Armi sbloccate'); } },
+  { label: 'Tutti i vestiti', sub: 'capi e costumi nell\'armadio', run: () => { closet.all(); showToast('Armadio pieno: aprilo dal Guardaroba'); } },
   { label: 'Tutti gli oggetti', sub: '+10 di ognuno', run: () => { for (const it of ITEMS) items.add(it.id, 10); showToast('Oggetti aggiunti'); } },
   { label: 'Auto qui davanti', sub: 'un modello a caso', run: () => {
     if (inside || car) { showToast(inside ? 'Esci prima dal negozio' : 'Scendi dall\'auto'); return; }
@@ -533,7 +554,7 @@ function usePoint(id: string, i = 0) {
   if (id === 'negozio') { const d = interior.inside[i]; if (d) enterShop(d, true); return; }
   const name = interior.shop?.shop.n || SHOP_NAME[interior.shop?.shop.t ?? ''] || '';
   if (id === 'armi') openArmeria(store, weapons, name || 'Armeria');
-  else if (id === 'vestiti') openVestiti(store, santiago.wardrobe, name || 'Abbigliamento');
+  else if (id === 'vestiti') openVestiti(store, santiago.wardrobe, interior.shop?.shop.n || STYLES[styleOf(interior.shop!.shop)].title, styleOf(interior.shop!.shop));
   else if (id === 'capelli') openParrucchiere(store, santiago.wardrobe, name || 'Parrucchiere');
   else useHome(id);
 }
@@ -699,7 +720,7 @@ function toggleCar(target?: Car) {
     driving = true;
     if (!target.owned && !used.has(target)) records.add('stolen');
     used.add(target);
-    car = myCar = target;
+    car = myCar = target; keepLast(target);
     // auto di servizio ferma, con la polizia in giro
     if (target.controlled) police.stolen(target);
     vehicles.takeOver(target);
@@ -796,8 +817,10 @@ const missions = new Missions(hud, input.touch, {
   dead: () => santiago.dead || jailed || arrest.on,
   veil,
   cash, toast: (t) => showToast(t),
-  give: (id, paint, at) => {
+  hold: (id, paint) => fleet.hold(id, paint), drop: (id) => fleet.drop(id),
+  give: (id, paint, at, mine) => {
     if (fleet.size >= fleet.capacity) return false;
+    if (mine) { mine.controlled = mine.keep = false; fleet.adopt(mine); return true; }
     const s = world.findRoadSpot(at.x, at.z, 9), m = modelById(id)!; if (!s) return false;
     const o = Math.max(0, s.w / 2 - 1.2); fleet.buyStreet(m, paint, s.x - Math.cos(s.heading) * o, s.z + Math.sin(s.heading) * o, s.heading);
     return true;
@@ -809,6 +832,13 @@ const missions = new Missions(hud, input.touch, {
   cine: (on) => { document.body.classList.toggle('cine-on', on); if (on) { phone.close(); if (wheel.open) wheel.hide(false); weapons.select(0); items.equip(null); syncItem(); if (santiago.crouching) santiago.toggleCrouch(); } else { follow.yaw = (car ? car.heading : santiago.heading) + Math.PI; follow.snap(); } },
 });
 scene.add(missions.root);
+// costumi: bauli nascosti per Mira, e premi delle missioni già finite prima che ci fossero
+const trunks = new Trunks((id) => closet.found(id)); scene.add(trunks.root);
+for (const c of COSTUMES) if (c.mission && story.has(c.mission)) closet.give(c.id);
+function openTrunk(id: string) {
+  closet.give(id); trunks.near = null; closet.wear(santiago.wardrobe, id);
+  showToast(`${COSTUMES.find((c) => c.id === id)!.name}: costume ${closet.count} su ${COSTUMES.length}. Si cambia dal Guardaroba`);
+}
 void missions.load();
 pause.inMission = () => missions.active; pause.onQuit = () => missions.abort();
 // incassi delle attività: ogni 24 ore di gioco, col messaggio dello studio
@@ -1002,7 +1032,7 @@ function frame() {
   // la polizia prima di passanti e auto: decide dove vanno agenti e pattuglie in questo fotogramma
   const look_ = santiago.wardrobe.look, here_ = car ? car.pos : santiago.pos;
   police.truce = missions.racing || missions.brawling;
-  police.update(dt, { pos: here_, speed: car ? Math.abs(car.speed) : santiago.speed, car, inside: inside ? interior : null, off: santiago.dead || busy || missions.cine, armed: weapons.armed, swimming: santiago.swimming, outfit: look_.top + look_.topColor + look_.legs + look_.legsColor + look_.hair, camera, low });
+  police.update(dt, { pos: here_, speed: car ? Math.abs(car.speed) : santiago.speed, car, inside: inside ? interior : null, off: santiago.dead || busy || missions.cine, armed: weapons.armed, swimming: santiago.swimming, outfit: [look_.top, look_.topColor, look_.legs, look_.legsColor, look_.hair, look_.hat, look_.face, look_.back].join(), camera, low });
   phone.update(dt, !missions.active && !police.stars && !santiago.dead && !busy && !arrest.on && !weapons.armed && !play.riding && !(inside && interior.panel));
   if (snap) { snap(); snap = null; }
   wanted.update(police);
@@ -1045,9 +1075,7 @@ function frame() {
     if (!carPlaced) {
       const spot = world.findRoadSpot(santiago.pos.x, santiago.pos.z);
       if (spot) {
-        const mo = MODELS[pickModel(Math.random())];
-        myCar = vehicles.add(new Car(mo, mo.paints[Math.floor(Math.random() * mo.paints.length)]));
-        myCar.place(spot.x, spot.z, spot.heading); used.add(myCar); carPlaced = true;
+        myCar = returnCar(spot); used.add(myCar); carPlaced = true;
       }
     }
     // cosa si può fare qui: salire/scendere da un'auto (vera o parcheggiata) o entrare in un negozio
@@ -1062,10 +1090,12 @@ function frame() {
     if (cab) input.setContext(false, !busy, 'Salta');
     else if (car) input.setContext(true, Math.abs(car.speed) <= 3, atGarage ? (atGarage.shop.t === 'garage' ? 'Parcheggia' : 'Officina') : 'Esci');
     const loot = lootHere(people.street);
-    if (!car) input.setContext(false, nearCar || !!shop || !!loot || !!play.prompt || !!rides.prompt || !!missions.prompt, loot ? loot.label : missions.prompt ? missions.prompt.label : rides.prompt ? rides.prompt.label : play.prompt ? play.prompt.label : 'Entra');
+    trunks.update(dt, sx, sz, onFoot && !busy && !santiago.dead);
+    if (!car) input.setContext(false, nearCar || !!shop || !!loot || !!play.prompt || !!rides.prompt || !!missions.prompt || !!trunks.near, loot ? loot.label : trunks.near ? 'Apri' : missions.prompt ? missions.prompt.label : rides.prompt ? rides.prompt.label : play.prompt ? play.prompt.label : 'Entra');
     if (action) {
       if (cab) rides.skip();
       else if (loot) loot.run();
+      else if (trunks.near && !car) openTrunk(trunks.near);
       else if (missions.prompt && !car) missions.prompt.run();
       else if (rides.prompt && !car) rides.prompt.run();
       else if (play.prompt && !car) play.prompt.run();
@@ -1114,9 +1144,10 @@ function frame() {
   // minimappa: la direzione della telecamera è in alto
   camera.getWorldDirection(camDir);
   const mp = inside && interior.shop ? interior.shop : car ? car.pos : santiago.pos;
-  minimap.update(dt, mp.x, mp.z, Math.atan2(camDir.x, camDir.z), car ? car.heading : santiago.heading, car ? Math.abs(car.speed) : 0, rides.coming ? [...myCars(), { x: rides.coming.pos.x, z: rides.coming.pos.z }] : myCars());
+  minimap.update(dt, mp.x, mp.z, Math.atan2(camDir.x, camDir.z), car ? car.heading : santiago.heading, car ? Math.abs(car.speed) : 0, rides.coming ? [...myCars(), { x: rides.coming.pos.x, z: rides.coming.pos.z }] : myCars(), !!car);
   minimap.setStatus(santiago.health / 100, santiago.stamina / 100, santiago.tired);
-  mapData.track(mp.x, mp.z);
+  mapData.track(dt, mp.x, mp.z, car, santiago.heading);
+  navCard.update(mapData, !inside && !missions.cine && !santiago.dead, !!car);
   fps.tick();
   if (debug.frames >= 8 && debug.chunks > 0 && !world.pending) hideLoading(); // i primi blocchi della città ci sono
   debug.frames++; debug.fps = fps.value; debug.chunks = world.chunkCount; debug.inside = inside; debug.driving = insideCar;

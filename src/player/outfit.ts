@@ -9,10 +9,15 @@ import { addLod, useLod } from '../world/lod';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { SPECS, buildShell, shellSteps, type BodyData, type Fabric, type Part, type Ref, type ShellData, type Spec, type V } from './shellcore';
+import { garment, shapeOf, type Garment } from './catalog';
+import { patternShader } from './pattern';
+import { hairUnder, headgear } from './headgear';
 
 export interface Look {
   hair: string; hairColor: string; beard: boolean;
   top: string; topColor: string; legs: string; legsColor: string; shoes: string; shoesColor: string;
+  /** cappello, viso (occhiali o maschera), schiena: solo Santiago */
+  hat?: string; hatColor?: string; face?: string; faceColor?: string; back?: string; backColor?: string;
 }
 type Item = { id: string; name: string };
 export const HAIRS: Item[] = [
@@ -64,6 +69,9 @@ function fabricTex(kind: Fabric) {
     if (kind === 'twill') v = 0.86 + (((x + y) % 6) < 3 ? 0.08 : 0) + (n - 0.5) * 0.06;
     if (kind === 'mesh') v = 0.85 + ((x % 4 < 2) !== (y % 4 < 2) ? 0.12 : 0) + (n - 0.5) * 0.04;
     if (kind === 'leather') v = 0.85 + (n - 0.5) * 0.2 * (rnd() < 0.3 ? 1 : 0.3);
+    if (kind === 'knit') v = 0.74 + 0.22 * Math.abs(Math.sin(x * Math.PI / 8)) - (((y + (x % 8 < 4 ? x % 4 : 3 - (x % 4))) % 6) < 2 ? 0.1 : 0) + (n - 0.5) * 0.06;
+    if (kind === 'corduroy') v = 0.72 + 0.26 * Math.abs(Math.sin(x * Math.PI / 8)) + (n - 0.5) * 0.08;
+    if (kind === 'silk') v = 0.97 + (n - 0.5) * 0.02;
     if (kind === 'nylon') v = 0.95 + (y % 16 === 0 ? -0.12 : 0) + (n - 0.5) * 0.03;
     const b = Math.max(0, Math.min(255, v * 255));
     const i = (y * N + x) * 4;
@@ -79,8 +87,10 @@ function fabricTex(kind: Fabric) {
   return t;
 }
 
-function garmentMaterial(spec: Spec, color: string) {
-  const m = new THREE.MeshStandardMaterial({ color, map: fabricTex(spec.fabric), roughness: spec.rough, metalness: 0 });
+function garmentMaterial(spec: Spec, color: string, it?: Garment) {
+  const m = new THREE.MeshStandardMaterial({ color, map: fabricTex(it?.fabric ?? spec.fabric), roughness: it?.rough ?? spec.rough, metalness: 0 });
+  // falde e mantelli si vedono anche da dentro
+  if (spec.bare || /coat|trench|robe|parka|gown|santa|kilt|blazer|tux/.test(it?.base ?? '')) m.side = THREE.DoubleSide;
   m.map!.repeat.set(26, 26);
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
@@ -96,14 +106,17 @@ function garmentMaterial(spec: Spec, color: string) {
         diffuseColor.rgb *= mix(1.0, 0.8 + 0.12 * rib, vGarb.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92), vGarb.z);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.89, 0.86), vGarb.w);
+        // FANTASIA
         // dettagli: dcol.w 0 = colore del capo per un fattore, 1 = colore proprio, 2 = metallo
         if (vDcol.w < 0.5) diffuseColor.rgb *= vDcol.rgb;
         else if (vDcol.w < 1.5) diffuseColor.rgb = vDcol.rgb * (0.9 + 0.12 * sampledDiffuseColor.r);
-        else diffuseColor.rgb = vDcol.rgb;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vDcol.w > 1.5) roughnessFactor = 0.3;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vDcol.w > 1.5) metalnessFactor = 1.0;');
+        else diffuseColor.rgb = vDcol.rgb;
+        // COLORI`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vDcol.w > 1.5 && vDcol.w < 2.5) roughnessFactor = 0.3;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vDcol.w > 1.5 && vDcol.w < 2.5) metalnessFactor = 1.0;');
+    if (it) patternShader(sh, it);
   };
-  m.customProgramCacheKey = () => 'garment';
+  m.customProgramCacheKey = () => (it ? 'garment-fantasia' : 'garment');
   return m;
 }
 
@@ -112,8 +125,10 @@ function garmentMaterial(spec: Spec, color: string) {
  * spazio che una maglia lascia ai pantaloni sotto: due misure sole (i pantaloni differiscono di pochi millimetri),
  * così i gusci da calcolare sono meno della metà
  */
-const legRoom = (look: Look) => { const o = SPECS[look.legs]?.offset ?? 0; return o === 0 ? 0 : o <= 0.016 ? 0.016 : 0.019; };
+const legRoom = (look: Look) => { const o = SPECS[shapeOf('legs', look.legs)]?.offset ?? 0; return o === 0 ? 0 : o <= 0.016 ? 0.016 : 0.019; };
 
+/** maglie che coprono già le mani */
+const HANDS = new Set(['bodysuit', 'skinsuit', 'gown', 'space', 'diver', 'dark', 'armor', 'clownsuit', 'boxer']);
 export class Wardrobe {
   look: Look = { ...DEFAULT_LOOK };
   private body!: THREE.SkinnedMesh;
@@ -139,6 +154,7 @@ export class Wardrobe {
   async init(model: THREE.Object3D, hairUrl: string, opts: { persist?: boolean; hairOffset?: THREE.Vector3; hemLift?: number } = {}) {
     this.persist = opts.persist ?? true;
     if (this.persist) try { Object.assign(this.look, JSON.parse(localStorage.getItem('gtm-look') ?? '{}')); } catch { /* look salvato rovinato */ }
+    this.fix();
     model.updateMatrixWorld(true);
     model.traverse((o) => { const s = o as THREE.SkinnedMesh; if (s.isSkinnedMesh && (!this.body || s.geometry.getAttribute('position').count > this.body.geometry.getAttribute('position').count)) this.body = s; });
     const body = this.body, geo = body.geometry;
@@ -255,12 +271,34 @@ export class Wardrobe {
     if (this.persist) this.apply();
   }
   private persist = true;
+  /** un look salvato con un capo che non c'è più torna a quello di partenza */
+  private fix() { for (const s of ['top', 'legs', 'shoes'] as const) if (this.look[s] !== 'none' && !garment(s, this.look[s]) && !SPECS[this.look[s]]) { this.look[s] = DEFAULT_LOOK[s]; this.look[`${s}Color`] = DEFAULT_LOOK[`${s}Color`]; } for (const s of ['hat', 'face', 'back'] as const) if (!garment(s, this.look[s])) delete this.look[s]; }
 
   set(change: Partial<Look>) {
     Object.assign(this.look, change);
     if (this.persist) localStorage.setItem('gtm-look', JSON.stringify(this.look));
-    this.apply();
+    this.wear();
   }
+
+  /** prova un capo senza salvarlo (anteprima nei negozi) */
+  preview(change: Partial<Look>) { Object.assign(this.look, change); this.wear(); }
+  private turn = 0;
+  /** veste appena i gusci sono pronti: li calcola il worker, così scorrere il catalogo non ferma il gioco */
+  private wear() {
+    const n = ++this.turn, miss = this.need().filter((s) => !this.shells.has(s.k)), w = miss.length ? Wardrobe.worker() : null;
+    if (!w) { this.apply(); return; }
+    for (const s of miss) if (!this.pending.has(s.k)) { this.pending.add(s.k); w.postMessage({ id: this.wid, k: s.k, item: s.id, under: s.under }); }
+    void this.whenReady().then(() => { if (n === this.turn) this.apply(); });
+  }
+  /** gusci del look di Santiago */
+  private need() {
+    return (['legs', 'top', 'shoes', 'back'] as const).flatMap((slot) => {
+      const id = shapeOf(slot, this.look[slot] ?? 'none'), spec = SPECS[id]; if (!spec) return [];
+      const under = slot === 'top' && !spec.tucked ? SPECS[shapeOf('legs', this.look.legs)]?.offset ?? 0 : 0; return [{ k: `${id}|${under}`, id, spec, under, slot }, ...(slot === 'top' && garment('top', this.look.top)?.gloves && !HANDS.has(id) ? [{ k: garment('top', this.look.top)!.oneGlove ? 'glove1|0' : 'gloves|0', id: garment('top', this.look.top)!.oneGlove ? 'glove1' : 'gloves', spec: SPECS[garment('top', this.look.top)!.oneGlove ? 'glove1' : 'gloves'], under: 0, slot: 'hands' as const }] : [])];
+    });
+  }
+  /** in memoria restano solo gli ultimi capi provati (un guscio pesa quasi 1 MB) */
+  private trim() { const on = new Set(this.need().map((s) => s.k)); for (const [k, s] of this.shells) { if (this.shells.size <= 16) break; if (!on.has(k)) { s.geo.dispose(); this.shells.delete(k); } } }
 
   // ---------- altri personaggi con lo stesso corpo (passanti) ----------
   /** corpo senza le parti coperte, per combinazione di vestiti: condiviso da tutti i passanti vestiti uguale */
@@ -348,8 +386,15 @@ export class Wardrobe {
     // capelli e barba
     for (const h of this.hairWorn) h.removeFromParent();
     this.hairWorn = [];
-    const hairColor = new THREE.Color(this.look.hairColor);
-    for (const id of [this.look.hair, this.look.beard ? 'Hair_Beard' : '']) {
+    const wig = garment('hat', this.look.hat)?.base === 'parrucca'; // capelli veri di un altro colore
+    const hairColor = new THREE.Color(wig ? this.look.hatColor : this.look.hairColor);
+    // sotto un cappello i capelli lunghi bucherebbero la stoffa: restano rasati, o spariscono nei caschi
+    const gear = (['hat', 'face'] as const).map((s) => garment(s, this.look[s])).filter((x): x is Garment => !!x), low = Math.max(0, ...gear.map((x) => hairUnder(x.base)));
+    const hair = wig ? 'Hair_SimpleParted' : this.look.hair === 'none' || low === 2 ? 'none' : low && this.look.hair !== 'Hair_BuzzedFemale' ? 'Hair_Buzzed' : this.look.hair;
+    for (const it of gear) for (const part of headgear(it, this.look[`${it.slot as 'hat' | 'face'}Color`] ?? it.colors[0], this.data)) {
+      part.matrix.copy(this.headRestInv); part.matrixAutoUpdate = false; part.castShadow = true; part.frustumCulled = false; this.head.add(part); this.hairWorn.push(part);
+    }
+    for (const id of [hair, this.look.beard && low < 2 && this.look.face !== 'z-natale' ? 'Hair_Beard' : '']) {
       const m = this.hairModels.get(id);
       if (!m) continue;
       m.userData.orig ??= m.material;
@@ -361,14 +406,12 @@ export class Wardrobe {
     for (const g of this.worn.values()) { g.removeFromParent(); (g.material as THREE.Material).dispose(); }
     this.worn.clear();
     const covered = new Uint8Array(this.verts.length);
-    for (const slot of ['legs', 'top', 'shoes'] as const) {
-      const spec = SPECS[this.look[slot]];
-      if (!spec) continue;
-      // la maglia passa sopra i pantaloni dove si sovrappongono
-      const under = slot === 'top' && !spec.tucked ? SPECS[this.look.legs]?.offset ?? 0 : 0;
-      const sh = this.shellGeo(spec, this.look[slot], under);
+    this.trim();
+    for (const { slot, id: base, spec, under } of this.need()) {
+      const it = slot === 'hands' ? undefined : garment(slot, this.look[slot]), color = slot === 'hands' ? garment('top', this.look.top)!.gloves! : this.look[`${slot}Color`] ?? it?.colors[0] ?? '#ffffff';
+      const sh = this.shellGeo(spec, base, under);
       for (let i = 0; i < covered.length; i++) covered[i] |= sh.covered[i];
-      const g = new THREE.SkinnedMesh(sh.geo, garmentMaterial(spec, this.look[`${slot}Color`]));
+      const g = new THREE.SkinnedMesh(sh.geo, garmentMaterial(spec, color, it));
       g.bind(this.skeleton, this.bindMatrix);
       g.position.copy(this.body.position); g.quaternion.copy(this.body.quaternion); g.scale.copy(this.body.scale);
       g.castShadow = true; g.frustumCulled = false; g.name = 'capo';

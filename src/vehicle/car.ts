@@ -130,7 +130,7 @@ export class Car {
     this.root.add(this.body);
     if (model.police) { this.kit = new PoliceKit(model); this.body.add(this.kit.root); }
     this.wheels = wheelSpots(model);
-    if (model.tractor) this.rimColor = new THREE.Color(TRACTOR_RIM);
+    if (model.tractor || model.rimPaint) this.rimColor = new THREE.Color(model.rimPaint ?? TRACTOR_RIM);
     this.radius = model.W / 2 - 0.08;
     const off = model.L / 2 - this.radius;
     this.circles = [off, 0, -off];
@@ -279,7 +279,7 @@ export class Car {
     if (this.neon) { (this.neon.material as THREE.Material).dispose(); this.neon.geometry.dispose(); this.neon.removeFromParent(); this.neon = null; }
     this.body.position.y = rideHeight(m);
     this.body.geometry = bodyLod(this.model, !m?.spoiler); // l'alettone comprato prende il posto di quello di serie
-    this.rimColor = m ? new THREE.Color(COLORS_RIM[m.rimColor].c) : DEFAULT_RIM;
+    this.rimColor = this.model.rimPaint && !m?.rimColor ? new THREE.Color(this.model.rimPaint) : m ? new THREE.Color(COLORS_RIM[m.rimColor].c) : DEFAULT_RIM;
     look.rim.copy(this.rimColor);
     this.paint.setHex(m ? PAINTS[m.paint]?.c ?? this.basePaint : this.basePaint);
     if (!m) { look.finish.set(0.32, 0.35); look.stripe.w = 0; look.tint.value = 0.45; look.head.setRGB(0.25, 0.25, 0.22); return; }

@@ -13,3 +13,5 @@ Percorsi relativi a `src/`.
 - `ui/speedo.ts` tachimetro in km/h, solo mentre si guida; col touch sta a sinistra del freno a mano, sopra i sottotitoli
 
 - `ui/lens.ts` macchina fotografica delle missioni: mirino, suggerimento, lampo e foto stampata; la foto vera la copia `develop()` in `main.ts` subito dopo il disegno
+- vestiti: `openVestiti` in `ui/shops.ts` vende solo lo stile del negozio (si prova scorrendo, comprato = tuo in tutti i colori); il Guardaroba (`pause.ts`) mostra i capi di partenza, quelli comprati e i costumi, con gli indizi dei mancanti; Cheat → Tutti i vestiti
+- `ui/navcard.ts` cartello del navigatore (svolta, distanza, via, metri che restano); la linea e le svolte le segue `Follow` in `ui/map.ts`

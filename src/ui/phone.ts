@@ -3,7 +3,7 @@
 import { icon, drawIcon, type IconName } from './icons';
 import type { MapData } from './map';
 import { carBars } from './carcard';
-import { PARKED, TRACTOR, modelById, type CarModel } from '../vehicle/models';
+import { EXCLUSIVE, PARKED, TRACTOR, modelById, type CarModel } from '../vehicle/models';
 import { PRICES, shownPaint } from '../vehicle/prices';
 import type { Fleet } from '../vehicle/fleet';
 import { ESTATES, estateById, type Estate, type Estates } from '../world/estate';
@@ -57,7 +57,8 @@ const time = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 /** ritaglio di un foglio di foto: colonne, righe, numero */
 const cut = (sheet: string, cols: number, rows: number, i: number) => `background-image:url(${BASE}assets/tex/${sheet}.webp);background-size:${cols * 100}% ${rows * 100}%;background-position:${((i % cols) / (cols - 1)) * 100}% ${(Math.floor(i / cols) / (rows - 1)) * 100}%`;
-const carPic = (m: CarModel) => cut('telefono-auto', 4, 8, PARKED.indexOf(m));
+const PICS = [...PARKED, ...EXCLUSIVE];
+const carPic = (m: CarModel) => cut('telefono-auto', 4, 9, PICS.indexOf(m));
 const homePic = (e: Estate) => cut('telefono-case', 3, 5, ESTATES.indexOf(e));
 const TYPES = [['casa', 'Case'], ['dimora', 'Ville'], ['garage', 'Garage'], ['attivita', 'Attività']] as const;
 const LAWYER = 1000, SHIELD = 400, LAWYER_WAIT = 2, TIP = 500;
@@ -315,7 +316,7 @@ export class Phone {
   private paintOf(m: CarModel) { return this.paint.get(m.id) ?? shownPaint(m); }
   private cars() {
     const F = this.host.fleet, sorted = [...PARKED].sort((a, b) => PRICES[a.id] - PRICES[b.id]);
-    return this.row({ ic: 'car', dot: '#c8166f', t: 'Le tue auto', s: `${F.size} su ${F.capacity} ${F.capacity === 1 ? 'posto' : 'posti'}` }, () => this.go({ s: 'mine' }))
+    return this.row({ ic: 'car', dot: '#c8166f', t: 'Le tue auto', s: `${F.size} su ${F.capacity} ${F.capacity === 1 ? 'posto' : 'posti'}${F.held.length ? `, ${F.held.length} da Nicolò` : ''}` }, () => this.go({ s: 'mine' }))
       + sorted.map((m) => this.row({ pic: carPic(m), t: m.name, r: eur(PRICES[m.id]) }, () => this.go({ s: 'car', a: m.id }))).join('');
   }
   private car(id: string) {
@@ -323,7 +324,7 @@ export class Phone {
     const colors = m.paints.map((c) => `<button class="${c === paint ? 'on' : ''}" style="background:${hex(c)}" aria-label="Colore ${hex(c)}" ${this.a(() => { this.paint.set(id, c); this.redraw(); })}></button>`).join('');
     const out = F.outgoing, where: string[] = [];
     const done = (t: string) => { this.host.pay(price, m.name); this.soon('auto', t); this.info = 'Comprata.'; this.redraw(); };
-    if (out) where.push(`<p class="ph-warn">Non hai posti liberi: questa prende il posto della ${out.model.name}. Con un garage le tieni tutte e due.</p>`);
+    if (out) where.push(`<p class="ph-warn">Non hai posti liberi: ${out.model.only ? `${out.model.name} la terrà Nicolò finché non compri un garage` : `questa prende il posto della ${out.model.name}. Con un garage le tieni tutte e due`}.</p>`);
     where.push(this.buy('street', 'Consegna qui in strada', price, () => {
       const no = this.host.deliver(m, paint);
       if (no) { this.info = no; this.redraw(); return; }
@@ -335,7 +336,8 @@ export class Phone {
   private mine() {
     const F = this.host.fleet;
     const h = [...F.street].reverse().map((c) => this.row({ pic: carPic(c.model), t: c.model.name, s: 'In strada: tocca per segnarla' }, () => this.mark(c.pos.x, c.pos.z, c.model.name)))
-      .concat(F.parked.map((c) => { const g = estateById(c.g)!, m = modelById(c.id)!; return this.row({ pic: carPic(m), t: m.name, s: g.n }, () => this.mark(g.x, g.z, g.n)); }));
+      .concat(F.parked.map((c) => { const g = estateById(c.g)!, m = modelById(c.id)!; return this.row({ pic: carPic(m), t: m.name, s: g.n }, () => this.mark(g.x, g.z, g.n)); }))
+      .concat(F.held.map((c) => { const m = modelById(c.id)!; return this.row({ pic: carPic(m), t: m.name, s: 'Da Nicolò: te la porta appena compri un garage' }, () => { F.settle(); this.redraw(); }); }));
     return h.join('') || '<p class="ph-empty">Nessuna auto tua. Comprane una qui, o rubala e registrala da Nicolò.</p>';
   }
 
@@ -382,8 +384,9 @@ export class Phone {
     let h = `<i class="ph-photo" style="${homePic(e)}"></i><div class="ph-price">${own ? 'Tua' : eur(e.price)}</div><p class="ph-where">${e.where}</p><ul>${does.map((d) => `<li>${d}</li>`).join('')}</ul>`;
     if (!own) h += this.buy('buy', 'Compra', e.price, () => {
       this.host.pay(e.price, e.n); E.add(id); this.host.moved();
+      const got = e.spots ? F.settle() : [];
       this.soon('case', `${e.n} è sua. ${e.day ? 'Il primo incasso arriva fra un giorno, dallo Studio Contarin.' : e.spots ? 'Si fermi davanti alla serranda con l\'auto e può parcheggiare.' : 'La porta è aperta: buona permanenza.'}`);
-      this.info = 'Comprata: è tua.'; this.redraw();
+      this.info = got.length ? `Comprato: Nicolò ci ha già portato ${got.map((g) => g.name).join(' e ')}.` : 'Comprata: è tua.'; this.redraw();
     });
     else if (e.day) h += `<p class="ph-where">Prossimo incasso: ${eur(e.day)} fra ${hours(this.host.income.left(id, this.host.story.now))}</p>`;
     else if (e.spots) h += `<p class="ph-where">${F.parked.filter((c) => c.g === id).length} posti occupati su ${e.spots}</p>`;

@@ -6,6 +6,7 @@ import { TILE, tileUV } from './facade';
 import { shopDoors, type BuildingData } from './buildings';
 import { BOXES } from './servicesdata';
 import { pointInPoly } from './geo';
+import { STYLES, styleOf as clothesStyle, type Style as ClothesStyle } from '../player/catalog';
 import type { Props } from './props';
 import type { LineData } from './terrain';
 import type { Landmark } from './landmarks';
@@ -37,6 +38,8 @@ const STYLE: Record<string, Style> = {
 };
 /** i negozi generici non sono tutti uguali: colore dell'insegna e della tenda dalla posizione */
 const MIX: [number, number, number][] = [[0x3b2a4a, 0x6a4a86, 0xe9e2ee], [0x7a3a1e, 0xc4682e, 0xf2e6d2], [0x1f4b5c, 0x2f7a92, 0xeaf2f2], [0x5c2438, 0x9c3a58, 0xf4e4e8], [0x3d4a24, 0x6d8a38, 0xf0f2e0], [0x2a3550, 0x40588a, 0xe6eaf4]];
+/** tende dei negozi di vestiti, per stile */
+const CLOTH_AWN: Partial<Record<ClothesStyle, [number, number]>> = { elegante: [0x1c1f2a, 0xd9c48a], retro: [0xc4682e, 0xf2e6d2], mare: [0x2aa0ac, 0xf6f6ee], scarpe: [0x7a2430, 0xf0e2d2], casa: [0xd890a8, 0xfaf0f2], outlet: [0xe8c01c, 0xc8301c] };
 const css = (n: number) => '#' + n.toString(16).padStart(6, '0');
 /** ingressi senza vetrina */
 export const PLAIN = new Set(['casa', 'officina', 'caserma', 'villa', 'capannone', 'galleria', 'municipio', 'chiesa', 'salute', 'fabbrica', 'dimora', 'garage']);
@@ -45,8 +48,9 @@ const INSIDE = new Set(['dimora', 'villa', 'capannone', 'galleria', 'municipio',
 const STONE = 0xe4dfd2, IRON = 0x2c2f31, WOOD = 0x8a5a32;
 const H = 3.05; // altezza della facciata del negozio
 
-function styleOf(t: string, n: string, seed: number): Style {
+function styleOf(t: string, n: string, seed: number, at: { x: number; z: number }): Style {
   const s = STYLE[t] ?? STYLE.negozio;
+  if (t === 'vestiti') { const id = clothesStyle({ n, ...at }), c = STYLES[id], a = CLOTH_AWN[id]; return { ...s, f: c.sign, t: c.sign, fg: c.ink, label: c.label, font: id === 'elegante' || id === 'retro' ? SERIF : id === 'casa' ? ITAL : id === 'mare' || id === 'scarpe' ? SLIM : SANS, aw: a ?? null }; }
   if (t !== 'negozio') return s;
   if (/fior/i.test(n)) return { ...s, f: 0x2f6a44, aw: [0xd05a86, 0xf6e6ec] };
   const m = MIX[seed % MIX.length];
@@ -129,7 +133,7 @@ export function* layShops(buildings: BuildingData[], near: { p: number[] }[], ro
 /** scritte degli ingressi di un blocco */
 export function shopSigns(fronts: Front[]): Sign[] {
   return fronts.filter((q) => !INSIDE.has(q.d.shop.t)).map(({ d, f, W, c, box, seed }) => {
-    const t = d.shop.t, st = styleOf(t, d.shop.n, seed), text = (d.shop.n || st.label).toUpperCase(), big = box >= 0 && t === 'alimentari';
+    const t = d.shop.t, st = styleOf(t, d.shop.n, seed, d.shop), text = (d.shop.n || st.label).toUpperCase(), big = box >= 0 && t === 'alimentari';
     const w = t === 'casa' ? 0.5 : t === 'officina' || t === 'garage' ? Math.min(d.width - 0.3, 4.2) : big ? 8 : Math.min(W - 0.35, 3.3), h = w * 0.1875;
     const u = t === 'casa' ? 0.95 : PLAIN.has(t) || big ? 0 : c, v = big ? 1.72 : PLAIN.has(t) ? 0.06 : 0.35;
     const y = t === 'casa' ? 1.55 : t === 'officina' ? 3.5 : t === 'garage' ? Math.min(3.5, d.floorH - 0.6) : t === 'caserma' ? 2.45 : big ? 4 : 2.72 - h / 2, [x, z] = f.p(u, v);
@@ -173,7 +177,7 @@ function extra(k: Kit, e: Extra, seed: number, aw: number) {
 }
 
 function* shopfront(k: Kit, F: Front): Generator<void, void> {
-  const { d, f, W, c, box, seed } = F, t = d.shop.t, st = styleOf(t, d.shop.n, seed);
+  const { d, f, W, c, box, seed } = F, t = d.shop.t, st = styleOf(t, d.shop.n, seed, d.shop);
   k.at(f.x, f.z, f.a);
   if (k.fine) for (const e of F.extras) extra(k, e, seed, st.aw?.[0] ?? 0xb8473a);
   if (PLAIN.has(t)) return;

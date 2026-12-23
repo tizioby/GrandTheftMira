@@ -3,21 +3,25 @@
 // senza fermare il gioco (sull'iPhone un guscio costava 170-575 ms sulla linea del gioco).
 import * as THREE from 'three';
 import { Detail, hemLines, type Ctx, type Hit } from './garments';
-import { DETAILS } from './clothes';
+import { DETAILS, SKIRTED, skirt } from './clothes';
 
-export type Fabric = 'jersey' | 'fleece' | 'nylon' | 'denim' | 'twill' | 'mesh' | 'leather';
+export type Fabric = 'jersey' | 'fleece' | 'nylon' | 'denim' | 'twill' | 'mesh' | 'leather' | 'knit' | 'corduroy' | 'silk';
 
 // ---------- capi: zone coperte ----------
 export type Part = 'torso' | 'neck' | 'head' | 'arm' | 'leg';
 export interface V { y: number; x: number; part: Part; s: number } // s: lungo l'arto (braccio: spalla 0, gomito 1, polso 2; gamba: anca 0, ginocchio 1, caviglia 2)
 export interface Spec {
-  slot: 'top' | 'legs' | 'shoes'; offset: number; fabric: Fabric; rough: number;
+  slot: 'top' | 'legs' | 'shoes' | 'back'; offset: number; fabric: Fabric; rough: number;
   /** margine dentro al capo, in metri: > 0 coperto, < 0 scoperto */
   inside(v: V, r: Ref): number;
   band?: number; // altezza della costina sugli orli (felpa, tuta)
   stripe?: boolean;
   /** maglia infilata nei pantaloni (la camicia): non passa sopra la vita */
   tucked?: boolean;
+  /** spinta in più in certe zone (pantaloni a zampa, maniche strette) */
+  extra?(v: V, r: Ref): number;
+  /** niente stoffa sul corpo: solo i dettagli appoggiati (ciabatte, zaini, mantelli) */
+  bare?: boolean;
   /** passate di ammorbidimento: la stoffa non ricalca i muscoli */
   smooth: number;
 }
@@ -25,6 +29,17 @@ export interface Ref { hem: number; waist: number; neck: number; arm: number; le
 const ARM_UNIT = 0.26, LEG_UNIT = 0.43;
 // busto tra orlo e collo; sulle gambe solo la parte alta delle anche, mai tra le cosce
 const torsoBand = (v: V, r: Ref, hem: number, neckUp: number) => Math.min(v.y - hem, r.neck + neckUp - v.y, v.part === 'leg' ? -1 : 1);
+/** maglia o giacca: maniche fino ad armS (polso 2; di più: anche le mani), orlo a hem dal bacino, collo che sale di neckUp (neck: copre anche il collo) */
+const top = (offset: number, smooth: number, fabric: Fabric, rough: number, armS: number, hem: number, neckUp: number, neck = false): Spec => ({ slot: 'top', smooth, offset, fabric, rough, inside: (v, r) => {
+  if (v.part === 'head' || (v.part === 'neck' && !neck && neckUp < 0)) return -1;
+  return v.part === 'arm' ? (armS - v.s) * ARM_UNIT : torsoBand(v, r, r.hem + hem, neckUp);
+} });
+/** pantaloni fino a s lungo la gamba (ginocchio 1, caviglia 2) */
+const legs = (offset: number, smooth: number, fabric: Fabric, rough: number, s: number): Spec => ({ slot: 'legs', smooth, offset, fabric, rough, inside: (v, r) => {
+  if (v.part === 'arm' || v.part === 'head' || v.part === 'neck') return -1;
+  const t = r.waist - v.y; return v.part === 'leg' ? Math.min(t, (s - v.s) * LEG_UNIT) : t;
+} });
+const shoe = (offset: number, fabric: Fabric, rough: number, s: number): Spec => ({ slot: 'shoes', smooth: 12, offset, fabric, rough, inside: (v) => (v.part === 'leg' ? (v.s - s) * LEG_UNIT : -1) });
 export const SPECS: Record<string, Spec> = {
   tshirt: { slot: 'top', smooth: 4, offset: 0.019, fabric: 'jersey', rough: 0.9, inside: (v, r) => {
     if (v.part === 'head' || v.part === 'neck') return -1;
@@ -92,10 +107,65 @@ export const SPECS: Record<string, Spec> = {
     const top = r.waist - v.y;
     return v.part === 'leg' ? Math.min(top, (0.78 - v.s) * LEG_UNIT) : top;
   } },
-  sneakers: { slot: 'shoes', smooth: 3, offset: 0.02, fabric: 'mesh', rough: 0.7, inside: (v) => v.part === 'leg' ? (v.s - 1.9) * LEG_UNIT : -1 },
-  hightop: { slot: 'shoes', smooth: 3, offset: 0.021, fabric: 'twill', rough: 0.8, inside: (v) => v.part === 'leg' ? (v.s - 1.7) * LEG_UNIT : -1 },
-  boots: { slot: 'shoes', smooth: 3, offset: 0.022, fabric: 'leather', rough: 0.45, inside: (v) => v.part === 'leg' ? (v.s - 1.62) * LEG_UNIT : -1 },
-  dress: { slot: 'shoes', smooth: 3, offset: 0.012, fabric: 'leather', rough: 0.28, inside: (v) => v.part === 'leg' ? (v.s - 1.91) * LEG_UNIT : -1 },
+  // ---------- forme nuove (le fantasie e i colori sono in catalog.ts) ----------
+  longtee: top(0.019, 4, 'jersey', 0.9, 1.9, 0.02, -0.012),
+  jersey: top(0.024, 6, 'mesh', 0.75, 0.5, 0.0, -0.012),
+  bball: { slot: 'top', smooth: 5, offset: 0.025, fabric: 'mesh', rough: 0.75, inside: (v, r) => {
+    if (v.part === 'head' || v.part === 'neck') return -1;
+    const strap = 0.165 - Math.abs(v.x);
+    return v.part === 'arm' ? Math.min((-0.4 - v.s) * ARM_UNIT, strap) : Math.min(torsoBand(v, r, r.hem - 0.01, -0.045), v.y > r.neck - 0.19 ? strap : 1);
+  } },
+  sweater: { ...top(0.027, 8, 'knit', 0.95, 1.92, 0.0, -0.004), band: 0.045 },
+  turtle: { ...top(0.02, 7, 'knit', 0.95, 1.92, 0.005, 0.062, true), band: 0.035 },
+  cardigan: { ...top(0.028, 8, 'knit', 0.95, 1.92, 0.0, -0.004), band: 0.04 },
+  blazer: top(0.027, 11, 'twill', 0.8, 1.84, 0.0, -0.002),
+  tux: top(0.027, 11, 'silk', 0.5, 1.84, 0.0, -0.002),
+  vest: { ...top(0.021, 8, 'twill', 0.8, 1.88, 0.045, -0.004), extra: (v) => (v.part === 'arm' ? -0.006 : 0) },
+  braces: { ...top(0.014, 6, 'twill', 0.8, 1.9, 0, -0.004), tucked: true, inside: (v, r) => v.part === 'head' ? -1 : v.part === 'arm' ? (1.9 - v.s) * ARM_UNIT : torsoBand(v, r, r.waist - 0.006, -0.004) },
+  bowling: top(0.024, 9, 'silk', 0.7, 0.52, 0.0, -0.004),
+  flannel: top(0.024, 9, 'fleece', 0.92, 1.88, 0.0, -0.004),
+  denimj: top(0.029, 9, 'denim', 0.92, 1.88, 0.035, 0.02),
+  puffer: { ...top(0.05, 12, 'nylon', 0.45, 1.9, 0.0, 0.05, true), band: 0.02 },
+  puffvest: { ...top(0.046, 12, 'nylon', 0.45, -0.15, 0.0, 0.05, true) },
+  racer: top(0.026, 9, 'leather', 0.35, 1.9, 0.02, 0.035, true),
+  windbreaker: { ...top(0.03, 9, 'nylon', 0.4, 1.92, 0.0, 0.04, true), band: 0.02 },
+  parka: top(0.038, 11, 'twill', 0.85, 1.9, 0.0, 0.035, true),
+  raincoat: top(0.036, 11, 'silk', 0.25, 1.9, 0.0, 0.035, true),
+  coat: top(0.033, 12, 'fleece', 0.95, 1.88, 0.0, 0.0),
+  trench: top(0.031, 11, 'twill', 0.75, 1.88, 0.0, 0.0),
+  robe: top(0.032, 11, 'fleece', 0.95, 1.7, 0.0, 0.0),
+  bodysuit: { ...top(0.009, 2, 'nylon', 0.55, 9, -0.02, 0.06, true), extra: (v) => (v.part === 'arm' && v.s > 1.9 ? -0.0045 : 0) },
+  jumpsuit: top(0.026, 9, 'twill', 0.85, 1.92, -0.01, 0.0),
+  jumphood: top(0.026, 9, 'twill', 0.85, 1.92, -0.01, 0.03, true),
+  gown: { ...top(0.036, 12, 'leather', 0.55, 9, 0.0, 0.05, true), extra: (v) => (v.part === 'arm' && v.s > 1.9 ? -0.03 : 0) },
+  santa: top(0.042, 12, 'fleece', 0.95, 1.86, 0.0, 0.02),
+  space: { ...top(0.05, 12, 'nylon', 0.5, 9, -0.01, 0.05, true), extra: (v) => (v.part === 'arm' && v.s > 1.9 ? -0.038 : 0) },
+  diver: { ...top(0.046, 12, 'twill', 0.9, 9, -0.01, 0.03, true), extra: (v) => (v.part === 'arm' && v.s > 1.9 ? -0.034 : 0) },
+  gloves: { slot: 'top', smooth: 1, offset: 0.0035, fabric: 'jersey', rough: 0.85, tucked: true, inside: (v) => (v.part === 'arm' ? (v.s - 1.84) * ARM_UNIT : -1) }, glove1: { slot: 'top', smooth: 1, offset: 0.0035, fabric: 'jersey', rough: 0.85, tucked: true, inside: (v) => (v.part === 'arm' && v.x < 0 ? (v.s - 1.84) * ARM_UNIT : -1) },
+  skinsuit: { ...top(0.009, 2, 'nylon', 0.55, 9, -0.02, 0.06, true), extra: (v) => (v.part === 'arm' && v.s > 1.9 ? -0.0045 : 0) },
+  boxer: { ...top(0.004, 2, 'leather', 0.3, 9, 0.0, 0.0), bare: true, tucked: true }, bib: { ...top(0.02, 7, 'jersey', 0.9, 1.9, 0, -0.004), tucked: true, inside: (v, r) => v.part === 'head' ? -1 : v.part === 'arm' ? (1.9 - v.s) * ARM_UNIT : torsoBand(v, r, r.waist - 0.006, -0.004) },
+  dark: { ...top(0.02, 8, 'leather', 0.45, 9, -0.02, 0.06, true), extra: (v) => (v.part === 'arm' && v.s > 1.9 ? -0.014 : 0) }, armor: { ...top(0.022, 9, 'silk', 0.22, 9, -0.01, 0.055, true), extra: (v) => (v.part === 'arm' && v.s > 1.9 ? -0.016 : 0) }, armorp: { ...legs(0.02, 9, 'silk', 0.22, 2.0) },
+  clownsuit: { ...top(0.036, 11, 'silk', 0.5, 9, -0.01, 0.0), extra: (v) => (v.part === 'arm' && v.s > 1.9 ? -0.03 : 0) }, hoodgown: { ...top(0.036, 12, 'fleece', 0.95, 1.95, 0.0, 0.05, true) }, ghostsuit: top(0.027, 9, 'twill', 0.85, 1.92, -0.01, 0.0), trainer: top(0.026, 8, 'twill', 0.85, 0.55, 0.0, 0.0),
+  slim: legs(0.009, 5, 'denim', 0.95, 1.95), skinnyl: legs(0.009, 5, 'leather', 0.35, 1.95), leggings: legs(0.006, 3, 'nylon', 0.6, 2.1),
+  flare: { ...legs(0.012, 7, 'denim', 0.95, 1.97), extra: (v) => (v.part === 'leg' ? 0.055 * THREE.MathUtils.smoothstep(v.s, 1.05, 1.95) : 0) },
+  baggy: { ...legs(0.018, 10, 'denim', 0.95, 1.93), extra: (v) => (v.part === 'leg' ? 0.02 * THREE.MathUtils.smoothstep(v.s, 0.1, 0.8) : 0) },
+  jogger: { ...legs(0.019, 9, 'fleece', 0.9, 1.9), band: 0.05 }, suitp: legs(0.016, 9, 'twill', 0.82, 1.94), cordp: legs(0.017, 8, 'corduroy', 0.95, 1.92), workp: legs(0.022, 9, 'twill', 0.92, 1.92), jumpp: legs(0.023, 9, 'twill', 0.85, 1.92),
+  gymshorts: legs(0.024, 8, 'mesh', 0.7, 0.68), swim: legs(0.02, 8, 'nylon', 0.5, 0.45), jshorts: legs(0.017, 7, 'denim', 0.95, 0.82), pajamap: legs(0.021, 9, 'silk', 0.75, 1.92),
+  kilt: { ...legs(0.012, 7, 'twill', 0.9, 0.12) }, spacep: legs(0.045, 12, 'nylon', 0.5, 1.95), diverp: legs(0.04, 12, 'twill', 0.9, 1.95),
+  runner: shoe(0.022, 'mesh', 0.7, 1.88), loafer: shoe(0.012, 'leather', 0.3, 1.94), espadrille: shoe(0.012, 'twill', 0.9, 1.94), rubber: shoe(0.027, 'silk', 0.25, 1.28), combat: shoe(0.025, 'leather', 0.5, 1.42), cowboy: shoe(0.026, 'leather', 0.45, 1.32), moon: shoe(0.045, 'nylon', 0.5, 1.45),
+  slipper: { ...shoe(0.004, 'fleece', 0.9, 1.7), bare: true }, flipflop: { ...shoe(0.003, 'jersey', 0.9, 1.7), bare: true }, sandal: { ...shoe(0.004, 'leather', 0.6, 1.7), bare: true },
+  protonpack: { slot: 'back', smooth: 6, offset: 0.05, fabric: 'nylon', rough: 0.6, bare: true, inside: (v) => (v.part === 'torso' ? 1 : -1) }, swords: { slot: 'back', smooth: 6, offset: 0.03, fabric: 'leather', rough: 0.5, bare: true, inside: (v) => (v.part === 'torso' ? 1 : -1) }, scarf: { slot: 'back', smooth: 6, offset: 0.05, fabric: 'knit', rough: 0.95, bare: true, inside: (v) => (v.part === 'torso' || v.part === 'neck' ? 1 : -1) },
+  cape: { slot: 'back', smooth: 6, offset: 0.055, fabric: 'silk', rough: 0.7, bare: true, inside: (v) => (v.part === 'torso' ? 1 : -1) },
+  shortcape: { slot: 'back', smooth: 6, offset: 0.055, fabric: 'fleece', rough: 0.9, bare: true, inside: (v) => (v.part === 'torso' ? 1 : -1) },
+  backpack: { slot: 'back', smooth: 6, offset: 0.045, fabric: 'nylon', rough: 0.75, bare: true, inside: (v) => (v.part === 'torso' ? 1 : -1) },
+  trekpack: { slot: 'back', smooth: 6, offset: 0.045, fabric: 'nylon', rough: 0.75, bare: true, inside: (v) => (v.part === 'torso' ? 1 : -1) },
+  satchel: { slot: 'back', smooth: 6, offset: 0.045, fabric: 'leather', rough: 0.5, bare: true, inside: (v) => (v.part === 'torso' ? 1 : -1) },
+  cane: { slot: 'back', smooth: 6, offset: 0.03, fabric: 'silk', rough: 0.4, bare: true, inside: (v) => (v.part === 'torso' ? 1 : -1) },
+  lifesupport: { slot: 'back', smooth: 6, offset: 0.055, fabric: 'nylon', rough: 0.5, bare: true, inside: (v) => (v.part === 'torso' ? 1 : -1) },
+  sneakers: { slot: 'shoes', smooth: 12, offset: 0.02, fabric: 'mesh', rough: 0.7, inside: (v) => v.part === 'leg' ? (v.s - 1.9) * LEG_UNIT : -1 },
+  hightop: { slot: 'shoes', smooth: 12, offset: 0.021, fabric: 'twill', rough: 0.8, inside: (v) => v.part === 'leg' ? (v.s - 1.7) * LEG_UNIT : -1 },
+  boots: { slot: 'shoes', smooth: 12, offset: 0.022, fabric: 'leather', rough: 0.45, inside: (v) => v.part === 'leg' ? (v.s - 1.62) * LEG_UNIT : -1 },
+  dress: { slot: 'shoes', smooth: 12, offset: 0.012, fabric: 'leather', rough: 0.28, inside: (v) => v.part === 'leg' ? (v.s - 1.91) * LEG_UNIT : -1 },
 };
 const SOFT = 0.012; // larghezza della sfumatura dell'orlo in metri
 
@@ -202,6 +272,23 @@ function ctx(b: BodyData, pos: Float32Array, nrm: Float32Array, idx: number[], c
       const vi = bc.x >= bc.y && bc.x >= bc.z ? a : bc.y >= bc.z ? bb : c;
       return { p: point, n, vi };
     },
+    near: (p, part) => {
+      let best = 0, bd = Infinity;
+      for (let i = 0; i < b.verts.length; i++) {
+        if (b.weld[i] !== i || b.verts[i].part !== part || (part === 'leg' && p.x * b.verts[i].x < 0)) continue;
+        const dd = (b.rest[i * 3] - p.x) ** 2 + (b.rest[i * 3 + 1] - p.y) ** 2 + (b.rest[i * 3 + 2] - p.z) ** 2;
+        if (dd < bd) { bd = dd; best = i; }
+      }
+      return best;
+    },
+    girth: (y, a, z0) => {
+      let r = 0; const sx = Math.sin(a), sz = Math.cos(a) * b.front;
+      for (let i = 0; i < b.verts.length; i++) {
+        if (b.weld[i] !== i || b.verts[i].part === 'arm' || Math.abs(b.rest[i * 3 + 1] - y) > 0.035) continue;
+        const x = b.rest[i * 3], z = b.rest[i * 3 + 2] - z0, d = x * sx + z * sz; if (d > r && d > Math.hypot(x, z) * 0.94) r = d;
+      }
+      return r;
+    },
     covered: () => {
       const out: { p: THREE.Vector3; vi: number }[] = [];
       for (let i = 0; i < cover.length; i++) if (cover[i] >= 0.5 && b.weld[i] === i) out.push({ p: new THREE.Vector3().fromArray(pos, i * 3), vi: i });
@@ -221,9 +308,9 @@ export function* shellSteps(b: BodyData, spec: Spec, id: string, under: number):
     const v = b.verts[i];
     const m = spec.inside(v, b.ref);
     cover[i] = THREE.MathUtils.clamp(0.5 + m / (2 * SOFT), 0, 1);
-    if (m > 0.025) covered[i] = 1;
+    if (m > 0.025 && !spec.bare) covered[i] = 1;
     const nx = b.normals[i * 3], ny = b.normals[i * 3 + 1], nz = b.normals[i * 3 + 2];
-    const off = spec.offset + under * (1 - THREE.MathUtils.smoothstep(v.y, b.ref.waist, b.ref.waist + 0.08));
+    const off = spec.offset + (spec.extra?.(v, b.ref) ?? 0) + under * (1 - THREE.MathUtils.smoothstep(v.y, b.ref.waist, b.ref.waist + 0.08));
     pos[i * 3] = b.rest[i * 3] + nx * off;
     pos[i * 3 + 1] = b.rest[i * 3 + 1] + ny * off;
     pos[i * 3 + 2] = b.rest[i * 3 + 2] + nz * off;
@@ -268,7 +355,16 @@ export function* shellSteps(b: BodyData, spec: Spec, id: string, under: number):
   // dettagli in rilievo del capo
   const d = new Detail();
   const recipe = DETAILS[id];
-  if (recipe) recipe(d, ctx(b, pos, nrm, idx, cover));
+  if (recipe) {
+    const c = ctx(b, pos, nrm, idx, cover);
+    // le maglie scendono dritte sui fianchi: senza, il guscio finirebbe a punta fra le gambe come un body
+    if (spec.slot === 'top' && !spec.tucked) {
+      c.hems = c.hems.filter((h) => h.y > b.ref.hem + 0.12);
+      if (!SKIRTED.has(id)) skirt(d, c, { y1: b.ref.hem - (spec.band ? 0.035 : 0.05), flare: spec.band ? -0.004 : 0.004, lift: 0.0008, col: { rgb: [1, 1, 1], kind: 0 }, thick: spec.band ? 0.01 : 0.0042, rib: spec.band ? 1 : 0 });
+    }
+    recipe(d, c);
+  }
+  if (spec.bare) idx.length = 0;
   yield;
   const dn = d.count, tot = n + dn;
   const P = new Float32Array(tot * 3), N = new Float32Array(tot * 3), UV = new Float32Array(tot * 2), G = new Float32Array(tot * 4), D = new Float32Array(tot * 4);
@@ -282,6 +378,15 @@ export function* shellSteps(b: BodyData, spec: Spec, id: string, under: number):
       const k = n + i, vi = d.vi[i];
       G[k * 4] = 1; G[k * 4 + 1] = d.rib[i];
       // valori grezzi: i pesi possono essere interi normalizzati
+      const mix = d.mix.get(i);
+      if (mix) {
+        const w = new Map<number, number>(); let full = 0;
+        for (let c = 0; c < 4; c++) full += b.skinWeight[mix[0][0] * 4 + c];
+        for (const [v, q] of mix) for (let c = 0; c < 4; c++) { const j = b.skinIndex[v * 4 + c]; w.set(j, (w.get(j) ?? 0) + q * b.skinWeight[v * 4 + c]); }
+        const top = [...w].sort((x, y) => y[1] - x[1]).slice(0, 4), sum = top.reduce((s, x) => s + x[1], 0) || 1;
+        for (let c = 0; c < 4; c++) { SI[k * 4 + c] = top[c]?.[0] ?? 0; SW[k * 4 + c] = ((top[c]?.[1] ?? 0) / sum) * full; }
+        continue;
+      }
       for (let c = 0; c < 4; c++) { SI[k * 4 + c] = b.skinIndex[vi * 4 + c]; SW[k * 4 + c] = b.skinWeight[vi * 4 + c]; }
     }
     for (const t of d.idx) idx.push(t + n);

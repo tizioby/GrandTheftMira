@@ -10,3 +10,4 @@ Percorsi relativi a `src/`.
 - `page` in un'inquadratura = prima pagina del giornale: usa la foto scattata dal giocatore (`localStorage` `gtm-prima`, salvata da `pics[].save`), altrimenti `public/missions/prima.jpg`
 - Missioni secondarie: elenco, stato, regole e fermate già controllate in `MISSIONI.md`; trama principale in `STORIA.md`
 - `story/phonebook.ts` e `story/bank.ts` sono descritti in `src/ui/CLAUDE.md` (telefono); `story/progress.ts`, `income.ts` e `records.ts` in `src/npc/CLAUDE.md` (autisti)
+- premi: `gift` nel JSON (auto = modello di `EXCLUSIVE`; `cash` = quanto vale se la si vende); costume = `mission` in `player/catalog.ts` (chi ha già finito la missione lo trova nell'armadio). Alla partenza delle gare chi sta in strada si sposta sul marciapiede

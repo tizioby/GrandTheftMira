@@ -6,11 +6,14 @@ import * as THREE from 'three';
 
 export interface Hit { p: THREE.Vector3; n: THREE.Vector3; vi: number }
 export interface Hem { pts: THREE.Vector3[]; nrm: THREE.Vector3[]; vi: number[]; closed: boolean; y: number }
-/** colore di un pezzo: 0 = colore del capo moltiplicato, 1 = colore proprio (stoffa), 2 = metallo */
-export interface Col { rgb: [number, number, number]; kind: 0 | 1 | 2 }
+/** colore di un pezzo: 0 = colore del capo moltiplicato, 1 = colore proprio (stoffa), 2 = metallo, 3 = secondo colore del capo, 4 = camicia sotto, 5 = cravatta */
+export interface Col { rgb: [number, number, number]; kind: 0 | 1 | 2 | 3 | 4 | 5 }
 export const tint = (k: number): Col => ({ rgb: [k, k, k], kind: 0 });
 const hex = (h: string): [number, number, number] => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 export const paint = (h: string): Col => ({ rgb: hex(h), kind: 1 });
+export const second = (k = 1): Col => ({ rgb: [k, k, k], kind: 3 });
+export const under = (k = 1): Col => ({ rgb: [k, k, k], kind: 4 });
+export const tie = (k = 1): Col => ({ rgb: [k, k, k], kind: 5 });
 export const metal = (h = '#c9ccd2'): Col => ({ rgb: hex(h), kind: 2 });
 
 export interface Ctx {
@@ -25,6 +28,10 @@ export interface Ctx {
   /** primo punto del capo lungo il raggio (da dentro verso fuori) */
   cast(origin: THREE.Vector3, dir: THREE.Vector3): Hit | null;
   hems: Hem[];
+  /** vertice del corpo più vicino in una zona (gambe: dallo stesso lato) */
+  near(p: THREE.Vector3, part: 'torso' | 'leg'): number;
+  /** quanto sporgono le gambe a quota y nella direzione a (0 davanti) dall'asse (0, z0) */
+  girth(y: number, a: number, z0: number): number;
   /** vertici coperti dal capo */
   covered(): { p: THREE.Vector3; vi: number }[];
 }
@@ -34,6 +41,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 export class Detail {
   pos: number[] = []; uv: number[] = []; vi: number[] = []; col: number[] = []; rib: number[] = [];
   private hint: number[] = [];
+  /** vertici che seguono più parti del corpo insieme (falde): [vertice del corpo, peso] */
+  mix = new Map<number, [number, number][]>();
   idx: number[] = [];
   get count() { return this.pos.length / 3; }
 
@@ -45,7 +54,7 @@ export class Detail {
   quad(a: number, b: number, c: number, d: number) { this.idx.push(a, b, c, a, c, d); }
 
   /** tubo lungo un percorso; r(t) raggio (o [verticale, orizzontale]) con t tra 0 e 1 */
-  tube(path: { p: THREE.Vector3; vi: number }[], r: number | ((t: number) => number | [number, number]), c: Col,
+  tube(path: { p: THREE.Vector3; vi: number; mix?: [number, number][] }[], r: number | ((t: number) => number | [number, number]), c: Col,
     o: { sides?: number; closed?: boolean; up?: THREE.Vector3; cap?: boolean; rib?: number } = {}) {
     const m = path.length, sides = o.sides ?? 7;
     if (m < 2) return;
@@ -68,7 +77,7 @@ export class Detail {
         const a = (j / sides) * Math.PI * 2;
         h.copy(N).multiplyScalar(Math.cos(a)).addScaledVector(B, Math.sin(a));
         q.copy(path[i].p).addScaledVector(N, Math.cos(a) * ra).addScaledVector(B, Math.sin(a) * rb);
-        ring.push(this.vert(q, h, len * 0.7, j / sides * 0.06, path[i].vi, c, o.rib ?? 0));
+        ring.push(this.vert(q, h, len * 0.7, j / sides * 0.06, path[i].vi, c, o.rib ?? 0)); const mix = path[i].mix; if (mix) this.mix.set(this.count - 1, mix);
       }
       rings.push(ring);
     }

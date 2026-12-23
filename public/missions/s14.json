@@ -46,7 +46,7 @@
  },
  "cars": {
   "rosso": {
-   "model": "trattore",
+   "model": "bue-bepi",
    "paint": 12071466
   },
   "verde": {
@@ -650,7 +650,7 @@
  },
  "gift": {
   "k": "auto",
-  "model": "trattore",
+  "model": "bue-bepi",
   "paint": 12071466,
   "text": "Il Brenta Bue 70 di Bepi",
   "cash": 900

@@ -1,7 +1,9 @@
 // Pulsante di pausa e menu: Riprendi, Mappa, Impostazioni, Comandi e (provvisorio) Guardaroba per provare capelli e vestiti.
 import { settingsRows } from './hud';
 import { icon } from './icons';
-import { HAIRS, TOPS, LEGS, SHOES, COLORS, type Look, type Wardrobe } from '../player/outfit';
+import { HAIRS, TOPS, LEGS, SHOES, COLORS, type Wardrobe } from '../player/outfit';
+import { COSTUMES, garment, type Slot } from '../player/catalog';
+import { closet } from '../player/closet';
 
 /** trucco: tasto singolo; on() dice se è acceso (per quelli che si accendono e spengono) */
 /** elenco dei comandi (menu pausa e menu principale) */
@@ -95,7 +97,6 @@ export class PauseMenu {
     }));
     this.el.querySelector('.p-bg')!.addEventListener('click', () => { if (!this.dressing) this.toggle(false); });
     this.el.querySelector('.w-back')!.addEventListener('click', () => this.pane(null));
-    this.wardrobeRows(this.el.querySelector('.w-rows')!);
     addEventListener('keydown', (e) => {
       if (document.body.classList.contains('garage-open')) return; // in officina Esc torna indietro
       if (e.code === 'Escape' || e.code === 'KeyP') this.toggle(!this.open);
@@ -124,52 +125,36 @@ export class PauseMenu {
   }
 
   private wardrobeRows(panel: HTMLElement) {
-    const w = this.wardrobe;
-    const row = (label: string, render: (g: HTMLElement) => void) => {
-      const r = document.createElement('div'); r.className = 'mrow';
-      r.innerHTML = `<div class="mlabel"><b>${label}</b></div>`;
-      const g = document.createElement('div');
-      r.appendChild(g); panel.appendChild(r);
-      render(g);
-    };
-    const choice = (label: string, items: { id: string; name: string }[], key: 'hair' | 'top' | 'legs' | 'shoes') => row(label, (g) => {
-      g.className = 'seg wrap';
-      const paint = () => g.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', items[i].id === w.look[key]));
-      for (const it of items) {
-        const b = document.createElement('button'); b.textContent = it.name;
-        b.addEventListener('click', () => { w.set({ [key]: it.id } as Partial<Look>); paint(); });
-        g.appendChild(b);
-      }
-      paint();
-    });
-    const colors = (label: string, list: string[], key: 'hairColor' | 'topColor' | 'legsColor' | 'shoesColor') => row(label, (g) => {
-      g.className = 'swatches';
-      const paint = () => g.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', list[i] === w.look[key]));
-      for (const c of list) {
-        const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', c);
-        b.addEventListener('click', () => { w.set({ [key]: c } as Partial<Look>); paint(); });
-        g.appendChild(b);
-      }
-      paint();
-    });
-    choice('Capelli', HAIRS, 'hair');
+    const w = this.wardrobe, top = panel.scrollTop, redo = () => this.wardrobeRows(panel);
+    panel.innerHTML = '';
+    const row = (label: string, cls: string) => { const r = document.createElement('div'); r.className = 'mrow'; r.innerHTML = `<div class="mlabel"><b>${label}</b></div>`; const g = document.createElement('div'); g.className = cls; r.appendChild(g); panel.appendChild(r); return g; };
+    const btn = (g: HTMLElement, text: string, on: boolean, run: () => void) => { const b = document.createElement('button'); b.textContent = text; b.classList.toggle('on', on); b.addEventListener('click', () => { run(); redo(); }); g.appendChild(b); };
+    const colors = (label: string, list: string[], key: 'hairColor' | `${Slot}Color`) => { if (list.length < 2) return; const g = row(label, 'swatches'); for (const c of list) { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', c); b.classList.toggle('on', c === w.look[key]); b.addEventListener('click', () => { w.set({ [key]: c }); redo(); }); g.appendChild(b); } };
+    // costumi: quelli trovati si mettono interi, degli altri c'è solo l'indizio
+    const on = closet.worn(w.look), cg = row(`Costumi ${closet.count} su ${COSTUMES.length}`, 'seg wrap');
+    for (const c of COSTUMES) if (closet.found(c.id)) btn(cg, c.name, c.id === on, () => (c.id === on ? closet.undress(w) : closet.wear(w, c.id)));
+    if (on) btn(cg, 'Togli il costume', false, () => closet.undress(w));
+    if (closet.count < COSTUMES.length) { const d = document.createElement('details'); d.className = 'w-hints'; d.innerHTML = `<summary>Dove sono gli altri</summary>${COSTUMES.filter((c) => !closet.found(c.id)).map((c) => `<p>${c.hint}</p>`).join('')}`; cg.after(d); }
+    if (!closet.count) cg.remove();
+    const hair = row('Capelli', 'seg wrap'); for (const h of HAIRS) btn(hair, h.name, h.id === w.look.hair, () => w.set({ hair: h.id }));
     colors('Colore capelli', COLORS.hair, 'hairColor');
-    row('Barba', (g) => {
-      g.className = 'seg';
-      const opts: [boolean, string][] = [[false, 'No'], [true, 'Sì']];
-      const paint = () => g.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', opts[i][0] === w.look.beard));
-      for (const [v, t] of opts) { const b = document.createElement('button'); b.textContent = t; b.addEventListener('click', () => { w.set({ beard: v }); paint(); }); g.appendChild(b); }
-      paint();
-    });
-    choice('Sopra', TOPS, 'top');
-    colors('Colore', COLORS.top, 'topColor');
-    choice('Pantaloni', LEGS, 'legs');
-    colors('Colore', COLORS.legs, 'legsColor');
-    choice('Scarpe', SHOES, 'shoes');
-    colors('Colore', COLORS.shoes, 'shoesColor');
+    const beard = row('Barba', 'seg'); btn(beard, 'No', !w.look.beard, () => w.set({ beard: false })); btn(beard, 'Sì', w.look.beard, () => w.set({ beard: true }));
+    // capi: quelli di partenza e quelli comprati
+    const BASE: Partial<Record<Slot, { id: string; name: string }[]>> = { top: TOPS, legs: LEGS, shoes: SHOES };
+    for (const [slot, label] of [['top', 'Sopra'], ['legs', 'Pantaloni'], ['shoes', 'Scarpe'], ['hat', 'Cappello'], ['face', 'Viso'], ['back', 'Schiena']] as [Slot, string][]) {
+      const base = BASE[slot], mine = closet.items(slot), col = `${slot}Color` as const, now = w.look[slot];
+      if (!base && !mine.length) continue;
+      const g = row(label, 'seg wrap');
+      if (!base) btn(g, 'Niente', !now, () => w.set({ [slot]: undefined }));
+      for (const it of base ?? []) btn(g, it.name, it.id === now, () => w.set({ [slot]: it.id }));
+      for (const it of mine) btn(g, it.name, it.id === now, () => w.set({ [slot]: it.id, [col]: it.colors[0] }));
+      const it = garment(slot, now); if (now && now !== 'none' && !it?.costume) colors('Colore', it?.colors ?? COLORS[slot as 'top' | 'legs' | 'shoes'], col);
+    }
+    panel.scrollTop = top;
   }
 
   private pane(name: string | null) {
+    if (name === 'wardrobe') this.wardrobeRows(this.el.querySelector('.w-rows')!);
     this.dressing = name === 'wardrobe';
     this.el.classList.toggle('dressing', this.dressing);
     this.el.querySelectorAll<HTMLElement>('.p-panel').forEach((p) => (p.hidden = p.dataset.pane !== name));
