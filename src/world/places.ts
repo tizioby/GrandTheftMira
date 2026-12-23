@@ -24,8 +24,9 @@ const POLY: Record<string, BuildingData> = {
   casa: { p: [3053, -1674.8, 3069.4, -1649.5, 3070.5, -1650.1, 3076.8, -1640.5, 3075.4, -1639.6, 3077.7, -1636.1, 3072.3, -1632.7, 3061.9, -1648.9, 3059.2, -1647.2, 3050.7, -1660.2, 3051.6, -1660.8, 3045.7, -1670], h: 12.8, l: 4, k: 'res', r: '', c: 0 },
   officina: { p: [3056, -1692.1, 3082.4, -1702.5, 3087.2, -1690.6, 3060.8, -1680.2], h: 7.2, l: 1, k: 'ind', r: '', c: 0 },
   caserma: { p: [73.1, 5.9, 94.1, 3.5, 94.1, 4.6, 94.6, 8.3, 95.1, 13.2, 72.7, 15.7, 72.1, 10.3], h: 9.7, l: 3, k: 'res', r: 'hip', c: 708 },
+  salute: { p: [335.7, -251, 349.8, -250.9, 351.6, -249.6, 379.3, -248.5, 379.5, -235.5, 352.2, -237, 352.1, -231, 336.7, -231.6, 336.5, -242.7, 335.4, -243.9], h: 9.7, l: 3, k: 'res', r: 'hip', c: 235 },
 };
-/** ingresso del posto anche se il suo blocco non è caricato (per il risveglio a casa) */
+/** ingresso del posto anche se il suo blocco non è caricato (per i cambi di scena) */
 export function placeDoor(p: Place) { return shopDoor({ ...(p.b ?? POLY[p.t]), s: { t: p.t, n: p.n, x: p.x, z: p.z, ...(p.at ? { at: p.at } : {}), ...(p.id ? { e: p.id } : {}) } })!; }
 
 /** mette l'ingresso agli edifici dei posti fissi (una volta per blocco caricato) */

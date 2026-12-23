@@ -28,7 +28,6 @@ function bed(I: Interior, x: number, z0: number, model = 'bedDouble') {
   const s = I.size(model), b = I.f(model, x, z0 + s.z / 2, SOUTH), st = I.size('sideTableDrawers');
   for (const q of [-1, 1]) { const t = I.f('sideTableDrawers', x + q * (s.x / 2 + st.x / 2 + 0.05), z0 + st.z / 2 + 0.02, SOUTH); I.f('lampRoundTable', x + q * (s.x / 2 + st.x / 2 + 0.05), z0 + 0.25, 0, { y: t.max.y }); }
   I.point('letto', b.min.x - 0.5, b.max.z - 0.7, 'Letto');
-  I.bedSpot = { x: b.min.x - 0.55, z: b.max.z - 0.2, heading: EAST };
   return b;
 }
 function wardrobe(I: Interior, x: number, z: number, r: number) {
@@ -136,7 +135,7 @@ function dimora(I: Interior, shop: ShopDoor) {
   const rt = I.f('round_wooden_table_01', 7.4, 3.9, 0, { scale: 0.7 }); cigarettes(I, 7.4, 3.9, rt.max.y, 6.6, 5.4); I.f('GothicCabinet_01', 9, 0.7, SOUTH);
   // camera padronale (dietro a destra)
   const B = I.size('GothicBed_01'), gx = 7.4, b = I.f('GothicBed_01', gx, -hd + Math.max(B.x, B.z) / 2 + 0.1, SOUTH, { scale: 1.15 }); rug(I, gx, -4.3, 4.4, 2.6, 2);
-  I.point('letto', b.min.x - 0.5, b.max.z - 0.6, 'Letto'); I.bedSpot = { x: b.min.x - 0.6, z: b.max.z - 0.3, heading: EAST };
+  I.point('letto', b.min.x - 0.5, b.max.z - 0.6, 'Letto');
   I.f('GothicCommode_01', hw - 0.35, -4.4, WEST); I.f('painted_wooden_cabinet_02', 8.6, -0.45, NORTH); I.point('armadio', 8.6, -1.3, 'Armadio'); I.f('ArmChair_01', 4.2, -1, 0.8);
   // cucina (dietro a sinistra) e sala da pranzo (davanti a sinistra)
   kitchen(I, -hd + 0.1, ['kitchenCabinet', 'kitchenSink', 'kitchenStove', 'kitchenCabinetDrawer', 'kitchenCabinet']);

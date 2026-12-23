@@ -3,8 +3,6 @@
 import * as THREE from 'three';
 import { Car } from '../vehicle/car';
 import { modelById } from '../vehicle/models';
-import { COSTUMES } from '../player/catalog';
-import { closet } from '../player/closet';
 import { Hunt } from '../npc/hunt';
 import { Geese } from '../npc/geese';
 import { Watch } from '../npc/watch';
@@ -308,9 +306,6 @@ export class Missions {
     if (n) { this.h.cash(n, m.titolo); rows.push(['Guadagno', eur(n)]); }
     const g = m.gift;
     if (g?.k === 'nota') rows.push(['In più', g.text]);
-    // costume in premio (catalog.ts): resta nell'armadio
-    const cos = COSTUMES.find((c) => c.mission === m.id);
-    if (cos && closet.give(cos.id)) rows.push(['Costume nell\'armadio', cos.name]);
     let ask = false;
     if (g?.k === 'auto' && (!g.if || this.flags.has(g.if))) {
       const mine = this.h.vehicles.cars.find((c) => c.model.id === g.model && !c.owned) ?? null;

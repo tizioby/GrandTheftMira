@@ -94,7 +94,7 @@ export const GARMENTS: Garment[] = [
 ];
 
 // ---------- costumi ----------
-export interface Costume { id: string; name: string; hint: string; /** missione secondaria che lo regala (altrimenti è nascosto, posti in world/trunks.ts) */ mission?: string; /** capo per ogni posto del corpo (id, colore) */ look: Partial<Record<Slot, [string, string]>> & { hair?: string } }
+export interface Costume { id: string; name: string; /** capo per ogni posto del corpo (id, colore) */ look: Partial<Record<Slot, [string, string]>> & { hair?: string } }
 const cos = (costume: string) => (it: Garment): Garment => ({ ...it, costume, styles: [], price: 0 });
 const put = (c: string, ...l: Garment[]) => GARMENTS.push(...l.map(cos(c)));
 put('drugo', T('z-drugo', 'Camicia bianca e bretelle', 'braces', 0, [], [L], { c2: '#dcdad2' }), P('z-drugo', 'Pantaloni bianchi', 'suitp', 0, [], [L]), S('z-drugo', 'Anfibi neri', 'combat', 0, [], [N]), H('z-drugo', 'Bombetta nera', 'bowler', 0, [], [N]), F('z-drugo', 'Ciglia finte', 'lash', 0, [], [N]), B('z-drugo', 'Bastone', 'cane', 0, [], ['#1a1614']));
@@ -130,39 +130,39 @@ put('orco', T('z-orco', 'Gilet di pelle e camicia', 'vest', 0, [], ['#4a3018'], 
 put('rivolta', T('z-rivolta', 'Giubba nera', 'gown', 0, [], ['#121215'], { gloves: '#0a0a0c' }), P('z-rivolta', 'Pantaloni neri', 'chino', 0, [], [N]), S('z-rivolta', 'Stivali neri', 'cowboy', 0, [], ['#121215'], { c2: '#2a2a2e' }), H('z-rivolta', 'Cappellone e parrucca', 'rebelhat', 0, [], ['#121215']), F('z-rivolta', 'Maschera col pizzetto', 'goatee', 0, [], ['#f0e6d6']), B('z-rivolta', 'Mantello della rivolta', 'cape', 0, [], ['#121215']));
 
 export const COSTUMES: Costume[] = ([
-  ['drugo', 'Il Drugo', 'In un sottopasso, vicino ai treni', ''],
-  ['pipistrello', 'Il Pipistrello', 'Ai piedi di una gru, a Oriago', ''],
-  ['peste', 'Il Dottore della Peste', 'Dietro la chiesa più vecchia', ''],
-  ['scheletro', 'Lo Scheletro', 'Fra le tombe', ''],
-  ['astronauta', 'L\'Astronauta', 'Dove l\'acqua sta in cielo', ''],
-  ['spaventapasseri', 'Lo Spaventapasseri', 'Accanto alle balle di fieno, a sud del Naviglio', ''],
-  ['palombaro', 'Il Palombaro', 'Cosa c\'è sul fondo (missione in arrivo)', 's34'],
-  ['banda', 'La Banda in Rosso', 'Una borsa che scotta: missione di Wanda', 's03'],
-  ['vendetta', 'La Vendicatrice', 'Allo stadio, a bordo campo', ''],
-  ['natale', 'Babbo Natale', 'All\'aperto, dove il paese finisce a nord', ''],
-  ['tenebra', 'Il Signore Oscuro', 'Luci nel campo (missione in arrivo)', 's15'],
-  ['idraulico', 'L\'Idraulico', 'Fra i tubi e i serbatoi', ''],
-  ['spettri', 'L\'Acchiappaspettri', 'Una notte fra le tombe: missione di Don Eugenio', 's12'],
-  ['urlo', 'L\'Urlatore', 'Dietro una cascina isolata', ''],
-  ['mercenario', 'Il Mercenario Rosso', 'La statua rubata: missione di Don Eugenio', 's11'],
-  ['ninja', 'Il Ninja del Naviglio', 'Nel parco, in riva al laghetto', ''],
-  ['clown', 'Il Clown', 'Un politico da ridere: missione di Ines', 's08'],
-  ['ferro', 'L\'Uomo Corazzato', 'Controfigura (missione in arrivo)', 's21'],
-  ['ragno', 'L\'Eroe Ragno', 'Sotto un traliccio', ''],
-  ['chimico', 'Il Chimico', 'Rifiuti: missione di Ines', 's09'],
-  ['mago', 'Il Maghetto', 'Vicino ai binari', ''],
-  ['pugile', 'Il Pugile', 'La partita (missione in arrivo)', 's13'],
-  ['volante', 'L\'Eroe Volante', 'In prima pagina: missione di Ines', 's10'],
-  ['giocatore', 'Il Giocatore 301', 'Dietro lo steccato di un parco giochi', ''],
-  ['repop', 'Il Re del Pop', 'La prima (missione in arrivo)', 's24'],
-  ['allenatore', 'L\'Allenatore', 'Acchiappale tutte: le oche di Bepi', 's16'],
-  ['cubetti', 'Testa a Cubo', 'Fra i blocchi di un cantiere', ''],
-  ['pagliaccio', 'Il Pagliaccio', 'In riva al Naviglio, dove l\'acqua entra sotto la strada', ''],
-  ['orco', 'L\'Orco', 'In un campo vuoto, a sud verso Malcontenta', ''],
-  ['rivolta', 'Il Rivoluzionario', 'Il quadro falso (missione in arrivo)', 's18'],
-] as const).map(([id, name, hint, mission]) => {
+  ['drugo', 'Il Drugo'],
+  ['pipistrello', 'Il Pipistrello'],
+  ['peste', 'Il Dottore della Peste'],
+  ['scheletro', 'Lo Scheletro'],
+  ['astronauta', 'L\'Astronauta'],
+  ['spaventapasseri', 'Lo Spaventapasseri'],
+  ['palombaro', 'Il Palombaro'],
+  ['banda', 'La Banda in Rosso'],
+  ['vendetta', 'La Vendicatrice'],
+  ['natale', 'Babbo Natale'],
+  ['tenebra', 'Il Signore Oscuro'],
+  ['idraulico', 'L\'Idraulico'],
+  ['spettri', 'L\'Acchiappaspettri'],
+  ['urlo', 'L\'Urlatore'],
+  ['mercenario', 'Il Mercenario Rosso'],
+  ['ninja', 'Il Ninja del Naviglio'],
+  ['clown', 'Il Clown'],
+  ['ferro', 'L\'Uomo Corazzato'],
+  ['ragno', 'L\'Eroe Ragno'],
+  ['chimico', 'Il Chimico'],
+  ['mago', 'Il Maghetto'],
+  ['pugile', 'Il Pugile'],
+  ['volante', 'L\'Eroe Volante'],
+  ['giocatore', 'Il Giocatore 301'],
+  ['repop', 'Il Re del Pop'],
+  ['allenatore', 'L\'Allenatore'],
+  ['cubetti', 'Testa a Cubo'],
+  ['pagliaccio', 'Il Pagliaccio'],
+  ['orco', 'L\'Orco'],
+  ['rivolta', 'Il Rivoluzionario'],
+] as const).map(([id, name]) => {
   const look: Costume['look'] = {}; for (const it of GARMENTS) if (it.costume === id) look[it.slot] = [it.id, it.colors[0]];
-  return { id, name, hint, look, mission: mission || undefined };
+  return { id, name, look };
 });
 
 const byId = new Map<string, Garment>(GARMENTS.map((x) => [`${x.slot}:${x.id}`, x]));

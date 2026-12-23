@@ -692,3 +692,20 @@ test('taxi e Nicolò: arrivano guidando, si sale, si salta il tragitto e si scen
   await page.waitForFunction(() => { const t = (window as any).__gtm.three, c = t.fleet.street[0]; return !t.rides.waiting && !c.controlled && Math.hypot(c.pos.x - t.santiago.pos.x, c.pos.z - t.santiago.pos.z) < 45; }, null, { timeout: 90000 });
   expect(errors).toEqual([]);
 });
+
+test('morte: scena in ospedale, si salta e si riparte davanti alla Casa della salute', async ({ page, isMobile }) => {
+  const errors: string[] = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('./?gioca');
+  await page.waitForFunction(() => (window as any).__gtm?.frames > 20);
+  await page.evaluate(() => { const s = (window as any).__gtm.three.santiago; s.money = 900; s.health = 0; });
+  await page.waitForFunction(() => document.querySelector('.cine.on') && (window as any).__gtm.inside, null, { timeout: 20000 });
+  await page.waitForTimeout(1200);
+  const skip = async () => { if (isMobile) await page.locator('.cine.on').dispatchEvent('pointerdown'); else await page.keyboard.press('KeyE'); };
+  await skip();
+  await page.waitForFunction(() => !(window as any).__gtm.inside, null, { timeout: 20000 });
+  await expect(async () => { if (await page.locator('.cine.on').count()) await skip(); expect(await page.locator('.cine.on').count()).toBe(0); }).toPass({ timeout: 20000 });
+  const s = await page.evaluate(() => { const s = (window as any).__gtm.three.santiago; return { dead: s.dead, health: s.health, money: s.money, far: Math.hypot(s.pos.x - 365.9, s.pos.z + 236.2), hud: !document.body.classList.contains('cine-on') }; });
+  expect(s).toMatchObject({ dead: false, health: 100, money: 900, hud: true });
+  expect(s.far).toBeLessThan(12);
+  expect(errors).toEqual([]);
+});

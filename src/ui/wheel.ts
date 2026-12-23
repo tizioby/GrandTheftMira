@@ -3,12 +3,13 @@
 // PC: tieni premuto Tab, muovi il mouse verso uno spicchio, rotella per cambiare arma nello spicchio, rilascia per prenderla.
 // Telefono: tocca l'arma in alto a destra, poi tocca o trascina su uno spicchio; le frecce ai lati della ruota cambiano arma nello spicchio.
 import { WEAPONS, CATEGORIES, weaponBars, gunSvg, type Weapons } from '../player/weapons';
-import { ITEMS, type Items } from '../player/items';
+import { ITEMS, itemById, type Item, type Items } from '../player/items';
 import { icon, type IconName } from './icons';
 
 type Entry = { w: number } | { item: string };
 const SLOTS = [...CATEGORIES.map((c) => ({ id: c.id, name: c.name })), { id: 'oggetti', name: 'Oggetti' }];
-export const ITEM_ICON: Record<string, IconName> = { panino: 'food', pizza: 'food', mela: 'food', acqua: 'cup', caffe: 'cup', birra: 'cup', sigarette: 'smoke' };
+const KIND_ICON: Record<Item['kind'], IconName> = { eat: 'food', drink: 'cup', smoke: 'smoke', vape: 'smoke', cure: 'cross' };
+export const itemIcon = (id: string) => KIND_ICON[itemById(id).kind];
 const N = SLOTS.length, R0 = 88, R1 = 196, RC = 142;
 
 export class Wheel {
@@ -158,7 +159,7 @@ export class Wheel {
       const e = this.chosen(i), list = this.entries(i);
       let pic = '<span class="wh-empty">vuoto</span>';
       if (e && 'w' in e) pic = e.w === 0 ? `<span class="wh-ic">${icon('fist')}</span>` : gunSvg(WEAPONS[e.w].id);
-      else if (e) pic = `<span class="wh-ic">${icon(ITEM_ICON[e.item])}</span><em>${this.items.count(e.item)}</em>`;
+      else if (e) pic = `<span class="wh-ic">${icon(itemIcon(e.item))}</span><em>${this.items.count(e.item)}</em>`;
       d.innerHTML = `${pic}${list.length > 1 ? `<small>${Math.min(list.length, (this.pick[SLOTS[i].id] ?? 0) + 1)}/${list.length}</small>` : ''}`;
       d.classList.toggle('on', i === this.hl);
       d.classList.toggle('cur', i === cur);

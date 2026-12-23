@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 
-// negozi di vestiti per stile, armadio, costumi nascosti, veicoli esclusivi
+// negozi di vestiti per stile, armadio, costumi, tabaccaio, veicoli esclusivi
 const ready = async (page: Page) => { await page.goto('./?gioca'); await page.waitForFunction(() => (window as any).__gtm?.frames > 20 && (window as any).__gtm.three.missions.list.length); };
 const put = async (page: Page, x: number, z: number) => {
   await page.evaluate(([x, z]) => (window as any).__gtm.three.santiago.place(x, z, 0), [x, z]);
@@ -33,21 +34,44 @@ test('negozio di vestiti: solo il suo stile, si prova, si compra e resta nell\'a
   expect(errors).toEqual([]);
 });
 
-test('costume nascosto: si apre il baule, si indossa, si toglie e resta dopo aver ricaricato', async ({ page }) => {
+test('costumi: tutti nell\'armadio dall\'inizio, si mettono e si tolgono anche dopo aver ricaricato', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(String(e)));
+  const open = async () => { await page.locator('.pause-btn').click(); await page.getByRole('button', { name: /Guardaroba/ }).click(); };
   await ready(page);
   const before = await look(page);
-  await put(page, 1401, 512.2);
-  await page.waitForTimeout(400); await page.keyboard.press('KeyE');
-  await page.waitForFunction(() => (window as any).__gtm.three.santiago.wardrobe.look.top.startsWith('z-'));
-  expect((await look(page)).hat).toBeTruthy();
+  await open();
+  await expect(page.locator('.w-rows')).toContainText('Costumi 30');
+  await page.getByRole('button', { name: 'Il Drugo' }).click();
+  expect((await look(page)).top).toBe('z-drugo');
   await page.reload();
   await page.waitForFunction(() => (window as any).__gtm?.frames > 5);
-  await page.locator('.pause-btn').click(); await page.getByRole('button', { name: /Guardaroba/ }).click();
-  await expect(page.locator('.w-rows')).toContainText('Costumi 1 su 30');
-  await page.getByRole('button', { name: 'Togli il costume' }).click();
+  await open(); await page.getByRole('button', { name: 'Togli il costume' }).click();
   const now = await look(page);
   expect([now.top, now.legs, now.shoes, now.hat]).toEqual([before.top, before.legs, before.shoes, undefined]);
+  expect(errors).toEqual([]);
+});
+
+test('tabaccaio: puff di gusti diversi, si compra e si usa', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await ready(page);
+  const shop = (JSON.parse(readFileSync('public/map/pois.json', 'utf8')) as any), all: any[] = []; const walk = (o: any) => { if (o && typeof o === 'object') { if (o.t === 'tabacchi') all.push(o); Object.values(o).forEach(walk); } }; walk(shop);
+  await page.evaluate(() => { (window as any).__gtm.three.santiago.money = 20; });
+  await put(page, all[0].x, all[0].z);
+  await page.waitForFunction(([x, z]) => { const t = (window as any).__gtm.three, s = [...t.world.chunks].flatMap((c: any) => c.shops).find((s: any) => s.shop.t === 'tabacchi' && Math.hypot(s.x - x, s.z - z) < 20); if (!s) return false; t.santiago.place(s.x + s.nx * 0.8, s.z + s.nz * 0.8, 0); return true; }, [all[0].x, all[0].z]);
+  await page.waitForTimeout(300); await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => (window as any).__gtm.inside); await page.waitForTimeout(700);
+  await page.evaluate(() => { const t = (window as any).__gtm.three, p = t.interior.points.find((q: any) => q.id === 'compra'); t.santiago.place(p.x, p.z, 0); });
+  await page.waitForTimeout(300); await page.keyboard.press('KeyE');
+  await page.locator('.gm-row', { hasText: '14 gusti' }).dispatchEvent('pointerdown');
+  await expect(page.locator('.garage.store .gm-row')).toHaveCount(14);
+  const mango = page.locator('.gm-row', { hasText: 'Puff Mango' });
+  await mango.dispatchEvent('pointerdown'); await mango.dispatchEvent('pointerdown'); await mango.dispatchEvent('pointerdown'); // sceglie, compra, compra
+  await mango.dispatchEvent('pointerdown'); // soldi finiti e scorta piena: non succede niente
+  const have = () => page.evaluate(() => { const t = (window as any).__gtm.three; return [t.santiago.money, t.items.count('puff-mango')]; });
+  expect(await have()).toEqual([4, 40]);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await page.evaluate(() => { const t = (window as any).__gtm.three; t.items.equip('puff-mango'); t.items.start(); });
+  await page.waitForFunction(() => (window as any).__gtm.three.items.count('puff-mango') === 39, null, { timeout: 15000 });
   expect(errors).toEqual([]);
 });
 

@@ -130,12 +130,10 @@ export class PauseMenu {
     const row = (label: string, cls: string) => { const r = document.createElement('div'); r.className = 'mrow'; r.innerHTML = `<div class="mlabel"><b>${label}</b></div>`; const g = document.createElement('div'); g.className = cls; r.appendChild(g); panel.appendChild(r); return g; };
     const btn = (g: HTMLElement, text: string, on: boolean, run: () => void) => { const b = document.createElement('button'); b.textContent = text; b.classList.toggle('on', on); b.addEventListener('click', () => { run(); redo(); }); g.appendChild(b); };
     const colors = (label: string, list: string[], key: 'hairColor' | `${Slot}Color`) => { if (list.length < 2) return; const g = row(label, 'swatches'); for (const c of list) { const b = document.createElement('button'); b.style.background = c; b.setAttribute('aria-label', c); b.classList.toggle('on', c === w.look[key]); b.addEventListener('click', () => { w.set({ [key]: c }); redo(); }); g.appendChild(b); } };
-    // costumi: quelli trovati si mettono interi, degli altri c'è solo l'indizio
-    const on = closet.worn(w.look), cg = row(`Costumi ${closet.count} su ${COSTUMES.length}`, 'seg wrap');
-    for (const c of COSTUMES) if (closet.found(c.id)) btn(cg, c.name, c.id === on, () => (c.id === on ? closet.undress(w) : closet.wear(w, c.id)));
+    // costumi: si mettono interi, e tolti si torna vestiti come prima
+    const on = closet.worn(w.look), cg = row(`Costumi ${COSTUMES.length}`, 'seg wrap');
+    for (const c of COSTUMES) btn(cg, c.name, c.id === on, () => (c.id === on ? closet.undress(w) : closet.wear(w, c.id)));
     if (on) btn(cg, 'Togli il costume', false, () => closet.undress(w));
-    if (closet.count < COSTUMES.length) { const d = document.createElement('details'); d.className = 'w-hints'; d.innerHTML = `<summary>Dove sono gli altri</summary>${COSTUMES.filter((c) => !closet.found(c.id)).map((c) => `<p>${c.hint}</p>`).join('')}`; cg.after(d); }
-    if (!closet.count) cg.remove();
     const hair = row('Capelli', 'seg wrap'); for (const h of HAIRS) btn(hair, h.name, h.id === w.look.hair, () => w.set({ hair: h.id }));
     colors('Colore capelli', COLORS.hair, 'hairColor');
     const beard = row('Barba', 'seg'); btn(beard, 'No', !w.look.beard, () => w.set({ beard: false })); btn(beard, 'Sì', w.look.beard, () => w.set({ beard: true }));

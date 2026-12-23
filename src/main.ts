@@ -4,8 +4,7 @@ import { Wardrobe } from './player/outfit';
 import { settings, onSettingsChange } from './settings';
 import { FpsCounter } from './ui/hud';
 import { MapData, Minimap, FullMap } from './ui/map';
-import { Trunks } from './world/trunks';
-import { COSTUMES, STYLES, styleOf } from './player/catalog';
+import { STYLES, styleOf } from './player/catalog';
 import { closet } from './player/closet';
 import { NavCard } from './ui/navcard';
 import { PauseMenu } from './ui/pause';
@@ -36,10 +35,11 @@ import { PropRenderer } from './world/props';
 import type { ShopDoor } from './world/chunks';
 import { pointInPoly as insidePoly } from './world/geo';
 import { Items, itemById, ITEMS } from './player/items';
-import { Wheel, ITEM_ICON } from './ui/wheel';
+import { Wheel, itemIcon } from './ui/wheel';
 import { Garage } from './ui/garage';
-import { HOME, GARAGE, STATION, placeDoor, type Place } from './world/places';
+import { HOME, GARAGE, STATION, CLINIC, placeDoor } from './world/places';
 import { Arrest } from './world/arrest';
+import { Discharge } from './world/hospital';
 import { ESTATES, Estates, estateById } from './world/estate';
 import { Fleet } from './vehicle/fleet';
 import { CarPhoto } from './vehicle/photo';
@@ -54,7 +54,7 @@ import { icon } from './ui/icons';
 import { StoreMenu } from './ui/store';
 import { MainMenu } from './ui/mainmenu';
 import { Profiler } from './ui/prof';
-import { openArmeria, openVestiti, openParrucchiere } from './ui/shops';
+import { openArmeria, openVestiti, openParrucchiere, openSpesa } from './ui/shops';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const hud = document.getElementById('hud') as HTMLElement;
@@ -181,7 +181,7 @@ const wheel = new Wheel(hud, weapons, items, canvas);
 weapons.onSelect = () => (wheel.open ? wheel.hide(true) : wheel.show());
 function syncItem() {
   const it = items.current ? itemById(items.current) : null;
-  weapons.item = it ? { name: it.name, count: items.count(it.id), icon: icon(ITEM_ICON[it.id]) } : null;
+  weapons.item = it ? { name: it.name, count: items.count(it.id), icon: icon(itemIcon(it.id)) } : null;
   weapons.updateSel();
 }
 items.onChange = syncItem;
@@ -516,7 +516,7 @@ pause.setCheats([
   { label: 'Invincibile', sub: 'la vita non scende', on: () => cheat.god, run: () => { cheat.god = !cheat.god; } },
   { label: 'Stamina infinita', on: () => cheat.stamina, run: () => { cheat.stamina = !cheat.stamina; } },
   { label: 'Tutte le armi', run: () => { for (const w of WEAPONS) weapons.own(w.id); showToast('Armi sbloccate'); } },
-  { label: 'Tutti i vestiti', sub: 'capi e costumi nell\'armadio', run: () => { closet.all(); showToast('Armadio pieno: aprilo dal Guardaroba'); } },
+  { label: 'Tutti i vestiti', sub: 'tutti i capi dei negozi nell\'armadio', run: () => { closet.all(); showToast('Armadio pieno: aprilo dal Guardaroba'); } },
   { label: 'Tutti gli oggetti', sub: '+10 di ognuno', run: () => { for (const it of ITEMS) items.add(it.id, 10); showToast('Oggetti aggiunti'); } },
   { label: 'Auto qui davanti', sub: 'un modello a caso', run: () => {
     if (inside || car) { showToast(inside ? 'Esci prima dal negozio' : 'Scendi dall\'auto'); return; }
@@ -556,7 +556,11 @@ function usePoint(id: string, i = 0) {
   if (id === 'armi') openArmeria(store, weapons, name || 'Armeria');
   else if (id === 'vestiti') openVestiti(store, santiago.wardrobe, interior.shop?.shop.n || STYLES[styleOf(interior.shop!.shop)].title, styleOf(interior.shop!.shop));
   else if (id === 'capelli') openParrucchiere(store, santiago.wardrobe, name || 'Parrucchiere');
-  else useHome(id);
+  else if (id === 'compra') {
+    const k = people.keeper;
+    if (!k?.alive || k.robbed || k.state === 'hands' || k.state === 'flee') { showToast('Alla cassa non c\'è nessuno'); return; }
+    openSpesa(store, items, name, interior.shop!.shop.t);
+  } else useHome(id);
 }
 // rapine: ogni negozio ha un incasso; rapinato, la cassa resta vuota per 15 minuti
 const TILL: Record<string, [number, number]> = { bar: [150, 350], ristorante: [200, 500], alimentari: [300, 700], farmacia: [400, 900], tabacchi: [300, 800], vestiti: [400, 1000], armeria: [800, 1500], parrucchiere: [150, 300], lavanderia: [150, 350], banca: [2000, 5000], gioielleria: [800, 1500], negozio: [250, 600] };
@@ -578,7 +582,7 @@ function useHome(id: string) {
     transition(() => { santiago.health = 100; santiago.stamina = 100; santiago.tired = false; showToast('Hai dormito: vita piena'); });
     return;
   }
-  const take = id === 'frigo' ? ITEMS.filter((i) => i.kind !== 'smoke').map((i) => [i.id, 2] as const) : [['sigarette', 20] as const];
+  const take = id === 'frigo' ? ['panino', 'pizza', 'mela', 'acqua', 'caffe', 'birra'].map((k) => [k, 2] as const) : [['sigarette', 20] as const];
   const got = take.map(([k, n]) => [k, items.add(k, n)] as const).filter(([, n]) => n > 0);
   showToast(got.length ? `Hai preso: ${got.map(([k, n]) => `${itemById(k).name} ×${n}`).join(', ')}` : 'Ne hai già abbastanza');
 }
@@ -611,7 +615,7 @@ async function cut(change: () => void, black = 250) {
   busy = true; fade.classList.add('on');
   await new Promise((r) => setTimeout(r, 300));
   rushing = true;
-  try { change(); } catch (e) { console.error('scena dell\'arresto non riuscita', e); }
+  try { change(); } catch (e) { console.error('cambio di scena non riuscito', e); }
   await new Promise((r) => setTimeout(r, black));
   rushing = false;
   fade.classList.remove('on'); busy = false;
@@ -636,27 +640,33 @@ arrest.onFree = () => {
     showToast(fine > 0 ? `Puoi andare: multa di € ${fine.toLocaleString('it-IT')}${helped ? ', ridotta dall\'avvocato' : ''}` : 'Puoi andare');
   }, 1600);
 };
-/** risveglio a casa, accanto al letto (dopo la morte) */
-function wakeAtHome() {
-  transition(() => {
+/** dopo la morte: risveglio in infermeria, poi si esce dalla Casa della salute (world/hospital.ts) */
+const clinicDoor = placeDoor(CLINIC), discharge = new Discharge(santiago, clinicDoor, input.touch);
+function hospital() {
+  void cut(() => {
     rides.reset();
-    if (car) { carCard.hide(); santiago.root.removeFromParent(); car = null; driving = false; follow.setMode(false); }
+    if (car) { const c = car; carCard.hide(); santiago.root.removeFromParent(); car = null; driving = false; if (c.owned) fleet.touch(c); follow.setMode(false); }
     if (inside) people.leaveShop();
     heist.leave(); mall = null;
-    police.reset();
-    const live = estateById(estates.live), home = live ? placeDoor(live as Place) : homeDoor;
-    interior.build(home);
-    people.enterShop(interior);
+    police.reset(); weapons.select(0);
+    interior.build(clinicDoor, CLINIC.n);
+    people.till = 0; people.enterShop(interior);
     inside = true;
     interior.scene.add(santiago.root, weapons.fx, people.fx, items.fx);
-    santiago.root.rotation.set(0, 0, 0);
-    santiago.dead = false; santiago.health = 100; santiago.stamina = 100; santiago.tired = false;
-    santiago.place(interior.bedSpot.x, interior.bedSpot.z, interior.bedSpot.heading);
-    follow.yaw = santiago.heading + Math.PI; follow.snap();
-    deathEl.classList.remove('on');
-    showToast(live ? live.n : 'Casa di Nicolò');
+    santiago.health = 100; santiago.stamina = 100; santiago.tired = santiago.swimming = false;
+    deathEl.classList.remove('on'); document.body.classList.add('cine-on');
+    discharge.start();
   });
 }
+discharge.onOut = () => void veil(() => {
+  inside = false; people.leaveShop(); heist.leave();
+  scene.add(santiago.root, weapons.fx, people.fx, items.fx);
+  discharge.outside();
+});
+discharge.onEnd = () => {
+  santiago.dead = false; document.body.classList.remove('cine-on');
+  follow.yaw = santiago.heading + Math.PI; follow.snap();
+};
 const deathEl = document.createElement('div'); deathEl.className = 'death'; deathEl.innerHTML = '<b>and nothing</b>'; hud.appendChild(deathEl);
 let deadT = 0, hurtCool = 0;
 /** danni: investito dal traffico, annegamento */
@@ -683,12 +693,12 @@ function hazards(dt: number) {
     if (wheel.open) wheel.hide(false);
   }
 }
-/** Santiago cade all'indietro; dopo qualche secondo si risveglia a casa */
+/** Santiago cade all'indietro; dopo qualche secondo si risveglia in ospedale */
 function dying(dt: number) {
   deadT += dt;
-  if (jailed) return; // ci pensa arrest.ts
+  if (jailed || discharge.on) return; // ci pensano arrest.ts e hospital.ts
   if (!car) { santiago.root.rotation.order = 'YXZ'; santiago.root.rotation.x = -Math.min(1, (deadT / 0.7) ** 2) * Math.PI / 2 * 0.97; santiago.root.position.y = santiago.pos.y + Math.min(1, deadT / 0.7) * 0.12; }
-  if (deadT > 3.2 && !busy) { deadT = -100; wakeAtHome(); }
+  if (deadT > 3.2 && !busy) { deadT = -100; hospital(); }
 }
 
 const carCard = new CarCard(hud);
@@ -832,13 +842,6 @@ const missions = new Missions(hud, input.touch, {
   cine: (on) => { document.body.classList.toggle('cine-on', on); if (on) { phone.close(); if (wheel.open) wheel.hide(false); weapons.select(0); items.equip(null); syncItem(); if (santiago.crouching) santiago.toggleCrouch(); } else { follow.yaw = (car ? car.heading : santiago.heading) + Math.PI; follow.snap(); } },
 });
 scene.add(missions.root);
-// costumi: bauli nascosti per Mira, e premi delle missioni già finite prima che ci fossero
-const trunks = new Trunks((id) => closet.found(id)); scene.add(trunks.root);
-for (const c of COSTUMES) if (c.mission && story.has(c.mission)) closet.give(c.id);
-function openTrunk(id: string) {
-  closet.give(id); trunks.near = null; closet.wear(santiago.wardrobe, id);
-  showToast(`${COSTUMES.find((c) => c.id === id)!.name}: costume ${closet.count} su ${COSTUMES.length}. Si cambia dal Guardaroba`);
-}
 void missions.load();
 pause.inMission = () => missions.active; pause.onQuit = () => missions.abort();
 // incassi delle attività: ogni 24 ore di gioco, col messaggio dello studio
@@ -1018,10 +1021,10 @@ function frame() {
   if (driving && !cab) input.driveTouch(dt);
   const pressed = input.consumeAction();
   if (pressed && !car) phone.close();
-  if (pressed && arrest.on) arrest.hurry();
+  if (pressed) { arrest.hurry(); discharge.hurry(); }
   const action = pressed && !busy && !santiago.dead && !arrest.on && !missions.cine;
   const look = () => { const l = input.consumeLook(); if (wheel.open) l.x = l.y = 0; return l; };
-  if (input.consumeJump() && !missions.cine && !car && !busy && !wheel.open && !phone.open) { if (play.riding) play.jump(); else if (!arrest.on) { santiago.crowd = inside ? people.shop : people.street; santiago.jump(inside ? interior : world); } }
+  if (input.consumeJump() && !missions.cine && !car && !busy && !wheel.open && !phone.open) { if (play.riding) play.jump(); else if (!arrest.on && !discharge.on) { santiago.crowd = inside ? people.shop : people.street; santiago.jump(inside ? interior : world); } }
   if (input.consumeCrouch() && !missions.cine && !car && !busy && !wheel.open && !phone.open && !play.riding && !arrest.on) santiago.toggleCrouch();
   const low = santiago.crouching && !car;
   input.crouched = low; follow.low = low;
@@ -1065,9 +1068,9 @@ function frame() {
     if (box) { santiago.hand.getWorldPosition(jammer.position).y += 0.06; jammer.rotation.y = santiago.heading; jammerLed.color.setHex(performance.now() % 300 < 150 ? 0xff2d95 : 0x400a22); }
     interior.setDrawer(people.tillOpen ? 1 : 0, dt);
     for (const f of interior.ticks) f(dt, santiago);
-    // fuori si prepara la zona dell'uscita più vicina (dopo un arresto, un risveglio a casa, o dall'altro portale della galleria)
-    if (interior.exits.length || interior.shop === stationDoor || interior.kind === 'home') { const q = exitDoor(); world.update(q.x, q.z, settings.viewDistance, buildBudget()); }
-    arrest.update(dt, camera);
+    // fuori si prepara la zona dell'uscita più vicina (dopo un arresto, in ospedale, o dall'altro portale della galleria)
+    if (interior.exits.length || interior.shop === stationDoor || discharge.on) { const q = exitDoor(); world.update(q.x, q.z, settings.viewDistance, buildBudget()); }
+    arrest.update(dt, camera); discharge.update(busy ? 0 : dt, camera);
     renderer.render(interior.scene, camera);
   } else {
     const here = car ? car.pos : santiago.pos;
@@ -1090,12 +1093,10 @@ function frame() {
     if (cab) input.setContext(false, !busy, 'Salta');
     else if (car) input.setContext(true, Math.abs(car.speed) <= 3, atGarage ? (atGarage.shop.t === 'garage' ? 'Parcheggia' : 'Officina') : 'Esci');
     const loot = lootHere(people.street);
-    trunks.update(dt, sx, sz, onFoot && !busy && !santiago.dead);
-    if (!car) input.setContext(false, nearCar || !!shop || !!loot || !!play.prompt || !!rides.prompt || !!missions.prompt || !!trunks.near, loot ? loot.label : trunks.near ? 'Apri' : missions.prompt ? missions.prompt.label : rides.prompt ? rides.prompt.label : play.prompt ? play.prompt.label : 'Entra');
+    if (!car) input.setContext(false, nearCar || !!shop || !!loot || !!play.prompt || !!rides.prompt || !!missions.prompt, loot ? loot.label : missions.prompt ? missions.prompt.label : rides.prompt ? rides.prompt.label : play.prompt ? play.prompt.label : 'Entra');
     if (action) {
       if (cab) rides.skip();
       else if (loot) loot.run();
-      else if (trunks.near && !car) openTrunk(trunks.near);
       else if (missions.prompt && !car) missions.prompt.run();
       else if (rides.prompt && !car) rides.prompt.run();
       else if (play.prompt && !car) play.prompt.run();
@@ -1138,7 +1139,7 @@ function frame() {
     props.update(dt, focus.x, focus.z, world.chunks, world.version, settings.viewDistance);
     env.follow(focus);
     waterNormals.offset.x += dt * 0.02; waterNormals.offset.y += dt * 0.013;
-    arrest.update(dt, camera); missions.camera(camera);
+    arrest.update(dt, camera); discharge.update(busy ? 0 : dt, camera); missions.camera(camera);
     renderer.render(scene, camera); if (shutter) develop();
   }
   // minimappa: la direzione della telecamera è in alto

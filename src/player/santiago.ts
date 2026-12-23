@@ -466,7 +466,7 @@ export class Santiago {
 
   /** danni: incidenti, investimenti, annegamento */
   damage(n: number) { this.health = Math.max(0, this.health - n); }
-  /** morto: a terra, finché non si risveglia a casa */
+  /** morto: a terra, finché non esce dall'ospedale */
   dead = false;
 
   sync() {

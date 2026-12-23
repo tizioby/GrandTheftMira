@@ -22,7 +22,7 @@ export const ESTATES: Estate[] = [
 ];
 export const estateById = (id?: string | null) => ESTATES.find((e) => e.id === id);
 
-/** immobili comprati e casa in cui ci si risveglia ('' = da Nicolò) */
+/** immobili comprati e casa in cui si vive ('' = da Nicolò) */
 export class Estates {
   own = new Set<string>();
   live = '';

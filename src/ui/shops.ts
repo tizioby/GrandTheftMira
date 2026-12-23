@@ -6,6 +6,9 @@ import { DRILL_PRICE, buyDrill, hasDrill } from '../npc/heist';
 import { HAIRS, COLORS, type Look } from '../player/outfit';
 import { STYLES, stock, type Garment, type Slot, type Style } from '../player/catalog';
 import { closet } from '../player/closet';
+import { GROCERY, itemById, type Items } from '../player/items';
+import { itemIcon } from './wheel';
+import { icon } from './icons';
 
 type Wardrobe = { look: Look; set(change: Partial<Look>): void };
 
@@ -77,6 +80,24 @@ export function openVestiti(store: StoreMenu, w: Dresser, name: string, style: S
     const all = goods.filter((g) => g.it.slot === s), mine = all.filter((g) => closet.has(g.it)).length;
     return { label: PART[s], sub: `${all.length} capi${mine ? `, ${mine} già tuoi` : ''}`, act: () => list(s) };
   }), true);
+}
+
+/** bar, ristoranti, alimentari, farmacie, tabaccai e negozi: cibo e oggetti, un reparto per pagina */
+export function openSpesa(store: StoreMenu, items: Items, name: string, t: string) {
+  const parts = GROCERY[t];
+  const list = (ids: string[]) => ids.map((id): StoreRow => {
+    const it = itemById(id), n = it.pack ?? 1, have = items.count(id);
+    return {
+      label: it.name, sub: `${it.desc}${n > 1 ? ` ${it.kind === 'vape' ? `${n} tiri` : `Pacchetto da ${n}`}.` : ''}${have ? ` Ne hai ${have}.` : ''}`, price: it.price,
+      swatch: it.tint === undefined ? undefined : '#' + it.tint.toString(16).padStart(6, '0'), pic: it.tint === undefined ? `<span class="gm-ic">${icon(itemIcon(id))}</span>` : undefined,
+      act: () => {
+        if (have + n > it.max) { store.flash(`${it.name}: ne hai già abbastanza`, true); return; }
+        if (!store.pay(it.price)) return;
+        items.add(id, n); store.flash(`Comprato: ${it.name}`);
+      },
+    };
+  });
+  store.show(name, parts.length > 1 ? 'Cosa ti serve?' : parts[0].n, () => (parts.length > 1 ? parts.map((p): StoreRow => ({ label: p.n, sub: p.n === 'Puff' ? `${p.ids.length} gusti` : p.ids.slice(0, 4).map((i) => itemById(i).name).join(', '), act: () => store.push(p.n, () => list(p.ids)) })) : list(parts[0].ids)), false);
 }
 
 export function openParrucchiere(store: StoreMenu, w: Wardrobe, name: string) {

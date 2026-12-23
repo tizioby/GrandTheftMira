@@ -21,10 +21,11 @@ import { RoomNav, type Deck } from './roomnav';
 import { WheelPool, type Car } from '../vehicle/car';
 import { estateById } from './estate';
 import { HOMES } from './homes';
+import { GROCERY } from '../player/items';
 import { STYLES, styleOf, type Style } from '../player/catalog';
 
 const WALL = 0.3;
-export type PointId = 'frigo' | 'armadio' | 'letto' | 'sigarette' | 'armi' | 'vestiti' | 'capelli' | 'trapano' | 'caveau' | 'gioielli' | 'centralina' | 'negozio' | 'auto';
+export type PointId = 'frigo' | 'armadio' | 'letto' | 'sigarette' | 'armi' | 'vestiti' | 'capelli' | 'trapano' | 'caveau' | 'gioielli' | 'centralina' | 'negozio' | 'auto' | 'compra';
 export type Rnd = () => number;
 type FloorKind = 'terrazzo' | 'parquet' | 'scacchi' | 'piastrelle' | 'cemento' | 'gres';
 /** colori di un negozio: pareti (low: fascia bassa di un altro colore), pavimento, insegna, luce */
@@ -120,7 +121,6 @@ export class Interior implements Collider {
   /** cose con cui si interagisce (frigo, letto, banco dell'armeria, specchio...) */
   points: { id: PointId; x: number; z: number; /** piano */ y?: number; label: string; /** quale vetrina o mucchio */ i?: number }[] = [];
   /** appartamento: dove ci si sveglia (accanto al letto) */
-  bedSpot = { x: 0, z: 0, heading: 0 };
   kind: 'shop' | 'home' = 'shop';
   /** cassa: posizione (sul bancone) e cassetto che si apre */
   register: { x: number; z: number; drawer: THREE.Mesh; out: THREE.Vector3; open: number } | null = null;
@@ -252,6 +252,7 @@ export class Interior implements Collider {
       room(this, shop, name, rnd);
       this.bake();
       this.nav = new RoomNav(this, this.w, this.d, this.door);
+      this.buyPoint(shop.shop.t);
       this.placeSpots(rnd, 40);
       return;
     }
@@ -284,7 +285,17 @@ export class Interior implements Collider {
     this.recolor(rnd);
     this.bake();
     if (this.mirrored) this.flip();
+    this.buyPoint(t);
     this.placeSpots(rnd, 14);
+  }
+  /** davanti alla cassa, dal lato dei clienti: qui si compra (cosa: GROCERY in player/items.ts) */
+  private buyPoint(t: string) {
+    if (!GROCERY[t] || !this.register) return;
+    const k = this.keeper, a = Math.sin(k.heading), b = Math.cos(k.heading); let counter = false;
+    for (let s = 0.4; s < 3.4; s += 0.1) {
+      const x = k.x + a * s, z = k.z + b * s, hit = resolveCircle(x, z, 0.36, this.obstaclesNear(x, z, 1, [], 0)).hit;
+      if (hit) counter = true; else if (counter) { this.points.push({ id: 'compra', x, z, label: 'Compra' }); return; }
+    }
   }
   /** punti liberi per i clienti */
   private placeSpots(rnd: Rnd, n: number) {
@@ -1089,7 +1100,6 @@ export class Interior implements Collider {
     const st = this.f('sideTableDrawers', stx, -hd + sts.z / 2 + 0.02, 0);
     this.f('lampRoundTable', stx - 0.25, -hd + 0.25, 0, { y: st.max.y, solid: false });
     this.points.push({ id: 'letto', x: bed.min.x - 0.45, z: (bed.min.z + bed.max.z) / 2 + 0.4, label: 'Letto' });
-    this.bedSpot = { x: bed.min.x - 0.5, z: bed.max.z - 0.2, heading: Math.PI / 2 };
     // armadio sulla parete destra
     const ws = this.size('bookcaseClosedWide');
     this.f('bookcaseClosedWide', hw - ws.z / 2, 1.0, -Math.PI / 2);
