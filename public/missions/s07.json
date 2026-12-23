@@ -1,0 +1,687 @@
+{
+ "id": "s07",
+ "numero": 7,
+ "titolo": "La rivincita",
+ "da": "tullio",
+ "dopo": "s06",
+ "stops": {
+  "oriago": {
+   "x": 3012.9,
+   "z": -1688,
+   "h": -1.172
+  },
+  "leoni": {
+   "x": 503.6,
+   "z": -84.8,
+   "h": -1.435
+  }
+ },
+ "cast": {
+  "tullio": {
+   "n": "Tullio",
+   "f": false,
+   "skin": 2,
+   "look": {
+    "hair": "Hair_Buzzed",
+    "hairColor": "#1a1a1a",
+    "beard": true,
+    "top": "jacket",
+    "topColor": "#1f3a5f",
+    "legs": "cargo",
+    "legsColor": "#1b1b1d",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  },
+  "contessa": {
+   "n": "La Contessa",
+   "f": true,
+   "skin": 0,
+   "look": {
+    "hair": "Hair_Long",
+    "hairColor": "#c9a46a",
+    "beard": false,
+    "top": "leather",
+    "topColor": "#1e1f23",
+    "legs": "jeans",
+    "legsColor": "#1b1b1d",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  },
+  "rocco": {
+   "n": "Rocco Falcon",
+   "f": false,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_SimpleParted",
+    "hairColor": "#d9b26a",
+    "beard": false,
+    "top": "leather",
+    "topColor": "#f2f2f2",
+    "legs": "jeans",
+    "legsColor": "#1b1b1d",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  }
+ },
+ "cars": {
+  "lampo": {
+   "model": "lampo",
+   "paint": 15921904
+  },
+  "corsara": {
+   "model": "corsara",
+   "paint": 12845068
+  },
+  "nove": {
+   "model": "nove",
+   "paint": 14277340
+  }
+ },
+ "start": {
+  "at": "oriago",
+  "car": "lampo",
+  "put": [
+   2.6,
+   1.2,
+   1.571
+  ]
+ },
+ "steps": [
+  {
+   "t": "scene",
+   "at": "oriago",
+   "hour": 23.5,
+   "cp": {
+    "at": "oriago",
+    "hour": 23.5
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "car",
+       "lampo",
+       0,
+       0,
+       0
+      ],
+      [
+       "car",
+       "corsara",
+       -4.2,
+       13,
+       0
+      ],
+      [
+       "car",
+       "nove",
+       0,
+       20,
+       0
+      ],
+      [
+       "put",
+       "tullio",
+       2.6,
+       1.4,
+       0
+      ],
+      [
+       "put",
+       "santiago",
+       2.5,
+       -0.6,
+       0
+      ],
+      [
+       "put",
+       "contessa",
+       -1.5,
+       11.6,
+       2.9
+      ],
+      [
+       "put",
+       "rocco",
+       -1.9,
+       13.6,
+       3
+      ]
+     ],
+     "c": [
+      5.5,
+      3.2,
+      -8
+     ],
+     "c2": [
+      4.5,
+      2.6,
+      -6
+     ],
+     "l": [
+      -1.6,
+      0.8,
+      10
+     ],
+     "s": 3.4,
+     "big": [
+      "Oriago",
+      "quasi mezzanotte"
+     ]
+    },
+    {
+     "do": [
+      [
+       "face",
+       "tullio",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "tullio"
+      ]
+     ],
+     "c": [
+      4.4,
+      1.65,
+      1.4
+     ],
+     "l": "tullio",
+     "lines": [
+      [
+       "tullio",
+       "Motore rifatto, freni nuovi, e il cappello di zio Berto nel bagagliaio. Per la fortuna."
+      ]
+     ]
+    },
+    {
+     "c": [
+      0.7,
+      1.6,
+      8.6
+     ],
+     "c2": [
+      0.4,
+      1.55,
+      9
+     ],
+     "l": "contessa",
+     "lines": [
+      [
+       "contessa",
+       "Tullio, ti presento Rocco Falcon. Non perde da nove anni."
+      ],
+      [
+       "contessa",
+       "E io da nove anni non mi diverto."
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "walk",
+       "rocco",
+       -0.8,
+       3.4,
+       1.7,
+       3.1
+      ]
+     ],
+     "c": [
+      1.6,
+      1.5,
+      0.6
+     ],
+     "l": "rocco",
+     "s": 3.2,
+     "big": [
+      "Rocco Falcon",
+      "Corsini Corsara"
+     ]
+    },
+    {
+     "do": [
+      [
+       "put",
+       "rocco",
+       -1.8,
+       1.6,
+       1.571
+      ],
+      [
+       "put",
+       "santiago",
+       -3.6,
+       1.6,
+       -1.571
+      ],
+      [
+       "put",
+       "tullio",
+       2.6,
+       1.4,
+       0
+      ]
+     ],
+     "c": [
+      -4.1,
+      1.65,
+      0.2
+     ],
+     "l": "rocco",
+     "lines": [
+      [
+       "rocco",
+       "Con quella? È più vecchia della mia barca."
+      ],
+      [
+       "rocco",
+       "Si corre fino a Villa dei Leoni. Chi perde lascia le chiavi e torna a piedi."
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "put",
+       "santiago",
+       2.5,
+       -0.6,
+       0
+      ],
+      [
+       "put",
+       "tullio",
+       2.6,
+       1.4,
+       3.1
+      ]
+     ],
+     "c": [
+      1.7,
+      1.65,
+      2.6
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "tullio",
+       "Ha detto le chiavi. Santiago, ha detto le chiavi."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "enter",
+   "car": "lampo",
+   "own": true,
+   "text": "Sali sulla Lampo di zio Berto (o usa una tua auto)",
+   "cp": {
+    "at": "oriago",
+    "hour": 23.5
+   }
+  },
+  {
+   "t": "race",
+   "to": "leoni",
+   "text": "Batti Rocco fino a Villa dei Leoni",
+   "cp": {
+    "at": "oriago",
+    "car": "lampo",
+    "hour": 23.5
+   },
+   "rivals": [
+    {
+     "id": "corsara",
+     "who": "rocco",
+     "model": "corsara",
+     "paint": 12845068,
+     "side": -4.2,
+     "max": 41
+    }
+   ],
+   "lost": "Rocco si è preso le chiavi.",
+   "say": [
+    [
+     "tullio",
+     "Lui è più veloce sul dritto. Tu frena dopo."
+    ],
+    [
+     "tullio",
+     "Se ti viene addosso, è perché ha paura. O perché è un animale."
+    ]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "leoni",
+   "hour": 0.4,
+   "keep": true,
+   "cp": {
+    "at": "leoni",
+    "car": "lampo",
+    "hour": 0.4
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "car",
+       "corsara",
+       0,
+       8,
+       0.12
+      ],
+      [
+       "put",
+       "santiago",
+       2.4,
+       2.6,
+       0
+      ],
+      [
+       "put",
+       "rocco",
+       2.3,
+       6.6,
+       3.1
+      ],
+      [
+       "put",
+       "tullio",
+       4.4,
+       0.6,
+       0.4
+      ],
+      [
+       "put",
+       "contessa",
+       5,
+       4.6,
+       -1.571
+      ]
+     ],
+     "c": [
+      8,
+      2.4,
+      -3.4
+     ],
+     "c2": [
+      7,
+      2.1,
+      -2.4
+     ],
+     "l": [
+      1.6,
+      1,
+      4.6
+     ],
+     "s": 3,
+     "big": [
+      "Primo",
+      "nove anni dopo"
+     ]
+    },
+    {
+     "do": [
+      [
+       "face",
+       "rocco",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "rocco"
+      ]
+     ],
+     "c": [
+      3.6,
+      1.65,
+      3
+     ],
+     "l": "rocco",
+     "lines": [
+      [
+       "rocco",
+       "Nove anni. Con una macchina da museo."
+      ],
+      [
+       "rocco",
+       "Le chiavi. Un patto è un patto."
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "face",
+       "contessa",
+       "santiago"
+      ]
+     ],
+     "c": [
+      3,
+      1.65,
+      3.4
+     ],
+     "l": "contessa",
+     "lines": [
+      [
+       "contessa",
+       "Quella Corsara è tutto quello che gli resta. La casa l'ha già persa a carte. Con me."
+      ]
+     ]
+    }
+   ],
+   "choice": {
+    "ask": "Rocco ti porge le chiavi della Corsara.",
+    "options": [
+     {
+      "label": "Prendi le chiavi",
+      "sub": "La Corsini Corsara è tua",
+      "set": "chiavi"
+     },
+     {
+      "label": "Lasciagliela",
+      "sub": "La Contessa apprezza lo stile: € 5.000",
+      "set": "stile"
+     }
+    ]
+   }
+  },
+  {
+   "t": "scene",
+   "if": "chiavi",
+   "at": "leoni",
+   "keep": true,
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "santiago",
+       2.4,
+       2.6,
+       0
+      ],
+      [
+       "put",
+       "tullio",
+       4.4,
+       0.6,
+       0.4
+      ],
+      [
+       "put",
+       "contessa",
+       5,
+       4.6,
+       -1.571
+      ],
+      [
+       "put",
+       "rocco",
+       2.3,
+       6.6,
+       0
+      ],
+      [
+       "walk",
+       "rocco",
+       3.2,
+       22,
+       1.3
+      ]
+     ],
+     "c": [
+      1.4,
+      1.7,
+      1
+     ],
+     "l": "rocco",
+     "s": 3.4,
+     "lines": [
+      [
+       "rocco",
+       "Il minimo è basso, scaldala bene. E non chiamarla rossa: si offende."
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "face",
+       "tullio",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "tullio"
+      ]
+     ],
+     "c": [
+      3.9,
+      1.65,
+      3.2
+     ],
+     "l": "tullio",
+     "lines": [
+      [
+       "tullio",
+       "Io la Lampo me la riporto a casa. Tu hai già di che guidare."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "scene",
+   "if": "stile",
+   "at": "leoni",
+   "keep": true,
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "santiago",
+       2.4,
+       2.6,
+       0
+      ],
+      [
+       "put",
+       "tullio",
+       4.4,
+       0.6,
+       0.4
+      ],
+      [
+       "put",
+       "contessa",
+       5,
+       4.6,
+       -1.571
+      ],
+      [
+       "put",
+       "rocco",
+       2.3,
+       6.6,
+       3.1
+      ]
+     ],
+     "c": [
+      3.6,
+      1.65,
+      3
+     ],
+     "l": "rocco",
+     "lines": [
+      [
+       "rocco",
+       "Tu non sei normale. Grazie."
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "walk",
+       "contessa",
+       3.4,
+       3.6,
+       1.2,
+       -2
+      ],
+      [
+       "face",
+       "contessa",
+       "santiago"
+      ]
+     ],
+     "c": [
+      1.4,
+      1.65,
+      4.6
+     ],
+     "l": "contessa",
+     "lines": [
+      [
+       "contessa",
+       "Finalmente qualcuno che sa vincere. Tieni: li avevo puntati contro di te."
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "pay": {
+  "why": "Gara",
+  "base": 1000,
+  "if": {
+   "stile": 5000
+  }
+ },
+ "gift": {
+  "k": "auto",
+  "model": "corsara",
+  "paint": 12845068,
+  "text": "La Corsini Corsara di Rocco",
+  "cash": 12000,
+  "if": "chiavi"
+ },
+ "end": {
+  "chiavi": "La Corsara è tua",
+  "stile": "Rocco torna a casa in macchina",
+  "sempre": "Rivincita"
+ }
+}

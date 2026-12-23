@@ -14,7 +14,7 @@ import { Santiago } from './player/santiago';
 import { FollowCamera } from './camera';
 import { Car } from './vehicle/car';
 import { Vehicles } from './vehicle/traffic';
-import { MODELS } from './vehicle/models';
+import { MODELS, modelById } from './vehicle/models';
 import { Police } from './npc/police';
 import { Play } from './world/play';
 import { Eye } from './ui/eye';
@@ -791,7 +791,7 @@ const missions = new Missions(hud, input.touch, {
   cash, toast: (t) => showToast(t),
   give: (id, paint, at) => {
     if (fleet.size >= fleet.capacity) return false;
-    const s = world.findRoadSpot(at.x, at.z, 9), m = MODELS.find((q) => q.id === id)!; if (!s) return false;
+    const s = world.findRoadSpot(at.x, at.z, 9), m = modelById(id)!; if (!s) return false;
     const o = Math.max(0, s.w / 2 - 1.2); fleet.buyStreet(m, paint, s.x - Math.cos(s.heading) * o, s.z + Math.sin(s.heading) * o, s.heading);
     return true;
   },
@@ -999,7 +999,7 @@ function frame() {
   records.update(dt, here_, inside || cab || busy || santiago.dead || play.riding ? null : car ? 'drive' : 'walk', car ? car.speed : 0, police.stars);
   eye.update(dt, low, Math.max(police.notice, inside ? heist.notice : 0), low && police.stars > 0 && police.seen);
   missions.update(dt, inside);
-  minimap.police = { blips: inside ? [] : [...police.blips(), ...missions.blips], area: police.stars && !inside ? { x: police.last.x, z: police.last.y, r: police.radius, hot: !police.seen } : null };
+  minimap.police = { blips: inside ? [] : [...police.blips(), ...missions.blips], area: police.stars && !inside ? { x: police.last.x, z: police.last.y, r: police.radius, hot: !police.seen } : inside ? null : missions.area };
   if (inside) {
     if (santiago.dead) santiago.animate(dt); else santiago.update(dt, input, follow.yaw, interior, aimSetup());
     people.update(dt, santiago.pos.x, santiago.pos.z, interior);

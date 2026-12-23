@@ -1,0 +1,463 @@
+{
+ "id": "s16",
+ "numero": 16,
+ "titolo": "Oche in autostrada",
+ "da": "bepi",
+ "dopo": "s14",
+ "stops": {
+  "strada": {
+   "x": -222.36,
+   "z": -2451.05,
+   "h": 1.72
+  }
+ },
+ "cast": {
+  "bepi": {
+   "n": "Bepi",
+   "f": false,
+   "skin": 2,
+   "look": {
+    "hair": "none",
+    "hairColor": "#d7d7d7",
+    "beard": true,
+    "top": "shirt",
+    "topColor": "#7a1f2b",
+    "legs": "cargo",
+    "legsColor": "#2d4766",
+    "shoes": "boots",
+    "shoesColor": "#4a2e1c"
+   }
+  },
+  "toni": {
+   "n": "Toni",
+   "f": false,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_Buzzed",
+    "hairColor": "#8c2f22",
+    "beard": false,
+    "top": "tank",
+    "topColor": "#f2f2f2",
+    "legs": "cargo",
+    "legsColor": "#2f4b2f",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  }
+ },
+ "cars": {
+  "mulo": {
+   "model": "mulo",
+   "paint": 15921390
+  }
+ },
+ "start": {
+  "at": "strada",
+  "car": "mulo",
+  "put": [
+   2.6,
+   1.2,
+   1.571
+  ]
+ },
+ "steps": [
+  {
+   "t": "scene",
+   "at": "strada",
+   "hour": 15,
+   "cp": {
+    "at": "strada"
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "car",
+       "mulo",
+       0,
+       0,
+       0
+      ],
+      [
+       "put",
+       "bepi",
+       2.5,
+       0.4,
+       -1.571
+      ],
+      [
+       "put",
+       "santiago",
+       4.3,
+       0.4,
+       1.571
+      ]
+     ],
+     "c": [
+      8.5,
+      2.5,
+      8
+     ],
+     "c2": [
+      7.2,
+      2.1,
+      6.4
+     ],
+     "l": [
+      2.4,
+      1.1,
+      0
+     ],
+     "lines": [
+      [
+       "bepi",
+       "Santiago! Le oche! Hanno aperto il cancello e sono andate in autostrada!"
+      ]
+     ]
+    },
+    {
+     "c": [
+      4.9,
+      1.65,
+      1.5
+     ],
+     "l": "bepi",
+     "lines": [
+      [
+       "bepi",
+       "Non sono oche normali. Sono sentinelle. Quando arrivano quelli là, loro starnazzano."
+      ],
+      [
+       "bepi",
+       "Se me le stirano, chi mi avvisa?"
+      ]
+     ]
+    },
+    {
+     "c": [
+      1.6,
+      1.7,
+      1.7
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "bepi",
+       "Vacci dietro, a piedi, e spingile verso il recinto. Se ti avvicini, scappano dall'altra parte. Come mia moglie."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "geese",
+   "text": "Spingi le oche nel recinto prima che le investano",
+   "time": 210,
+   "spare": 3,
+   "late": "Le oche hanno preso l'uscita per Padova.",
+   "cp": {
+    "at": "strada"
+   },
+   "pen": [
+    -225,
+    -2434,
+    3.05
+   ],
+   "at": [
+    [
+     -246,
+     -2466
+    ],
+    [
+     -240,
+     -2470
+    ],
+    [
+     -233,
+     -2473
+    ],
+    [
+     -226,
+     -2476
+    ],
+    [
+     -219,
+     -2478
+    ],
+    [
+     -212,
+     -2476
+    ],
+    [
+     -222,
+     -2470
+    ],
+    [
+     -236,
+     -2464
+    ]
+   ],
+   "say": [
+    [
+     "bepi",
+     "Mettiti dietro di loro! Dall'altra parte! Dall'altra altra parte!"
+    ],
+    [
+     "bepi",
+     "E guarda le macchine, che di te ne ho uno solo!"
+    ]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "strada",
+   "cp": {
+    "at": "strada"
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "bepi",
+       11,
+       -4.4,
+       -1.571
+      ],
+      [
+       "put",
+       "santiago",
+       10.4,
+       -2,
+       -1.3
+      ]
+     ],
+     "c": [
+      6.6,
+      2.3,
+      -0.4
+     ],
+     "c2": [
+      7.4,
+      2.1,
+      -1
+     ],
+     "l": [
+      15.4,
+      0.5,
+      -5
+     ],
+     "s": 3,
+     "lines": [
+      [
+       "bepi",
+       "Sentinelle, a rapporto! Brave. Brave."
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "put",
+       "santiago",
+       2.8,
+       0.4,
+       -2
+      ],
+      [
+       "put",
+       "toni",
+       7,
+       -3,
+       1.2
+      ],
+      [
+       "walk",
+       "toni",
+       4.2,
+       -0.4,
+       1.5,
+       1.2
+      ]
+     ],
+     "c": [
+      2.4,
+      1.65,
+      1.6
+     ],
+     "l": "toni",
+     "lines": [
+      [
+       "toni",
+       "Senti, tu che non parli. Il cancello l'ho aperto io."
+      ],
+      [
+       "toni",
+       "Volevo solo che Bepi uscisse di casa, che mi manca litigare. Non pensavo all'autostrada."
+      ]
+     ]
+    }
+   ],
+   "choice": {
+    "ask": "Toni ti guarda, Bepi non ha sentito.",
+    "options": [
+     {
+      "label": "Fai la spia",
+      "sub": "Bepi ti premia, e ricominciano altri trent'anni",
+      "set": "spia"
+     },
+     {
+      "label": "Fai finta di niente",
+      "sub": "Toni ti allunga € 400",
+      "set": "zitto"
+     }
+    ]
+   }
+  },
+  {
+   "t": "scene",
+   "if": "spia",
+   "at": "strada",
+   "keep": true,
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "bepi",
+       4.4,
+       2,
+       3.1
+      ],
+      [
+       "put",
+       "toni",
+       5.6,
+       -1,
+       0
+      ],
+      [
+       "face",
+       "bepi",
+       "toni"
+      ],
+      [
+       "face",
+       "toni",
+       "bepi"
+      ]
+     ],
+     "c": [
+      2.4,
+      1.7,
+      0.2
+     ],
+     "l": "bepi",
+     "lines": [
+      [
+       "bepi",
+       "Tu! Lo sapevo che eri uno di loro!"
+      ],
+      [
+       "bepi",
+       "Domani. Al fosso. Porta l'avvocato."
+      ]
+     ]
+    },
+    {
+     "c": [
+      3,
+      1.65,
+      1.8
+     ],
+     "l": "toni",
+     "lines": [
+      [
+       "toni",
+       "Alle nove? Porto il vino."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "scene",
+   "if": "zitto",
+   "at": "strada",
+   "keep": true,
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "bepi",
+       4.4,
+       2,
+       3.1
+      ],
+      [
+       "put",
+       "toni",
+       5.6,
+       -1,
+       0
+      ],
+      [
+       "face",
+       "bepi",
+       "toni"
+      ],
+      [
+       "face",
+       "toni",
+       "bepi"
+      ]
+     ],
+     "c": [
+      3,
+      1.65,
+      1.8
+     ],
+     "l": "toni",
+     "lines": [
+      [
+       "toni",
+       "Bepi, sono passato per caso. Ti do una mano col cancello."
+      ]
+     ]
+    },
+    {
+     "c": [
+      2.4,
+      1.7,
+      0.2
+     ],
+     "l": "bepi",
+     "lines": [
+      [
+       "bepi",
+       "Sono stati gli alieni, Toni. Il cancello lo aprono col pensiero."
+      ],
+      [
+       "bepi",
+       "Però il cacciavite portalo."
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "pay": {
+  "why": "Oche",
+  "base": 350,
+  "if": {
+   "tutte": 500,
+   "spia": 300,
+   "zitto": 400
+  }
+ },
+ "end": {
+  "tutte": "Tutte a casa",
+  "sempre": "Quasi tutte a casa"
+ }
+}

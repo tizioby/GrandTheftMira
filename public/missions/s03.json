@@ -1,0 +1,790 @@
+{
+ "id": "s03",
+ "numero": 3,
+ "titolo": "Il cliente sbagliato",
+ "da": "wanda",
+ "dopo": "s02",
+ "stops": {
+  "piazza": {
+   "x": 28.5,
+   "z": 0,
+   "h": -1.476
+  },
+  "leoni": {
+   "x": 503.6,
+   "z": -84.8,
+   "h": -1.435
+  },
+  "stazione": {
+   "x": 1191,
+   "z": 629.3,
+   "h": -2.344
+  },
+  "nicolo": {
+   "x": 700.7,
+   "z": -109.6,
+   "h": -1.451
+  },
+  "caserma": {
+   "x": 84.12,
+   "z": -6.08,
+   "h": -1.46
+  }
+ },
+ "cast": {
+  "wanda": {
+   "n": "Wanda",
+   "f": true,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_BuzzedFemale",
+    "hairColor": "#d7d7d7",
+    "beard": false,
+    "top": "leather",
+    "topColor": "#5a3a2a",
+    "legs": "jeans",
+    "legsColor": "#2d4766",
+    "shoes": "boots",
+    "shoesColor": "#4a2e1c"
+   }
+  },
+  "ivo": {
+   "n": "Ivo",
+   "f": false,
+   "skin": 0,
+   "bag": true,
+   "look": {
+    "hair": "Hair_SimpleParted",
+    "hairColor": "#7a5434",
+    "beard": false,
+    "top": "shirt",
+    "topColor": "#c8b28a",
+    "legs": "chino",
+    "legsColor": "#6b6f75",
+    "shoes": "dress",
+    "shoesColor": "#4a2e1c"
+   }
+  },
+  "rosa": {
+   "n": "Rosa",
+   "f": true,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_Buns",
+    "hairColor": "#4a3222",
+    "beard": false,
+    "top": "polo",
+    "topColor": "#f2f2f2",
+    "legs": "cargo",
+    "legsColor": "#2d4766",
+    "shoes": "sneakers",
+    "shoesColor": "#f4f4f4"
+   }
+  },
+  "operaio": {
+   "n": "Bruno",
+   "f": false,
+   "skin": 2,
+   "look": {
+    "hair": "Hair_Buzzed",
+    "hairColor": "#1a1a1a",
+    "beard": true,
+    "top": "polo",
+    "topColor": "#f2f2f2",
+    "legs": "cargo",
+    "legsColor": "#2d4766",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  },
+  "zuccolo": {
+   "n": "Il commendator Zuccolo",
+   "f": false,
+   "skin": 0,
+   "look": {
+    "hair": "none",
+    "hairColor": "#d7d7d7",
+    "beard": true,
+    "top": "jacket",
+    "topColor": "#1d2a3c",
+    "legs": "chino",
+    "legsColor": "#1b1b1d",
+    "shoes": "dress",
+    "shoesColor": "#151515"
+   }
+  }
+ },
+ "cars": {
+  "taxi": {
+   "model": "prefetto",
+   "paint": 15856108,
+   "taxi": true
+  }
+ },
+ "start": {
+  "at": "piazza",
+  "car": "taxi",
+  "put": [
+   2.6,
+   1.2,
+   1.571
+  ]
+ },
+ "steps": [
+  {
+   "t": "scene",
+   "at": "piazza",
+   "hour": 11,
+   "cp": {
+    "at": "piazza"
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "car",
+       "taxi",
+       0,
+       0,
+       0
+      ],
+      [
+       "put",
+       "wanda",
+       2.5,
+       0.4,
+       -1.571
+      ],
+      [
+       "put",
+       "santiago",
+       4.3,
+       0.4,
+       1.571
+      ]
+     ],
+     "c": [
+      8.5,
+      2.5,
+      8
+     ],
+     "c2": [
+      7.2,
+      2.1,
+      6.4
+     ],
+     "l": [
+      2.4,
+      1.1,
+      0
+     ],
+     "lines": [
+      [
+       "wanda",
+       "Cliente a Villa dei Leoni. Ha una voce da ragioniere: sudava anche al telefono."
+      ]
+     ]
+    },
+    {
+     "c": [
+      4.9,
+      1.65,
+      1.5
+     ],
+     "l": "wanda",
+     "lines": [
+      [
+       "wanda",
+       "Va in stazione, paga in anticipo e non vuole la ricevuta."
+      ],
+      [
+       "wanda",
+       "In quarantun anni, chi non vuole la ricevuta me l'ha sempre fatta pagare."
+      ]
+     ]
+    },
+    {
+     "c": [
+      1.6,
+      1.7,
+      1.7
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "wanda",
+       "Tu guida e non fare domande. Tanto non parli."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "enter",
+   "car": "taxi",
+   "text": "Sali sul taxi",
+   "cp": {
+    "at": "piazza"
+   }
+  },
+  {
+   "t": "drive",
+   "to": "leoni",
+   "text": "Vai a prendere il cliente a Villa dei Leoni",
+   "cp": {
+    "at": "piazza",
+    "car": "taxi"
+   }
+  },
+  {
+   "t": "scene",
+   "at": "leoni",
+   "cp": {
+    "at": "leoni",
+    "car": "taxi"
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "santiago",
+       2.4,
+       2.2,
+       -1.571
+      ],
+      [
+       "put",
+       "ivo",
+       9,
+       -3,
+       1.571
+      ],
+      [
+       "walk",
+       "ivo",
+       3.8,
+       0.6,
+       2.2,
+       1.571
+      ]
+     ],
+     "c": [
+      1.2,
+      1.9,
+      5.4
+     ],
+     "c2": [
+      1.6,
+      1.8,
+      4.6
+     ],
+     "l": [
+      4.4,
+      1.1,
+      0
+     ],
+     "s": 3.4,
+     "big": [
+      "Ivo",
+      "un ragioniere, una borsa"
+     ]
+    },
+    {
+     "do": [
+      [
+       "face",
+       "ivo",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "ivo"
+      ]
+     ],
+     "c": [
+      2.2,
+      1.65,
+      3.6
+     ],
+     "l": "ivo",
+     "lines": [
+      [
+       "ivo",
+       "Stazione. Senza correre. Cioè: correndo, ma senza che si noti."
+      ],
+      [
+       "ivo",
+       "La borsa la tengo io. Quale borsa? Ecco, bravo."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "drive",
+   "to": "stazione",
+   "until": 520,
+   "text": "Porta il cliente in stazione",
+   "cp": {
+    "at": "leoni",
+    "car": "taxi",
+    "riders": [
+     [
+      "ivo",
+      "dietro"
+     ]
+    ]
+   },
+   "say": [
+    [
+     "ivo",
+     "Lei la ascolta la radio? No? Meglio. Non la ascolti."
+    ],
+    [
+     "ivo",
+     "Se vede un lampeggiante, è per qualcun altro. Quasi sicuramente."
+    ]
+   ]
+  },
+  {
+   "t": "cops",
+   "stars": 2,
+   "text": "La polizia cerca il tuo cliente: seminala",
+   "say": [
+    [
+     "ivo",
+     "Ecco. Era per me."
+    ],
+    [
+     "ivo",
+     "Posso spiegare! Dopo. Adesso giri a destra. O a sinistra. Giri!"
+    ]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "auto",
+   "shots": [
+    {
+     "c": [
+      4.6,
+      1.7,
+      4.4
+     ],
+     "c2": [
+      4,
+      1.6,
+      3.6
+     ],
+     "l": [
+      0,
+      0.9,
+      0
+     ],
+     "lines": [
+      [
+       "ivo",
+       "Tenevo i conti del pastificio Zuccolo. Trentuno operai a casa, e la liquidazione sparita."
+      ]
+     ]
+    },
+    {
+     "c": [
+      2.5,
+      1.45,
+      0.5
+     ],
+     "l": [
+      0.35,
+      1.05,
+      -0.7
+     ],
+     "lines": [
+      [
+       "ivo",
+       "Non era sparita: era in cassaforte, pronta per Montecarlo. Adesso è in questa borsa."
+      ],
+      [
+       "ivo",
+       "Il commendatore dice che sono un ladro, e per riaverla paga. Lei decida. Io ho finito il coraggio."
+      ]
+     ]
+    }
+   ],
+   "choice": {
+    "ask": "Che fai con Ivo e con la borsa?",
+    "options": [
+     {
+      "label": "Portalo dagli operai",
+      "sub": "Lo aspettano a San Nicolò. Ma il commendatore lo sta cercando",
+      "set": "aiuta"
+     },
+     {
+      "label": "Portalo in caserma",
+      "sub": "Il commendatore paga € 900 di ricompensa",
+      "set": "consegna"
+     }
+    ]
+   }
+  },
+  {
+   "t": "drive",
+   "if": "aiuta",
+   "to": "nicolo",
+   "text": "Porta Ivo dagli operai, davanti a San Nicolò",
+   "cp": {
+    "at": "leoni",
+    "car": "taxi",
+    "riders": [
+     [
+      "ivo",
+      "dietro"
+     ]
+    ]
+   },
+   "say": [
+    [
+     "ivo",
+     "Grazie. Sul serio. Se mi mettono dentro, le mando una cartolina."
+    ]
+   ],
+   "chase": {
+    "after": 120,
+    "cops": true,
+    "must": true,
+    "max": 28,
+    "cars": [
+     {
+      "id": "z",
+      "model": "prefetto",
+      "paint": 1118481
+     }
+    ],
+    "text": "Sono gli uomini di Zuccolo: seminali",
+    "caught": "Gli uomini di Zuccolo si sono ripresi la borsa. E il ragioniere.",
+    "lost": [
+     [
+      "ivo",
+      "Quello alla guida è il genero. Neanche la patente gli ha pagato."
+     ],
+     [
+      "ivo",
+      "San Nicolò. Ci saranno tutti. Spero che ci siano tutti."
+     ]
+    ]
+   }
+  },
+  {
+   "t": "drive",
+   "if": "consegna",
+   "to": "caserma",
+   "text": "Porta Ivo in caserma, in piazza a Mira",
+   "cp": {
+    "at": "leoni",
+    "car": "taxi",
+    "riders": [
+     [
+      "ivo",
+      "dietro"
+     ]
+    ]
+   },
+   "say": [
+    [
+     "ivo",
+     "La capisco. Novecento euro sono novecento euro."
+    ],
+    [
+     "ivo",
+     "Mia madre lo diceva: Ivo, tu i conti li sai fare, ma le persone no."
+    ]
+   ]
+  },
+  {
+   "t": "scene",
+   "if": "aiuta",
+   "at": "nicolo",
+   "keep": true,
+   "cp": {
+    "at": "nicolo",
+    "car": "taxi",
+    "riders": [
+     [
+      "ivo",
+      "dietro"
+     ]
+    ]
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "ivo",
+       3.4,
+       0.4,
+       -1.571
+      ],
+      [
+       "put",
+       "santiago",
+       2.1,
+       2.4,
+       -1.571
+      ],
+      [
+       "put",
+       "rosa",
+       10,
+       -1.4,
+       1.571
+      ],
+      [
+       "put",
+       "operaio",
+       11,
+       0.6,
+       1.571
+      ],
+      [
+       "walk",
+       "rosa",
+       5,
+       0,
+       1.8,
+       1.571
+      ],
+      [
+       "walk",
+       "operaio",
+       5.6,
+       1.6,
+       1.8,
+       1.571
+      ]
+     ],
+     "c": [
+      1.6,
+      1.9,
+      -3.4
+     ],
+     "c2": [
+      2,
+      1.8,
+      -2.8
+     ],
+     "l": [
+      6,
+      1.2,
+      0.4
+     ],
+     "s": 3.6
+    },
+    {
+     "do": [
+      [
+       "face",
+       "ivo",
+       "rosa"
+      ],
+      [
+       "face",
+       "rosa",
+       "ivo"
+      ]
+     ],
+     "c": [
+      3,
+      1.6,
+      -1.6
+     ],
+     "l": "rosa",
+     "lines": [
+      [
+       "rosa",
+       "Ragioniere. La sta cercando mezza provincia."
+      ],
+      [
+       "rosa",
+       "E lei viene qui in taxi."
+      ]
+     ]
+    },
+    {
+     "c": [
+      5.6,
+      1.6,
+      -1.2
+     ],
+     "l": "ivo",
+     "lines": [
+      [
+       "ivo",
+       "Trentuno buste. Le ho fatte in ordine alfabetico, spero non si offenda nessuno."
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "face",
+       "operaio",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "operaio"
+      ]
+     ],
+     "c": [
+      2.6,
+      1.65,
+      3.8
+     ],
+     "l": "operaio",
+     "lines": [
+      [
+       "operaio",
+       "Zuccolo è già dal magistrato. A lui i conti li ha chiesti la finanza."
+      ],
+      [
+       "operaio",
+       "Tenga. Abbiamo fatto una colletta. Non è una ricevuta, è un grazie."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "scene",
+   "if": "consegna",
+   "at": "caserma",
+   "keep": true,
+   "cp": {
+    "at": "caserma",
+    "car": "taxi",
+    "riders": [
+     [
+      "ivo",
+      "dietro"
+     ]
+    ]
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "ivo",
+       3.2,
+       0.2,
+       0
+      ],
+      [
+       "put",
+       "santiago",
+       2.1,
+       2.6,
+       3.1
+      ],
+      [
+       "put",
+       "zuccolo",
+       4.6,
+       1.6,
+       3.6
+      ]
+     ],
+     "c": [
+      7.4,
+      2.2,
+      6.4
+     ],
+     "c2": [
+      6.4,
+      2,
+      5.4
+     ],
+     "l": [
+      3.2,
+      1.1,
+      0.8
+     ],
+     "lines": [
+      [
+       "zuccolo",
+       "Eccola, la mia borsa! E il ladro è compreso nel prezzo."
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "face",
+       "zuccolo",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "zuccolo"
+      ]
+     ],
+     "c": [
+      2.4,
+      1.65,
+      0.2
+     ],
+     "l": "zuccolo",
+     "lines": [
+      [
+       "zuccolo",
+       "Tenga, buon uomo. Gli operai? Gli operai si arrangiano. Io ho un aereo."
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "face",
+       "ivo",
+       "santiago"
+      ]
+     ],
+     "c": [
+      2.6,
+      1.6,
+      2.9
+     ],
+     "l": "ivo",
+     "lines": [
+      [
+       "ivo",
+       "I soldi se li riprende. I libri contabili, però, li ho già spediti."
+      ],
+      [
+       "ivo",
+       "In ordine alfabetico."
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "pay": {
+  "why": "Taxi",
+  "base": 150,
+  "if": {
+   "aiuta": 650,
+   "consegna": 900
+  }
+ },
+ "end": {
+  "aiuta": "Trentuno buste consegnate",
+  "consegna": "Ricompensa incassata",
+  "sempre": "Fatta"
+ }
+}

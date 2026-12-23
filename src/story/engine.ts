@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { Car } from '../vehicle/car';
 import { modelById } from '../vehicle/models';
 import { Hunt } from '../npc/hunt';
+import { Geese } from '../npc/geese';
+import { Bales, thing } from './things';
 import { Chaser, Line, Racer, smooth, type P2 } from '../vehicle/racer';
 import { taxiSign } from '../npc/rides';
 import { findDrive } from '../world/route';
@@ -76,6 +78,12 @@ export class Missions {
   private get foes() { return [...this.rivals.map((r) => r.car), ...this.chasers.map((r) => r.car), ...(this.hunt?.units.map((r) => r.car) ?? [])]; }
   /** inseguitori sulla minimappa */
   get blips() { return this.hunt?.units.map((u) => ({ x: u.car.pos.x, z: u.car.pos.z, car: true, foe: true })) ?? []; }
+  /** oggetto da trovare, oche e balle del passo in corso */
+  private clue: THREE.Mesh | null = null;
+  private geese: Geese | null = null;
+  private bales: Bales | null = null;
+  /** zona da frugare, sulla minimappa */
+  get area() { const s = this.m?.steps[this.i]; return s?.t === 'find' && !this.sc ? { x: s.zone[0], z: s.zone[1], r: s.zone[2], hot: false } : null; }
   private trail: P2[] = [];
   private clock: number | null = null;
   private meter = 100;
@@ -152,7 +160,8 @@ export class Missions {
   }
   /** «Parla» accanto a chi dà la missione */
   get prompt() {
-    const g = this.giver, p = this.h.me.pos;
+    const g = this.giver, p = this.h.me.pos, k = this.clue;
+    if (k && !this.hold && !this.sc && Math.hypot(k.position.x - p.x, k.position.z - p.z) < (k.name === 'telo' ? 3.6 : 2.4)) return { label: 'Guarda', run: () => this.foundIt() };
     if (this.m || !g?.p || g.hurt || Math.hypot(g.p.pos.x - p.x, g.p.pos.z - p.z) > 2.8) return null;
     return { label: 'Parla', run: () => { if (this.h.police.stars) this.h.toast('Prima semina la polizia'); else void this.start(g.e.id); } };
   }
@@ -194,9 +203,13 @@ export class Missions {
       if (o.owned) { const q = this.h.world.findRoadSpot(x, z, 16); if (q) o.place(q.x, q.z, q.heading); } else this.h.vehicles.remove(o);
     }
   }
+  private foundIt() {
+    const s = this.m!.steps[this.i]; if (s.t !== 'find') return;
+    this.advance(); if (s.found && this.m && !this.sc && !this.hold) this.talk = { list: s.found, i: -1, t: 0 };
+  }
   private actor(k: string) {
     let p = this.cast.get(k);
-    if (!p) { const c = this.m!.cast[k]; p = this.h.people.addActor(c.look, c.f, c.skin, 0, 0, 0, c.k) ?? undefined; if (p) this.cast.set(k, p); }
+    if (!p) { const c = this.m!.cast[k]; p = this.h.people.addActor(c.look, c.f, c.skin, 0, 0, 0, c.k) ?? undefined; if (p) { this.cast.set(k, p); if (c.bag) { const b = thing('borsa'); b.position.set(-0.36, 0.62, 0.06); p.root.add(b); } } }
     return p ?? null;
   }
   private carOf(k: string) { return this.cars.get(k) ?? null; }
@@ -207,10 +220,12 @@ export class Missions {
   }
   private clearFoes(gone: boolean) {
     for (const car of this.foes) { car.boost = 1; if (gone) this.h.vehicles.remove(car); else { car.controlled = false; car.keep = false; this.h.vehicles.adopt(car); } }
-    this.rivals = []; this.chasers = []; this.hunt = null; this.chaseOn = false; this.line = null;
+    this.rivals = []; this.chasers = []; this.hunt = null; this.bales?.dispose(); this.bales = null; this.chaseOn = false; this.line = null;
   }
+  private clearThings() { this.clue?.removeFromParent(); this.clue = null; this.geese?.dispose(); this.geese = null; }
+  private clearPen() { this.pens?.dispose(); this.pens = null; }
   private stop(gone: boolean) {
-    this.run++; this.hold = false; this.endScene(); this.clearFoes(gone);
+    this.run++; this.hold = false; this.endScene(); this.clearFoes(gone); this.clearThings(); this.clearPen();
     for (const k of [...this.cast.keys()]) this.offActor(k, gone || this.riders.has(k));
     for (const c of this.cars.values()) if (c !== this.h.car() && gone && !c.owned) this.h.vehicles.remove(c); else c.keep = false;
     this.cars.clear(); this.riders.clear(); this.m = null; this.talk = null; this.clock = null; this.wheel = '';
@@ -256,7 +271,7 @@ export class Missions {
   private failing = false;
   private async restore(k: number, cp: Point) {
     const run = this.run, m = this.m!, s = m.stops[cp.at];
-    this.hold = true; this.clearFoes(true);
+    this.hold = true; this.clearFoes(true); this.clearThings(); this.clearPen();
     await this.h.veil(() => {
       this.h.police.clear(); this.h.onFoot(s.x, s.z, s.h);
       for (const id of [...this.cast.keys()]) this.offActor(id);
@@ -294,17 +309,24 @@ export class Missions {
     this.stepT = this.gone = this.pinned = this.away = 0; this.trail = []; this.hits = c?.hits ?? 0; if (c) this.vel.copy(c.vel);
     if (s.cp) this.meterCp = Math.max(m.meter?.k === 'calma' ? 60 : 0, this.meter);
     // le scene fermano l'orologio senza azzerarlo
-    if (s.t !== 'scene' && !(s.t === 'drive' && s.sameTime)) this.clock = s.t === 'drive' && s.time ? s.time : null;
+    if (s.t !== 'scene' && !(s.t === 'drive' && s.sameTime)) this.clock = (s.t === 'drive' || s.t === 'geese') && s.time ? s.time : null;
+    this.clearThings();
     if (s.cp) this.clockCp = this.clock;
     this.beacon.at(null); this.h.map.clearWaypoint(); this.ui.place(''); this.talk = null; this.ui.say('', '');
     if (s.t === 'scene') { void this.beginScene(s); return; }
     this.ui.objective(s.text);
     if ('say' in s && s.say) this.talk = { list: s.say, i: -1, t: 1.2 };
-    if (s.t === 'enter') { this.wheel = s.car; const k = this.car; if (k) this.beacon.at(k.pos, 2.6, 1.6); }
+    if (s.t === 'enter') {
+      this.wheel = s.car;
+      // ripresa dopo un fallimento: l'auto da prendere torna al suo posto
+      if (!this.car && s.cp) { const q = m.stops[s.cp.at], a = local(q, 2.6, 0); if (!this.h.car()) this.h.onFoot(a.x, a.z, q.h); this.cars.set(s.car, this.spawnCar(m, s.car, q.x, q.z, q.h)); }
+      const k = this.car; if (k) this.beacon.at(k.pos, 2.6, 1.6); }
     if (s.t === 'drive') { const q = m.stops[s.to]; this.goal(q); if (s.chase && !s.chase.after) this.startChase(s.chase); }
     if (s.t === 'lose') this.startChase(s.chase);
     if (s.t === 'cops') this.h.police.alarm(s.stars, 0);
     if (s.t === 'race') void this.beginRace(s);
+    if (s.t === 'find') { const [x, z, h] = s.at; this.clue = thing(s.thing); this.clue.position.set(x, 0, z); this.clue.rotation.y = h; this.root.add(this.clue); const p = (c ?? this.h.me).pos; void this.h.map.setWaypoint(s.zone[0], s.zone[1], 'Zona', p.x, p.z); }
+    if (s.t === 'geese') { const [x, z, h] = s.pen; this.geese = new Geese(s.at, { x, z }, h); this.root.add(this.geese.root); this.beacon.at({ x, z }, 4.4, 3.4); this.h.map.waypoint = { x, z, label: 'Recinto' }; }
   }
   private goal(q: Stop) { const p = (this.h.car() ?? this.h.me).pos; this.beacon.at(q, 3, 2.6); void this.h.map.setWaypoint(q.x, q.z, 'Missione', p.x, p.z); }
 
@@ -313,7 +335,9 @@ export class Missions {
     this.ui.tick(dt); this.beacon.tick(dt);
     const here = (this.h.car() ?? this.h.me).pos;
     if (!this.m) { if (!inside && this.h.free()) this.wait(here.x, here.z); if (this.giver?.p && !this.giver.hurt && this.giver.p.alive) this.beacon.at(this.giver.p.pos, 0.8, 2.3); else this.beacon.at(null); return; }
+    if (this.m.steps[this.i]?.t === 'geese') this.h.vehicles.maxTraffic = 7;
     if (this.m.steps[this.i]?.t === 'race') this.h.vehicles.maxTraffic = 2; // strada quasi vuota (police.ts lo rimette a posto da solo)
+    this.pens?.update(dt, null, []); this.bales?.update(dt, this.h.vehicles.cars);
     for (const [k] of this.riders) this.cast.get(k)?.ride(dt);
     if (this.sc) { this.scene(dt); return; }
     if (this.hold) return;
@@ -323,8 +347,10 @@ export class Missions {
     for (const [k, p] of this.cast) if (!p.alive || p.hp < 100) { this.fail(`Così ${this.name(k)} non arriva da nessuna parte.`); return; }
     const s = this.m.steps[this.i]; this.stepT += dt;
     this.speak(dt);
-    if (this.clock !== null) { this.clock -= dt; this.ui.time(this.clock); if (this.clock <= 0) { this.fail(s.t === 'drive' && s.late ? s.late : 'Tempo scaduto.'); return; } } else this.ui.time(null);
+    if (this.clock !== null) { this.clock -= dt; this.ui.time(this.clock); if (this.clock <= 0) { this.fail((s.t === 'drive' || s.t === 'geese') && s.late ? s.late : 'Tempo scaduto.'); return; } } else this.ui.time(null);
     if (s.t === 'enter') { this.entering(s); return; }
+    if (s.t === 'find') { if (!inside) this.seek(s, here); return; }
+    if (s.t === 'geese') { this.herd(dt, s, here); return; }
     if (inside || !this.driving(dt, s)) return;
     if (!this.measure(dt)) return;
     const c = this.h.car()!;
@@ -341,6 +367,23 @@ export class Missions {
     if (c && s.own && !c.model.tractor && !c.model.police && k) { this.cars.delete(this.wheel); k.keep = false; this.h.vehicles.remove(k); c.keep = true; this.cars.set(this.wheel, c); this.advance(); return; }
     if (k) this.beacon.at(k.pos, 2.6, 1.6);
   }
+  /** fuochino: più vicino all'oggetto, più caldo; a pochi passi si illumina */
+  private seek(s: Extract<Step, { t: 'find' }>, p: P2) {
+    const d = Math.hypot(p.x - s.at[0], p.z - s.at[1]);
+    this.beacon.at(d < 15 ? { x: s.at[0], z: s.at[1] } : null, s.thing === 'telo' ? 2.8 : 0.6, 1.9);
+    this.ui.place(Math.hypot(p.x - s.zone[0], p.z - s.zone[1]) > s.zone[2] + 15 ? '' : `<small>${d < 15 ? (this.h.car() ? 'È qui: scendi' : 'È qui') : d < 28 ? 'Fuoco!' : d < 45 ? 'Fuochino' : 'Acqua'}</small>`);
+  }
+  private herd(dt: number, s: Extract<Step, { t: 'geese' }>, p: P2) {
+    const G = this.geese!, lost = G.lost, c = this.h.car(); G.update(dt, p, this.h.vehicles.cars);
+    // con l'auto le si spaventa e basta: si scende
+    this.ui.objective(c ? 'Scendi: con l\'auto le spaventi' : s.text);
+    if (G.lost > lost) this.h.toast(G.lost > s.spare ? 'Un\'altra oca se n\'è volata via' : 'Un\'oca è volata via!');
+    this.ui.place(`${G.home}<small> / ${G.list.length} oche</small>`);
+    if (G.lost > s.spare) { this.fail('Troppe oche volate via. Bepi non ti rivolge più la parola.'); return; }
+    if (G.home + G.lost === G.list.length) { this.flags.add(G.lost ? 'qualcuna' : 'tutte'); this.ui.place(''); this.pens = G; this.geese = null; this.advance(); }
+  }
+  /** recinto pieno: resta lì fino alla fine della missione */
+  private pens: Geese | null = null;
   /** Santiago è al volante giusto? Se no lo richiama, e dopo un po' fallisce */
   private driving(dt: number, s: Step) {
     const c = this.car; if (!c) return false;
@@ -379,9 +422,11 @@ export class Missions {
       if (this.chaseOn && this.chase(dt, s.chase, c)) { this.gone = -1; this.ui.objective(s.text); if (s.chase.lost) this.talk = { list: s.chase.lost, i: -1, t: 0.3 }; }
       if (!this.m || this.hold) return;
     }
+    if (s.until) { this.follow(c); if (this.trail.length * 3 > s.until) { this.advance(); return; } }
     const d = Math.hypot(c.pos.x - q.x, c.pos.z - q.z);
     if (d > 10 || Math.abs(c.speed) > 1.2) return;
     if (this.h.police.stars) { this.ui.objective('Prima semina la polizia'); return; }
+    if (s.chase?.must && this.chaseOn) { this.ui.objective('Prima seminali'); return; }
     this.advance();
   }
 
@@ -441,21 +486,24 @@ export class Missions {
   // ---------- gara ----------
   private async beginRace(s: Extract<Step, { t: 'race' }>) {
     const m = this.m!, run = this.run, c = this.h.car()!, at = m.stops[s.cp!.at], to = m.stops[s.to]; this.hold = true; this.won = 0; this.go = 4;
-    const r = await findDrive(at, to).catch(() => null);
+    const r = s.path ? { p: Array.from({ length: s.laps ?? 1 }, () => s.path!).flat() } : await findDrive(at, to).catch(() => null);
     if (run !== this.run) return;
     if (!r) { this.hold = false; this.fail('Il percorso non si carica: riprova con la rete.'); return; }
     const p = r.p.map(([x, z]) => ({ x, z })), a = Math.sin(at.h), b = Math.cos(at.h);
     // la linea comincia dietro la griglia, al centro della strada
-    while (p.length > 2 && (p[0].x - at.x) * a + (p[0].z - at.z) * b < 26) p.shift();
-    this.line = new Line(smooth([local(at, -3.1, -12), local(at, -3.1, 22), ...p])); this.myS = 0; this.gate = 1;
+    while (!s.path && p.length > 2 && (p[0].x - at.x) * a + (p[0].z - at.z) * b < 26) p.shift();
+    this.line = new Line(smooth([local(at, -3.1, -12), local(at, -3.1, 22), ...p])); this.myS = 0; this.gate = 1; this.gap = s.gap ?? 380;
+    if (s.bales) { this.bales = new Bales(s.bales); this.root.add(this.bales.mesh); }
     for (const o of s.rivals) if (o.who) this.offActor(o.who);
     const others = s.rivals; let row = 0;
     for (const o of others) {
-      const q = local(at, o.side, [13, 13, 1][row++]), k = this.cars.get(o.id) ?? new Car(modelById(o.model)!, o.paint);
+      const q = local(at, o.side, s.path ? 0 : [13, 13, 1][row++]), k = this.cars.get(o.id) ?? new Car(modelById(o.model)!, o.paint);
       this.cars.delete(o.id); if (!this.h.vehicles.cars.includes(k)) this.h.vehicles.add(k);
       k.controlled = k.keep = true; k.place(q.x, q.z, at.h); this.rivals.push(new Racer(k, this.line, o.side < -2 ? -1.6 : 1.6));
     }
     this.sweep(at.x, at.z, 5); c.place(at.x, at.z, at.h);
+    // griglia sgombra: via le auto parcheggiate davanti
+    for (let f = 4; f <= 28; f += 6) for (const side of [0, -4.2]) { const q = local(at, side, f), V = this.h.vehicles; for (let k; (k = V.nearestParked(q.x, q.z, 3)); ) V.remove(V.takeParked(k.props, k.i)); }
     this.go = 4; this.showGate(); this.hold = false; this.stepT = 0;
     this.h.map.waypoint = { x: to.x, z: to.z, label: 'Traguardo' }; this.h.map.route = this.line.p.flatMap((q) => [q.x, q.z]);
   }
@@ -465,7 +513,8 @@ export class Missions {
   get locked() { return !!this.m && (this.m.steps[this.i]?.t === 'race' && (this.hold || this.go > 0)); }
   /** fra la griglia e il traguardo: la polizia non si mette in mezzo */
   get racing() { return !!this.m && this.m.steps[this.i]?.t === 'race'; }
-  private get gates() { return Math.max(2, Math.round(this.line!.length / 380)); }
+  private gap = 380;
+  private get gates() { return Math.max(2, Math.round(this.line!.length / this.gap)); }
   private gateAt(k: number) { return this.line!.point((this.line!.length * k) / this.gates - (k >= this.gates ? 4 : 0)); }
   private showGate() { if (this.line) this.beacon.at(this.gateAt(this.gate), 4.6, this.gate >= this.gates ? 9 : 5); }
   private race(dt: number, c: Car, s: Extract<Step, { t: 'race' }>) {
@@ -489,7 +538,7 @@ export class Missions {
     const g = this.gateAt(this.gate);
     if (Math.hypot(g.x - c.pos.x, g.z - c.pos.z) < 13) {
       if (this.gate >= this.gates) {
-        if (this.won) { if (this.wager) this.h.cash(-this.wager, 'Gara persa'); this.fail(`Sei arrivato ${this.won + 1}°.${this.wager ? ` Hai perso ${eur(this.wager)}.` : ''}`); }
+        if (this.won) { if (this.wager) this.h.cash(-this.wager, 'Gara persa'); this.fail(`Sei arrivato ${this.won + 1}°.${this.wager ? ` Hai perso ${eur(this.wager)}.` : ''}${s.lost ? ` ${s.lost}` : ''}`); }
         else { this.ui.title('Traguardo', 'Primo!', [], 2.5); this.clearFoes(false); this.ui.place(''); this.advance(); }
         return;
       }
@@ -506,7 +555,7 @@ export class Missions {
     const run = this.run, me = this.h.car(); this.hold = true;
     await this.h.veil(() => {
       if (run !== this.run) return;
-      if (this.chasers.length) this.clearFoes(true); // arrivati con loro alle spalle: vale lo stesso
+      if (this.chasers.length || this.hunt) this.clearFoes(true); // arrivati con loro alle spalle: vale lo stesso
       if (s.hour !== undefined) this.h.env.hour = s.hour;
       let at: Stop;
       if (s.at === 'auto') at = { x: me!.pos.x, z: me!.pos.z, h: me!.heading };
@@ -581,7 +630,7 @@ export class Missions {
     if (q.s.choice) {
       const o = await this.ui.choose(q.s.choice.ask, q.s.choice.options, this.h.me.money);
       if (run !== this.run) return;
-      this.flags.add(o.set); if (/^punta/.test(o.set)) this.wager = o.min ?? 0;
+      this.flags.add(o.set); if (o.pay) this.h.cash(-o.pay, q.s.choice.ask.length < 40 ? q.s.choice.ask : this.m!.titolo); if (/^punta/.test(o.set)) this.wager = o.min ?? 0;
     }
     this.hold = true;
     await this.h.veil(() => { if (run === this.run) { this.endScene(); this.aboard(); } });

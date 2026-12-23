@@ -32,6 +32,16 @@
       "luogo": "Wanda, davanti a San Nicolò"
     },
     {
+      "id": "s03",
+      "numero": 3,
+      "titolo": "Il cliente sbagliato",
+      "da": "wanda",
+      "dopo": "s02",
+      "x": 28.5,
+      "z": 0,
+      "luogo": "Wanda, in piazza a Mira"
+    },
+    {
       "id": "s04",
       "numero": 4,
       "titolo": "Riviera di notte",
@@ -49,6 +59,45 @@
       "x": 3012.9,
       "z": -1688,
       "luogo": "Tullio, a Oriago"
+    },
+    {
+      "id": "s06",
+      "numero": 6,
+      "titolo": "Il fienile",
+      "da": "tullio",
+      "dopo": "s05",
+      "x": 426.3,
+      "z": -169.1,
+      "luogo": "Tullio, sulla Riviera"
+    },
+    {
+      "id": "s07",
+      "numero": 7,
+      "titolo": "La rivincita",
+      "da": "tullio",
+      "dopo": "s06",
+      "x": 3012.9,
+      "z": -1688,
+      "luogo": "Tullio, a Oriago"
+    },
+    {
+      "id": "s14",
+      "numero": 14,
+      "titolo": "Trattore contro trattore",
+      "da": "bepi",
+      "x": -566,
+      "z": 402,
+      "luogo": "Bepi, nel campo a ovest di Mira"
+    },
+    {
+      "id": "s16",
+      "numero": 16,
+      "titolo": "Oche in autostrada",
+      "da": "bepi",
+      "dopo": "s14",
+      "x": -222.36,
+      "z": -2451.05,
+      "luogo": "Bepi, accanto all'autostrada"
     }
   ]
 }

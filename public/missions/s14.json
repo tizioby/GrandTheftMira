@@ -1,0 +1,663 @@
+{
+ "id": "s14",
+ "numero": 14,
+ "titolo": "Trattore contro trattore",
+ "da": "bepi",
+ "stops": {
+  "campo": {
+   "x": -566,
+   "z": 402,
+   "h": -1.571
+  }
+ },
+ "cast": {
+  "bepi": {
+   "n": "Bepi",
+   "f": false,
+   "skin": 2,
+   "look": {
+    "hair": "none",
+    "hairColor": "#d7d7d7",
+    "beard": true,
+    "top": "shirt",
+    "topColor": "#7a1f2b",
+    "legs": "cargo",
+    "legsColor": "#2d4766",
+    "shoes": "boots",
+    "shoesColor": "#4a2e1c"
+   }
+  },
+  "toni": {
+   "n": "Toni",
+   "f": false,
+   "skin": 1,
+   "look": {
+    "hair": "Hair_Buzzed",
+    "hairColor": "#8c2f22",
+    "beard": false,
+    "top": "tank",
+    "topColor": "#f2f2f2",
+    "legs": "cargo",
+    "legsColor": "#2f4b2f",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  }
+ },
+ "cars": {
+  "rosso": {
+   "model": "trattore",
+   "paint": 12071466
+  },
+  "verde": {
+   "model": "trattore",
+   "paint": 2976570
+  }
+ },
+ "start": {
+  "at": "campo",
+  "car": "rosso",
+  "put": [
+   2.8,
+   1.2,
+   1.571
+  ]
+ },
+ "steps": [
+  {
+   "t": "scene",
+   "at": "campo",
+   "hour": 16,
+   "cp": {
+    "at": "campo"
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "car",
+       "rosso",
+       0,
+       0,
+       0
+      ],
+      [
+       "car",
+       "verde",
+       -4.6,
+       0,
+       0
+      ],
+      [
+       "put",
+       "bepi",
+       2.7,
+       0.4,
+       -1.571
+      ],
+      [
+       "put",
+       "santiago",
+       4.4,
+       0.4,
+       1.571
+      ],
+      [
+       "put",
+       "toni",
+       -7,
+       1.4,
+       -1.571
+      ]
+     ],
+     "c": [
+      8.5,
+      2.8,
+      8.5
+     ],
+     "c2": [
+      7,
+      2.3,
+      7
+     ],
+     "l": [
+      -0.6,
+      1,
+      0
+     ],
+     "lines": [
+      [
+       "bepi",
+       "Lo vedi quel fosso? Mio nonno l'ha scavato. Suo nonno l'ha spostato. Di notte."
+      ]
+     ]
+    },
+    {
+     "c": [
+      4.9,
+      1.65,
+      1.5
+     ],
+     "l": "bepi",
+     "lines": [
+      [
+       "bepi",
+       "Trent'anni di avvocati. Oggi si decide: due giri del campo, chi vince si tiene il fosso."
+      ],
+      [
+       "bepi",
+       "Io ho l'anca nuova, il dottore dice niente curve. Guidi tu il Bue."
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "put",
+       "toni",
+       -3,
+       3.6,
+       0.6
+      ]
+     ],
+     "c": [
+      -1.6,
+      1.6,
+      6.4
+     ],
+     "l": "toni",
+     "big": [
+      "Toni",
+      "il vicino"
+     ],
+     "s": 2.4,
+     "lines": [
+      [
+       "toni",
+       "Bepi, hai preso il pilota? Io vengo avanti da solo, da cinquant'anni!"
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "put",
+       "santiago",
+       4.4,
+       0.4,
+       1.571
+      ]
+     ],
+     "c": [
+      1.7,
+      1.7,
+      1.8
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "bepi",
+       "Senti. Io avrei qui mezzo chilo di zucchero. E il serbatoio di Toni non ha il tappo."
+      ]
+     ]
+    }
+   ],
+   "choice": {
+    "ask": "Zucchero nel serbatoio di Toni?",
+    "options": [
+     {
+      "label": "Gara pulita",
+      "sub": "Toni al massimo, ma paga doppia",
+      "set": "pulita"
+     },
+     {
+      "label": "Mettici lo zucchero",
+      "sub": "Il suo trattore va più piano",
+      "set": "zucchero"
+     }
+    ]
+   }
+  },
+  {
+   "t": "enter",
+   "car": "rosso",
+   "text": "Sali sul trattore di Bepi",
+   "cp": {
+    "at": "campo"
+   }
+  },
+  {
+   "t": "race",
+   "if": "pulita",
+   "to": "campo",
+   "path": [
+    [
+     -600,
+     402
+    ],
+    [
+     -700,
+     402
+    ],
+    [
+     -714,
+     428
+    ],
+    [
+     -692,
+     466
+    ],
+    [
+     -606,
+     478
+    ],
+    [
+     -574,
+     508
+    ],
+    [
+     -604,
+     540
+    ],
+    [
+     -690,
+     542
+    ],
+    [
+     -714,
+     570
+    ],
+    [
+     -690,
+     598
+    ],
+    [
+     -570,
+     598
+    ],
+    [
+     -545,
+     572
+    ],
+    [
+     -543,
+     440
+    ],
+    [
+     -556,
+     408
+    ]
+   ],
+   "laps": 2,
+   "gap": 120,
+   "bales": [
+    [
+     -727,
+     410
+    ],
+    [
+     -731,
+     424
+    ],
+    [
+     -686,
+     447
+    ],
+    [
+     -672,
+     449
+    ],
+    [
+     -562,
+     494
+    ],
+    [
+     -559,
+     510
+    ],
+    [
+     -622,
+     526
+    ],
+    [
+     -636,
+     526
+    ],
+    [
+     -731,
+     582
+    ],
+    [
+     -722,
+     592
+    ],
+    [
+     -532,
+     596
+    ],
+    [
+     -529,
+     580
+    ],
+    [
+     -560,
+     452
+    ],
+    [
+     -560,
+     470
+    ]
+   ],
+   "text": "Due giri del campo: arriva prima di Toni",
+   "cp": {
+    "at": "campo",
+    "car": "rosso"
+   },
+   "rivals": [
+    {
+     "id": "verde",
+     "who": "toni",
+     "model": "trattore",
+     "paint": 2976570,
+     "side": -4.6,
+     "max": 14.5
+    }
+   ],
+   "lost": "Toni si tiene il fosso. E lo racconta al bar.",
+   "say": [
+    [
+     "bepi",
+     "Taglia stretto, che lui le curve le prende come i camion!"
+    ],
+    [
+     "bepi",
+     "Se ti sperona è normale. È sempre stato così anche a scuola."
+    ]
+   ]
+  },
+  {
+   "t": "race",
+   "if": "zucchero",
+   "to": "campo",
+   "path": [
+    [
+     -600,
+     402
+    ],
+    [
+     -700,
+     402
+    ],
+    [
+     -714,
+     428
+    ],
+    [
+     -692,
+     466
+    ],
+    [
+     -606,
+     478
+    ],
+    [
+     -574,
+     508
+    ],
+    [
+     -604,
+     540
+    ],
+    [
+     -690,
+     542
+    ],
+    [
+     -714,
+     570
+    ],
+    [
+     -690,
+     598
+    ],
+    [
+     -570,
+     598
+    ],
+    [
+     -545,
+     572
+    ],
+    [
+     -543,
+     440
+    ],
+    [
+     -556,
+     408
+    ]
+   ],
+   "laps": 2,
+   "gap": 120,
+   "bales": [
+    [
+     -727,
+     410
+    ],
+    [
+     -731,
+     424
+    ],
+    [
+     -686,
+     447
+    ],
+    [
+     -672,
+     449
+    ],
+    [
+     -562,
+     494
+    ],
+    [
+     -559,
+     510
+    ],
+    [
+     -622,
+     526
+    ],
+    [
+     -636,
+     526
+    ],
+    [
+     -731,
+     582
+    ],
+    [
+     -722,
+     592
+    ],
+    [
+     -532,
+     596
+    ],
+    [
+     -529,
+     580
+    ],
+    [
+     -560,
+     452
+    ],
+    [
+     -560,
+     470
+    ]
+   ],
+   "text": "Due giri del campo: arriva prima di Toni",
+   "cp": {
+    "at": "campo",
+    "car": "rosso"
+   },
+   "rivals": [
+    {
+     "id": "verde",
+     "who": "toni",
+     "model": "trattore",
+     "paint": 2976570,
+     "side": -4.6,
+     "max": 12
+    }
+   ],
+   "lost": "Toni si tiene il fosso. E lo racconta al bar.",
+   "say": [
+    [
+     "bepi",
+     "Senti come tossisce! Lo zucchero! Proprio come nei film!"
+    ],
+    [
+     "bepi",
+     "Taglia stretto, che lui le curve le prende come i camion."
+    ]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "campo",
+   "keep": true,
+   "cp": {
+    "at": "campo",
+    "car": "rosso"
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "car",
+       "verde",
+       -4.6,
+       -1,
+       0.1
+      ],
+      [
+       "put",
+       "bepi",
+       6,
+       2.6,
+       -1.571
+      ],
+      [
+       "walk",
+       "bepi",
+       2.8,
+       1,
+       2.4,
+       -1.571
+      ],
+      [
+       "put",
+       "santiago",
+       4.6,
+       0.6,
+       1.571
+      ],
+      [
+       "put",
+       "toni",
+       -2.4,
+       3.4,
+       -0.8
+      ]
+     ],
+     "c": [
+      7.6,
+      2.3,
+      7
+     ],
+     "c2": [
+      6.6,
+      2,
+      6
+     ],
+     "l": [
+      1.6,
+      1,
+      1
+     ],
+     "lines": [
+      [
+       "bepi",
+       "Il fosso! Il fosso è tornato a casa! Nonno, hai visto?"
+      ]
+     ]
+    },
+    {
+     "c": [
+      0.4,
+      1.6,
+      5.6
+     ],
+     "l": "toni",
+     "lines": [
+      [
+       "toni",
+       "Va bene. Il fosso è tuo. L'acqua che c'è dentro però è mia."
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "face",
+       "bepi",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "bepi"
+      ]
+     ],
+     "c": [
+      5.2,
+      1.65,
+      2.4
+     ],
+     "l": "bepi",
+     "lines": [
+      [
+       "bepi",
+       "Lo senti? Adesso vuole l'acqua. L'anno prossimo si corre per l'acqua."
+      ],
+      [
+       "bepi",
+       "Il Bue tienilo tu. Con te si è divertito, e io ne ho un altro."
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "pay": {
+  "why": "Il fosso",
+  "base": 400,
+  "if": {
+   "pulita": 400
+  }
+ },
+ "gift": {
+  "k": "auto",
+  "model": "trattore",
+  "paint": 12071466,
+  "text": "Il Brenta Bue 70 di Bepi",
+  "cash": 900
+ },
+ "end": {
+  "pulita": "Il fosso è di Bepi",
+  "zucchero": "Il fosso è di Bepi (più o meno)",
+  "sempre": "Fatta"
+ }
+}

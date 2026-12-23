@@ -1,0 +1,573 @@
+{
+ "id": "s06",
+ "numero": 6,
+ "titolo": "Il fienile",
+ "da": "tullio",
+ "dopo": "s05",
+ "stops": {
+  "riviera": {
+   "x": 426.3,
+   "z": -169.1,
+   "h": 2.338
+  },
+  "torre": {
+   "x": 480,
+   "z": 69,
+   "h": 1.571
+  },
+  "silos": {
+   "x": 1231.48,
+   "z": -885.58,
+   "h": 1.46
+  },
+  "fienile": {
+   "x": 853.7,
+   "z": -1617.5,
+   "h": 2.739
+  }
+ },
+ "cast": {
+  "tullio": {
+   "n": "Tullio",
+   "f": false,
+   "skin": 2,
+   "look": {
+    "hair": "Hair_Buzzed",
+    "hairColor": "#1a1a1a",
+    "beard": true,
+    "top": "jacket",
+    "topColor": "#1f3a5f",
+    "legs": "cargo",
+    "legsColor": "#1b1b1d",
+    "shoes": "boots",
+    "shoesColor": "#151515"
+   }
+  },
+  "elda": {
+   "n": "Elda",
+   "f": true,
+   "skin": 1,
+   "k": 0.93,
+   "look": {
+    "hair": "Hair_Buns",
+    "hairColor": "#d7d7d7",
+    "beard": false,
+    "top": "shirt",
+    "topColor": "#7a1f2b",
+    "legs": "cargo",
+    "legsColor": "#2f4b2f",
+    "shoes": "boots",
+    "shoesColor": "#4a2e1c"
+   }
+  }
+ },
+ "cars": {
+  "vento": {
+   "model": "vento",
+   "paint": 2907034
+  },
+  "lampo": {
+   "model": "lampo",
+   "paint": 15921904
+  }
+ },
+ "start": {
+  "at": "riviera",
+  "car": "vento",
+  "put": [
+   2.6,
+   1.2,
+   1.571
+  ]
+ },
+ "meter": {
+  "k": "auto",
+  "n": "Carrozzeria",
+  "car": "lampo",
+  "fail": "La Lampo di zio Berto è un ferro da stiro. Tullio non ti parla più."
+ },
+ "steps": [
+  {
+   "t": "scene",
+   "at": "riviera",
+   "hour": 9.5,
+   "cp": {
+    "at": "riviera"
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "car",
+       "vento",
+       0,
+       0,
+       0
+      ],
+      [
+       "put",
+       "tullio",
+       2.5,
+       0.4,
+       -1.571
+      ],
+      [
+       "put",
+       "santiago",
+       4.3,
+       0.4,
+       1.571
+      ]
+     ],
+     "c": [
+      8.5,
+      2.5,
+      8
+     ],
+     "c2": [
+      7.2,
+      2.1,
+      6.4
+     ],
+     "l": [
+      2.4,
+      1.1,
+      0
+     ],
+     "lines": [
+      [
+       "tullio",
+       "Mio zio Berto nascondeva le auto come gli altri nascondono i soldi."
+      ]
+     ]
+    },
+    {
+     "c": [
+      4.9,
+      1.65,
+      1.5
+     ],
+     "l": "tullio",
+     "lines": [
+      [
+       "tullio",
+       "Una Lampo bianca, da rally. L'ha chiusa in un fienile trent'anni fa e poi è morto. Senza dire quale."
+      ],
+      [
+       "tullio",
+       "Ha lasciato un biglietto. Il resto dei soldi li ha lasciati al bar."
+      ]
+     ]
+    },
+    {
+     "c": [
+      1.6,
+      1.7,
+      1.7
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "tullio",
+       "C'è scritto: «Comincia dove Mira tiene l'acqua, sotto le gambe di cemento». Io in campagna mi perdo. Vai tu."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "t": "enter",
+   "car": "vento",
+   "own": true,
+   "text": "Prendi l'auto di Tullio (o una tua)",
+   "cp": {
+    "at": "riviera"
+   }
+  },
+  {
+   "t": "find",
+   "text": "«Dove Mira tiene l'acqua, sotto le gambe di cemento»",
+   "thing": "foto",
+   "at": [
+    468.5,
+    67,
+    0.3
+   ],
+   "zone": [
+    480,
+    72,
+    45
+   ],
+   "cp": {
+    "at": "riviera",
+    "car": "vento"
+   },
+   "say": [
+    [
+     "tullio",
+     "L'acqua, Santiago. In alto. Vicino alla fabbrica della Brentol."
+    ]
+   ],
+   "found": [
+    [
+     "tullio",
+     "Una foto? Lo zio da giovane, davanti a due torri di latta. E dietro c'è scritto qualcosa."
+    ]
+   ]
+  },
+  {
+   "t": "find",
+   "text": "«Due torri di latta piene di grano, a nord della città»",
+   "thing": "coppa",
+   "at": [
+    1251,
+    -960,
+    -0.6
+   ],
+   "zone": [
+    1232,
+    -968,
+    60
+   ],
+   "cp": {
+    "at": "torre",
+    "car": "vento"
+   },
+   "say": [
+    [
+     "tullio",
+     "Una foto? È lo zio, davanti a due torri di latta. Saranno dei silos."
+    ],
+    [
+     "tullio",
+     "Dietro c'è scritto: «Da qui sentivo ancora il campanile di Oriago». Romantico, lo zio."
+    ]
+   ],
+   "found": [
+    [
+     "tullio",
+     "Il coprimozzo della Lampo! È sua, lo riconosco: l'ammaccatura l'ho fatta io, a sei anni."
+    ]
+   ]
+  },
+  {
+   "t": "find",
+   "text": "«Mattoni rossi, aperto sul campo, la paglia davanti»",
+   "thing": "telo",
+   "at": [
+    853.7,
+    -1617.5,
+    2.739
+   ],
+   "zone": [
+    880,
+    -1600,
+    75
+   ],
+   "cp": {
+    "at": "silos",
+    "car": "vento"
+   },
+   "say": [
+    [
+     "tullio",
+     "Il suo coprimozzo! L'ammaccatura l'ho fatta io, a sei anni."
+    ],
+    [
+     "tullio",
+     "Cosa dice l'ultimo? Mattoni rossi, aperto sul campo. È un fienile, a nord. Ci sei quasi."
+    ]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "fienile",
+   "cp": {
+    "at": "fienile"
+   },
+   "shots": [
+    {
+     "do": [
+      [
+       "car",
+       "lampo",
+       0,
+       0,
+       0
+      ],
+      [
+       "put",
+       "santiago",
+       -2.4,
+       1.2,
+       1.571
+      ]
+     ],
+     "c": [
+      -5.4,
+      1,
+      5.6
+     ],
+     "c2": [
+      -4.2,
+      0.9,
+      4.8
+     ],
+     "l": [
+      0.4,
+      0.7,
+      0
+     ],
+     "s": 3.6,
+     "big": [
+      "Nembo Lampo",
+      "ferma da trent'anni"
+     ]
+    },
+    {
+     "do": [
+      [
+       "put",
+       "elda",
+       -3,
+       8.5,
+       3.1
+      ],
+      [
+       "walk",
+       "elda",
+       -2.6,
+       3.6,
+       1.8,
+       3.1
+      ],
+      [
+       "face",
+       "santiago",
+       "elda"
+      ]
+     ],
+     "c": [
+      -5.2,
+      1.7,
+      0.2
+     ],
+     "l": "elda",
+     "s": 2.4,
+     "lines": [
+      [
+       "elda",
+       "Fermo lì. Trent'anni che quel coso mi occupa il fienile."
+      ]
+     ]
+    },
+    {
+     "do": [
+      [
+       "face",
+       "elda",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "elda"
+      ]
+     ],
+     "c": [
+      -3.6,
+      1.6,
+      0.6
+     ],
+     "l": "elda",
+     "lines": [
+      [
+       "elda",
+       "Il Berto mi doveva l'affitto. Mi ha pagata una volta sola, con un salame."
+      ],
+      [
+       "elda",
+       "Seicento euro e te la porti via. Se no chiamo la polizia, che oggi mi annoio."
+      ]
+     ]
+    }
+   ],
+   "choice": {
+    "ask": "Elda vuole l'affitto arretrato.",
+    "options": [
+     {
+      "label": "Paga l'affitto",
+      "sub": "€ 600. Tullio li ricorderà",
+      "set": "paga",
+      "min": 600,
+      "pay": 600
+     },
+     {
+      "label": "Portala via e basta",
+      "sub": "Elda chiama davvero",
+      "set": "scappa"
+     }
+    ]
+   }
+  },
+  {
+   "t": "enter",
+   "car": "lampo",
+   "text": "Sali sulla Lampo",
+   "cp": {
+    "at": "fienile"
+   }
+  },
+  {
+   "t": "cops",
+   "if": "scappa",
+   "stars": 1,
+   "text": "Elda ha chiamato: semina la polizia",
+   "cp": {
+    "at": "fienile",
+    "car": "lampo"
+   },
+   "say": [
+    [
+     "elda",
+     "Ladro! E salutami il Tullio!"
+    ],
+    [
+     "tullio",
+     "Ma cosa hai combinato? No, non dirmelo. Lei com'è? Lei, l'auto."
+    ]
+   ]
+  },
+  {
+   "t": "drive",
+   "to": "riviera",
+   "text": "Porta la Lampo a Tullio senza rovinarla",
+   "cp": {
+    "at": "fienile",
+    "car": "lampo"
+   },
+   "say": [
+    [
+     "tullio",
+     "È partita? Dopo trent'anni è partita? Metti giù, che mi commuovo."
+    ],
+    [
+     "tullio",
+     "Attento a farla scaldare. Attento alle buche. Attento a tutto."
+    ]
+   ]
+  },
+  {
+   "t": "scene",
+   "at": "riviera",
+   "keep": true,
+   "shots": [
+    {
+     "do": [
+      [
+       "put",
+       "tullio",
+       6,
+       3,
+       -1.2
+      ],
+      [
+       "walk",
+       "tullio",
+       2.4,
+       0.8,
+       1.6,
+       1.571
+      ],
+      [
+       "put",
+       "santiago",
+       2.4,
+       -1.6,
+       0
+      ]
+     ],
+     "c": [
+      -4.4,
+      1.1,
+      6
+     ],
+     "c2": [
+      -3.6,
+      1,
+      5
+     ],
+     "l": [
+      1,
+      0.8,
+      0.6
+     ],
+     "s": 3.4
+    },
+    {
+     "do": [
+      [
+       "face",
+       "tullio",
+       "santiago"
+      ],
+      [
+       "face",
+       "santiago",
+       "tullio"
+      ]
+     ],
+     "c": [
+      4.6,
+      1.65,
+      -0.6
+     ],
+     "l": "tullio",
+     "lines": [
+      [
+       "tullio",
+       "È lei. C'è ancora il suo cappello sul sedile."
+      ],
+      [
+       "tullio",
+       "La rimetto a nuovo in una notte. Anche due."
+      ]
+     ]
+    },
+    {
+     "c": [
+      1.9,
+      1.65,
+      2.4
+     ],
+     "l": "santiago",
+     "lines": [
+      [
+       "tullio",
+       "La Contessa mi ha chiamato. Ha trovato uno che non perde da nove anni. Vuole la rivincita."
+      ],
+      [
+       "tullio",
+       "E noi adesso abbiamo la macchina."
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "pay": {
+  "why": "Ritrovamento",
+  "base": 700,
+  "byMeter": 900,
+  "if": {
+   "paga": 900
+  }
+ },
+ "gift": {
+  "k": "nota",
+  "text": "Tullio prepara la Lampo per la rivincita"
+ },
+ "end": {
+  "sempre": "Trent'anni dopo"
+ }
+}
